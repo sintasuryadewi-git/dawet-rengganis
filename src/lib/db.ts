@@ -60,6 +60,52 @@ export interface ShippingZone {
   cost: number;
 }
 
+export interface BrandingSettings {
+  logoText: string;
+  logoLetter: string;
+  address: string;
+  hours: string;
+}
+
+export interface PromoBanner {
+  id: number;
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  tag: string;
+}
+
+const DEFAULT_BRANDING: BrandingSettings = {
+  logoText: 'Dawet Rengganis',
+  logoLetter: 'R',
+  address: 'Jl Bratang Gede No.30, Surabaya',
+  hours: '08.00 - 21.00'
+};
+
+const DEFAULT_BANNERS: PromoBanner[] = [
+  {
+    id: 1,
+    title: 'Spesial Promo Nusantara',
+    subtitle: 'Nikmati diskon bundling 15% untuk pembelian Dawet Rengganis Large isi 3 cup varian apa saja!',
+    imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=1000&q=80',
+    tag: 'Diskon Bundling'
+  },
+  {
+    id: 2,
+    title: 'Wedding & Akad Keraton',
+    subtitle: 'Sempurnakan momen sakral pernikahan, akad, atau siraman Anda dengan booth dawet estetik keraton kami.',
+    imageUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1000&q=80',
+    tag: 'Paket Wedding'
+  },
+  {
+    id: 3,
+    title: 'Corporate Gathering & Events',
+    subtitle: 'Hadirkan kesegaran premium Dawet Rengganis langsung ke kantor Anda. Praktis, steril, dan berkelas.',
+    imageUrl: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=1000&q=80',
+    tag: 'Corporate Booking'
+  }
+];
+
 // Default preloaded products
 const DEFAULT_PRODUCTS: Product[] = [
   {
@@ -477,6 +523,23 @@ export const db = {
     }
     const orders = await this.getOrders();
     return orders.find(o => o.id === id);
+  },
+
+  // Media & Branding Helpers
+  getBranding(): BrandingSettings {
+    return getStorage<BrandingSettings>('rengganis_branding', DEFAULT_BRANDING);
+  },
+  
+  saveBranding(settings: BrandingSettings): void {
+    setStorage('rengganis_branding', settings);
+  },
+  
+  getPromoBanners(): PromoBanner[] {
+    return getStorage<PromoBanner[]>('rengganis_banners', DEFAULT_BANNERS);
+  },
+  
+  savePromoBanners(banners: PromoBanner[]): void {
+    setStorage('rengganis_banners', banners);
   },
 
   // Active Session Mock (Auth)

@@ -1,37 +1,20 @@
 'use client';
 import { ProductCard } from '@/components/ProductCard';
 import { useEffect, useState, useRef } from 'react';
-import { db, Product, Member } from '@/lib/db';
+import { db, Product, Member, BrandingSettings, PromoBanner } from '@/lib/db';
 import Link from 'next/link';
 import Image from 'next/image';
-
-const PROMO_BANNERS = [
-  {
-    id: 1,
-    title: 'Spesial Promo Nusantara',
-    subtitle: 'Nikmati diskon bundling 15% untuk pembelian Dawet Rengganis Large isi 3 cup varian apa saja!',
-    imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=1000&q=80',
-    tag: 'Diskon Bundling'
-  },
-  {
-    id: 2,
-    title: 'Wedding & Akad Keraton',
-    subtitle: 'Sempurnakan momen sakral pernikahan, akad, atau siraman Anda dengan booth dawet estetik keraton kami.',
-    imageUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1000&q=80',
-    tag: 'Paket Wedding'
-  },
-  {
-    id: 3,
-    title: 'Corporate Gathering & Events',
-    subtitle: 'Hadirkan kesegaran premium Dawet Rengganis langsung ke kantor Anda. Praktis, steril, dan berkelas.',
-    imageUrl: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=1000&q=80',
-    tag: 'Corporate Booking'
-  }
-];
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [member, setMember] = useState<Member | null>(null);
+  const [branding, setBranding] = useState<BrandingSettings>({
+    logoText: 'Dawet Rengganis',
+    logoLetter: 'R',
+    address: 'Jl Bratang Gede No.30, Surabaya',
+    hours: '08.00 - 21.00'
+  });
+  const [promoBanners, setPromoBanners] = useState<PromoBanner[]>([]);
   
   // Slider State
   const [activeSlide, setActiveSlide] = useState(0);
@@ -44,18 +27,30 @@ export default function Home() {
     const load = async () => {
       setProducts(await db.getProducts());
       setMember(db.getCurrentMember());
+      try {
+        const brand = db.getBranding();
+        if (brand) setBranding(brand);
+        const banners = db.getPromoBanners();
+        if (banners) setPromoBanners(banners);
+      } catch (err) {
+        console.error('Gagal memuat branding & banner', err);
+      }
     };
     load();
-
-    // Auto slide change
-    startSlideTimer();
-    return () => stopSlideTimer();
   }, []);
+
+  useEffect(() => {
+    if (promoBanners.length > 0) {
+      startSlideTimer();
+    }
+    return () => stopSlideTimer();
+  }, [promoBanners]);
 
   const startSlideTimer = () => {
     stopSlideTimer();
+    if (promoBanners.length === 0) return;
     slideTimer.current = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % PROMO_BANNERS.length);
+      setActiveSlide((prev) => (prev + 1) % promoBanners.length);
     }, 5000);
   };
 
@@ -65,12 +60,14 @@ export default function Home() {
 
   const handleNextSlide = () => {
     startSlideTimer();
-    setActiveSlide((prev) => (prev + 1) % PROMO_BANNERS.length);
+    if (promoBanners.length === 0) return;
+    setActiveSlide((prev) => (prev + 1) % promoBanners.length);
   };
 
   const handlePrevSlide = () => {
     startSlideTimer();
-    setActiveSlide((prev) => (prev - 1 + PROMO_BANNERS.length) % PROMO_BANNERS.length);
+    if (promoBanners.length === 0) return;
+    setActiveSlide((prev) => (prev - 1 + promoBanners.length) % promoBanners.length);
   };
 
   const handleLogout = () => {
@@ -100,12 +97,12 @@ export default function Home() {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 font-light">
-              📍 <strong className="font-medium text-gold">Kedai Bratang Gede:</strong> Jl Bratang Gede No.30, Surabaya
+              📍 <strong className="font-medium text-gold">Kedai Bratang Gede:</strong> {branding.address}
             </span>
           </div>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 font-light">
-              🕒 <strong className="font-medium text-gold">Jam Buka:</strong> 08.00 - 21.00 WIB
+              🕒 <strong className="font-medium text-gold">Jam Buka:</strong> {branding.hours} WIB
             </span>
           </div>
         </div>
@@ -118,10 +115,10 @@ export default function Home() {
             <div className="flex items-center gap-2 cursor-pointer">
               {/* Logogram */}
               <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-gold font-bold font-serif shadow-sm">
-                R
+                {branding.logoLetter}
               </div>
               <span className="font-serif font-bold text-xl text-primary hover:text-primaryHover transition-colors">
-                Dawet Rengganis
+                {branding.logoText}
               </span>
             </div>
           </Link>
@@ -168,7 +165,7 @@ export default function Home() {
             <span className="bg-gold/20 text-gold border border-gold/30 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider mb-4 inline-block">
               Modern Nusantara Lifestyle
             </span>
-            <h1 className="text-4xl md:text-6xl font-serif font-bold mb-4 mt-2">Dawet Rengganis</h1>
+            <h1 className="text-4xl md:text-6xl font-serif font-bold mb-4 mt-2">{branding.logoText}</h1>
             <p className="text-lg md:text-xl font-light opacity-90 leading-relaxed max-w-xl">
               Perpaduan kesegaran dawet premium keraton Nusantara bersanding manis dengan gaya hidup urban modern.
             </p>
@@ -178,62 +175,68 @@ export default function Home() {
 
       {/* Balanced Promo Banner Slider (GoFood Style) */}
       <section className="max-w-6xl mx-auto px-6 mb-12">
-        <div className="relative w-full h-44 sm:h-52 md:h-64 rounded-3xl overflow-hidden shadow-md group">
-          {/* Banner Images */}
-          {PROMO_BANNERS.map((banner, index) => (
-            <div 
-              key={banner.id}
-              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                activeSlide === index ? 'opacity-100 z-10' : 'opacity-0 z-0'
-              }`}
-            >
-              <Image 
-                src={banner.imageUrl} 
-                alt={banner.title} 
-                fill 
-                className="object-cover brightness-[0.4]"
-                priority={index === 0}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-              
-              {/* Text Info */}
-              <div className="absolute bottom-6 left-6 right-6 md:left-12 md:right-12 z-20 text-white">
-                <span className="bg-gold text-primary font-bold text-[10px] px-2.5 py-1 rounded-md uppercase tracking-wider mb-2.5 inline-block">
-                  {banner.tag}
-                </span>
-                <h3 className="text-xl md:text-3xl font-serif font-bold mb-1 md:mb-2">{banner.title}</h3>
-                <p className="text-xs md:text-sm text-gray-200 font-light max-w-xl">{banner.subtitle}</p>
-              </div>
-            </div>
-          ))}
-
-          {/* Nav Controls */}
-          <button 
-            onClick={handlePrevSlide}
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
-          >
-            &larr;
-          </button>
-          <button 
-            onClick={handleNextSlide}
-            className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
-          >
-            &rarr;
-          </button>
-
-          {/* Indicators */}
-          <div className="absolute bottom-4 right-6 z-30 flex gap-1.5">
-            {PROMO_BANNERS.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setActiveSlide(index)}
-                className={`w-2.5 h-2.5 rounded-full transition-all ${
-                  activeSlide === index ? 'bg-gold w-6' : 'bg-white/40'
+        {promoBanners.length > 0 ? (
+          <div className="relative w-full h-44 sm:h-52 md:h-64 rounded-3xl overflow-hidden shadow-md group">
+            {/* Banner Images */}
+            {promoBanners.map((banner, index) => (
+              <div 
+                key={banner.id}
+                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                  activeSlide === index ? 'opacity-100 z-10' : 'opacity-0 z-0'
                 }`}
-              />
+              >
+                <Image 
+                  src={banner.imageUrl} 
+                  alt={banner.title} 
+                  fill 
+                  className="object-cover brightness-[0.4]"
+                  priority={index === 0}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+                
+                {/* Text Info */}
+                <div className="absolute bottom-6 left-6 right-6 md:left-12 md:right-12 z-20 text-white">
+                  <span className="bg-gold text-primary font-bold text-[10px] px-2.5 py-1 rounded-md uppercase tracking-wider mb-2.5 inline-block">
+                    {banner.tag}
+                  </span>
+                  <h3 className="text-xl md:text-3xl font-serif font-bold mb-1 md:mb-2">{banner.title}</h3>
+                  <p className="text-xs md:text-sm text-gray-200 font-light max-w-xl">{banner.subtitle}</p>
+                </div>
+              </div>
             ))}
+
+            {/* Nav Controls */}
+            <button 
+              onClick={handlePrevSlide}
+              className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
+            >
+              &larr;
+            </button>
+            <button 
+              onClick={handleNextSlide}
+              className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
+            >
+              &rarr;
+            </button>
+
+            {/* Indicators */}
+            <div className="absolute bottom-4 right-6 z-30 flex gap-1.5">
+              {promoBanners.map((_, index) => (
+                <button
+                  key={index}
+                  onClick={() => setActiveSlide(index)}
+                  className={`w-2.5 h-2.5 rounded-full transition-all ${
+                    activeSlide === index ? 'bg-gold w-6' : 'bg-white/40'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="w-full h-44 sm:h-52 md:h-64 rounded-3xl bg-gray-100 animate-pulse flex items-center justify-center">
+            <span className="text-gray-400 text-sm font-light">Memuat banner promo...</span>
+          </div>
+        )}
       </section>
 
       {/* Main Grid: Catalog Menu & Event Booking */}

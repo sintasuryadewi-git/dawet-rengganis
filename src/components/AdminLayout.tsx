@@ -13,6 +13,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
   const router = useRouter();
   const pathname = usePathname();
   const [loading, setLoading] = useState(true);
+  const [logoText, setLogoText] = useState('Rengganis');
 
   useEffect(() => {
     const admin = db.getCurrentAdmin();
@@ -20,6 +21,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
       router.push('/dashboard/login');
     } else {
       setLoading(false);
+      try {
+        const brand = db.getBranding();
+        if (brand && brand.logoText) {
+          setLogoText(brand.logoText);
+        }
+      } catch (err) {
+        console.error('Gagal mengambil data branding', err);
+      }
     }
   }, [router]);
 
@@ -34,6 +43,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
     { name: 'Database Member', path: '/dashboard/members', icon: '👥' },
     { name: 'Katalog Produk', path: '/dashboard/products', icon: '🥤' },
     { name: 'Biaya Pengiriman', path: '/dashboard/settings', icon: '🚚' },
+    { name: 'Media & Branding', path: '/dashboard/branding', icon: '🎨' },
   ];
 
   if (loading) {
@@ -53,7 +63,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
         <div className="relative z-10">
           <div className="mb-8 text-center md:text-left">
             <span className="font-serif italic text-gold text-sm">Dashboard Pengelola</span>
-            <h2 className="text-2xl font-serif font-bold text-white mt-1">Rengganis</h2>
+            <h2 className="text-2xl font-serif font-bold text-white mt-1">{logoText}</h2>
           </div>
 
           <nav className="space-y-1">
