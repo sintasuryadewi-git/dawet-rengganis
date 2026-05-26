@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Product, ShippingZone } from '@/lib/db';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export interface Coupon {
   id: string;
