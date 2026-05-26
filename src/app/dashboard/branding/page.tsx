@@ -11,6 +11,7 @@ export default function BrandingSettingsCMS() {
   const [branding, setBranding] = useState<BrandingSettings>({
     logoText: '',
     logoLetter: '',
+    logoImageUrl: '',
     address: '',
     hours: ''
   });
@@ -33,7 +34,13 @@ export default function BrandingSettingsCMS() {
   const loadData = () => {
     const brand = db.getBranding();
     const bans = db.getPromoBanners();
-    setBranding(brand);
+    setBranding({
+      logoText: brand.logoText || 'Dawet Rengganis',
+      logoLetter: brand.logoLetter || 'R',
+      logoImageUrl: brand.logoImageUrl || '',
+      address: brand.address || '',
+      hours: brand.hours || ''
+    });
     setBanners(bans);
     
     if (bans.length > 0) {
@@ -111,15 +118,22 @@ export default function BrandingSettingsCMS() {
                 </div>
                 <div>
                   <Input
-                    label="Logogram (1 Huruf)"
+                    label="Logogram (Inisial)"
                     required
-                    maxLength={1}
+                    maxLength={2}
                     value={branding.logoLetter}
                     onChange={(e) => setBranding({ ...branding, logoLetter: e.target.value })}
                     className="text-center"
                   />
                 </div>
               </div>
+
+              <Input
+                label="URL Gambar Logogram (Rasio 1:1)"
+                placeholder="https://images.unsplash.com/... (Kosongkan jika ingin memakai inisial)"
+                value={branding.logoImageUrl || ''}
+                onChange={(e) => setBranding({ ...branding, logoImageUrl: e.target.value })}
+              />
 
               <Input
                 label="Alamat Kedai Fisik"
@@ -149,9 +163,21 @@ export default function BrandingSettingsCMS() {
             <h4 className="text-xs font-semibold text-gold uppercase tracking-wider mb-4 relative z-10">Pratinjau Live Header Logo:</h4>
             
             <div className="flex items-center gap-3 relative z-10 bg-white/10 backdrop-blur p-4 rounded-2xl border border-white/10">
-              <div className="w-10 h-10 rounded-full bg-ivory flex items-center justify-center text-primary font-bold font-serif shadow text-lg">
-                {branding.logoLetter || 'R'}
-              </div>
+              {branding.logoImageUrl ? (
+                <div className="w-10 h-10 rounded-full overflow-hidden relative shadow bg-ivory shrink-0 border border-white/20">
+                  <Image 
+                    src={branding.logoImageUrl} 
+                    alt="Logo Preview" 
+                    fill 
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-ivory flex items-center justify-center text-primary font-bold font-serif shadow text-lg shrink-0">
+                  {branding.logoLetter || 'R'}
+                </div>
+              )}
               <div>
                 <span className="font-serif font-bold text-lg text-ivory">
                   {branding.logoText || 'Dawet Rengganis'}

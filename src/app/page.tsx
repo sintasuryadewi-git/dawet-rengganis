@@ -114,9 +114,21 @@ export default function Home() {
           <Link href="/">
             <div className="flex items-center gap-2 cursor-pointer">
               {/* Logogram */}
-              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-gold font-bold font-serif shadow-sm">
-                {branding.logoLetter}
-              </div>
+              {branding.logoImageUrl ? (
+                <div className="w-8 h-8 rounded-full overflow-hidden relative shadow-sm border border-gray-100 shrink-0">
+                  <Image 
+                    src={branding.logoImageUrl} 
+                    alt="Logo" 
+                    fill 
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-gold font-bold font-serif shadow-sm shrink-0">
+                  {branding.logoLetter}
+                </div>
+              )}
               <span className="font-serif font-bold text-xl text-primary hover:text-primaryHover transition-colors">
                 {branding.logoText}
               </span>

@@ -63,6 +63,7 @@ export interface ShippingZone {
 export interface BrandingSettings {
   logoText: string;
   logoLetter: string;
+  logoImageUrl?: string;
   address: string;
   hours: string;
 }
@@ -78,6 +79,7 @@ export interface PromoBanner {
 const DEFAULT_BRANDING: BrandingSettings = {
   logoText: 'Dawet Rengganis',
   logoLetter: 'R',
+  logoImageUrl: '',
   address: 'Jl Bratang Gede No.30, Surabaya',
   hours: '08.00 - 21.00'
 };
