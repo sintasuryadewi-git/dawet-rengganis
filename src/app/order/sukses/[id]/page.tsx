@@ -34,6 +34,22 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
           Terima kasih, <strong>{order?.customerName}</strong>! Pesananmu sedang diproses. Kami juga telah mensimulasikan pengiriman notifikasi detail pesanan ke nomor WhatsApp <strong>{order?.customerPhone}</strong> via Fonnte.
         </p>
 
+        {/* Cetak Nota Resmi Button Card */}
+        <div className="mb-8 p-4 bg-gray-50 border border-gray-100 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-left">
+            <h4 className="font-bold text-xs text-gray-500 uppercase tracking-wider">Cetak Nota Resmi Belanja</h4>
+            <p className="text-[11px] text-gray-400 font-light mt-0.5">Dapatkan salinan bukti pembayaran resmi café untuk arsip Anda.</p>
+          </div>
+          <a
+            href={`/order/invoice/${params.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-2.5 px-5 rounded-xl transition-all shadow-md shadow-primary/20 shrink-0"
+          >
+            🖨️ Cetak Nota (PDF)
+          </a>
+        </div>
+
         {!member ? (
           <div className="bg-ivory border border-gold/30 rounded-2xl p-6 mb-8 text-left transition-all hover:shadow-md">
             <span className="bg-gold/20 text-gold border border-gold/30 px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider mb-2 inline-block">

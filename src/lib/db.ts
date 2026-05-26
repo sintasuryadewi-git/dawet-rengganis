@@ -62,6 +62,8 @@ export interface Order {
   items: OrderItem[];
   couponCode?: string;
   couponDiscount?: number;
+  shippingDiscountAmount?: number;
+  paymentMethod?: 'qris' | 'wallet';
 }
 
 export interface Member {
@@ -70,6 +72,13 @@ export interface Member {
   phone: string;
   email: string;
   createdAt: string;
+  balance?: number; // Saldo wallet digital member
+}
+
+export interface ShippingDiscountConfig {
+  type: 'percentage' | 'flat' | 'none';
+  value: number;
+  minPurchase?: number;
 }
 
 export interface ShippingZone {
@@ -263,8 +272,8 @@ const DEFAULT_ZONES: ShippingZone[] = [
 ];
 
 const DEFAULT_MEMBERS: Member[] = [
-  { id: 'm1', name: 'Budi Mitax', phone: '081234567890', email: 'bmitax@example.com', createdAt: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString() },
-  { id: 'm2', name: 'Roro Ayu', phone: '089876543210', email: 'roro@example.com', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString() }
+  { id: 'm1', name: 'Budi Mitax', phone: '081234567890', email: 'bmitax@example.com', createdAt: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString(), balance: 150000 },
+  { id: 'm2', name: 'Roro Ayu', phone: '089876543210', email: 'roro@example.com', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), balance: 75000 }
 ];
 
 // Checking if real Supabase details are provided
@@ -734,5 +743,35 @@ export const db = {
     }
     const coupons = (await this.getCoupons()).filter(c => c.id !== id);
     await this.saveCoupons(coupons);
+  },
+
+  // Shipping Discount Config helpers
+  getShippingDiscountConfig(): ShippingDiscountConfig {
+    const defaultDiscount: ShippingDiscountConfig = { type: 'none', value: 0 };
+    return getStorage<ShippingDiscountConfig>('rengganis_shipping_discount_config', defaultDiscount);
+  },
+
+  saveShippingDiscountConfig(config: ShippingDiscountConfig): void {
+    setStorage('rengganis_shipping_discount_config', config);
+  },
+
+  // Wallet Balance Management
+  async updateMemberBalance(memberId: string, amount: number): Promise<Member | null> {
+    const members = await this.getMembers();
+    const index = members.findIndex(m => m.id === memberId);
+    if (index !== -1) {
+      const currentBalance = members[index].balance || 0;
+      members[index].balance = Math.max(0, currentBalance + amount);
+      setStorage('rengganis_members', members);
+
+      // If active session, update it too
+      const current = this.getCurrentMember();
+      if (current && current.id === memberId) {
+        current.balance = members[index].balance;
+        this.setCurrentMember(current);
+      }
+      return members[index];
+    }
+    return null;
   }
 };

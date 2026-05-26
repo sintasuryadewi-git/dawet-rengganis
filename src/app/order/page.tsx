@@ -40,6 +40,11 @@ export default function OrderForm() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
 
+  // Member Wallet & Shipping Discount States
+  const [member, setMember] = useState<Member | null>(null);
+  const [shippingConfig, setShippingConfig] = useState<ShippingDiscountConfig | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'qris' | 'wallet'>('qris');
+
   useEffect(() => {
     // Load dynamic products/zones
     const loadData = async () => {
@@ -52,11 +57,26 @@ export default function OrderForm() {
     loadData();
 
     // Prefill if member is logged in
-    const member = db.getCurrentMember();
-    if (member) {
-      setCustomerName(member.name);
-      setCustomerPhone(member.phone);
+    const activeMember = db.getCurrentMember();
+    if (activeMember) {
+      // Fetch latest balance/data from database list
+      const loadMemberDetails = async () => {
+        const allMembers = await db.getMembers();
+        const latest = allMembers.find(m => m.id === activeMember.id);
+        if (latest) {
+          setMember(latest);
+          setCustomerName(latest.name);
+          setCustomerPhone(latest.phone);
+        } else {
+          setMember(activeMember);
+          setCustomerName(activeMember.name);
+          setCustomerPhone(activeMember.phone);
+        }
+      };
+      loadMemberDetails();
     }
+
+    setShippingConfig(db.getShippingDiscountConfig());
 
     // Load active cart
     if (typeof window !== 'undefined') {
@@ -174,7 +194,7 @@ export default function OrderForm() {
     }
   };
 
-  const handleNext = (e: React.FormEvent) => {
+  const handleNext = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!cart) {
@@ -199,20 +219,89 @@ export default function OrderForm() {
       }
     }
 
-    const totalAmount = Math.max(0, subtotal - couponDiscount + shippingCost);
+    // Calculate Member Shipping Discount
+    let shippingDiscount = 0;
+    if (fulfillment === 'delivery' && selectedZone && member && shippingConfig && shippingConfig.type !== 'none') {
+      if (subtotal >= (shippingConfig.minPurchase || 0)) {
+        if (shippingConfig.type === 'percentage') {
+          shippingDiscount = (shippingCost * shippingConfig.value) / 100;
+        } else if (shippingConfig.type === 'flat') {
+          shippingDiscount = Math.min(shippingCost, shippingConfig.value);
+        }
+      }
+    }
 
+    const netShippingCost = Math.max(0, shippingCost - shippingDiscount);
+    const totalAmount = Math.max(0, subtotal - couponDiscount + netShippingCost);
+
+    // If using Wallet Payment
+    if (paymentMethod === 'wallet') {
+      if (!member) {
+        alert('Anda harus login sebagai member untuk membayar dengan Saldo Wallet.');
+        return;
+      }
+      const balance = member.balance || 0;
+      if (balance < totalAmount) {
+        alert(`Saldo Rengganis Wallet Anda tidak mencukupi.\nTagihan: Rp ${totalAmount.toLocaleString('id-ID')}\nSaldo Anda: Rp ${balance.toLocaleString('id-ID')}\nSilakan top-up saldo terlebih dahulu atau ganti metode pembayaran.`);
+        return;
+      }
+
+      // Deduct balance in database and session
+      await db.updateMemberBalance(member.id, -totalAmount);
+
+      // Create paid order directly
+      const createdOrder = await db.addOrder({
+        customerName,
+        customerPhone,
+        fulfillmentType: fulfillment,
+        deliveryAddress: fulfillment === 'delivery' ? address : '',
+        deliveryZone: fulfillment === 'delivery' ? selectedZone?.name : '',
+        shippingCost: netShippingCost,
+        subtotal,
+        totalAmount,
+        notes,
+        couponCode: appliedCoupon?.code || '',
+        couponDiscount,
+        shippingDiscountAmount: shippingDiscount,
+        paymentMethod: 'wallet',
+        paymentStatus: 'paid',
+        items: [
+          {
+            id: 'item-' + Math.random().toString(36).substr(2, 9),
+            productId: cart.product.id,
+            productName: cart.product.name,
+            productPrice: itemPrice,
+            quantity: cart.quantity,
+            subtotal: subtotal,
+            freeQuantity: cart.freeQuantity || 0
+          }
+        ]
+      });
+
+      // Clear cart
+      localStorage.removeItem('rengganis_active_cart');
+      localStorage.removeItem('rengganis_pending_order');
+
+      // Redirect directly to success
+      router.push(`/order/sukses/${createdOrder.id}`);
+      return;
+    }
+
+    // Normal QRIS Pending Order flow
     const pendingOrder = {
       customerName,
       customerPhone,
       fulfillmentType: fulfillment,
       deliveryAddress: fulfillment === 'delivery' ? address : '',
       deliveryZone: fulfillment === 'delivery' ? selectedZone?.name : '',
-      shippingCost,
+      shippingCost: netShippingCost,
       subtotal,
       totalAmount,
       notes,
       couponCode: appliedCoupon?.code || '',
       couponDiscount,
+      shippingDiscountAmount: shippingDiscount,
+      paymentMethod: 'qris',
       items: [
         {
           id: 'item-' + Math.random().toString(36).substr(2, 9),
@@ -244,6 +333,33 @@ export default function OrderForm() {
   }
 
   const selectedZone = zones.find(z => z.id === zoneId);
+
+  const itemPrice = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
+  const subtotal = itemPrice * cart.quantity;
+  const shippingCost = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
+
+  let couponDiscount = 0;
+  if (appliedCoupon) {
+    if (appliedCoupon.discountType === 'percentage') {
+      couponDiscount = (subtotal * appliedCoupon.discountValue) / 100;
+    } else {
+      couponDiscount = appliedCoupon.discountValue;
+    }
+  }
+
+  let shippingDiscount = 0;
+  if (fulfillment === 'delivery' && selectedZone && member && shippingConfig && shippingConfig.type !== 'none') {
+    if (subtotal >= (shippingConfig.minPurchase || 0)) {
+      if (shippingConfig.type === 'percentage') {
+        shippingDiscount = (shippingCost * shippingConfig.value) / 100;
+      } else if (shippingConfig.type === 'flat') {
+        shippingDiscount = Math.min(shippingCost, shippingConfig.value);
+      }
+    }
+  }
+
+  const netShippingCost = Math.max(0, shippingCost - shippingDiscount);
+  const finalTotalAmount = Math.max(0, subtotal - couponDiscount + netShippingCost);
 
   return (
     <main className="min-h-screen bg-ivory py-6 px-4 pb-20">
@@ -451,46 +567,109 @@ export default function OrderForm() {
             )}
           </div>
 
+          {/* Payment Method Selector (Member Only) */}
+          {member && (
+            <div className="mb-6 border border-gray-100 p-4 bg-gray-50 rounded-2xl animate-in fade-in duration-200">
+              <label className="mb-3 block text-xs font-bold text-primary uppercase tracking-wider">Pilih Metode Pembayaran</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('qris')}
+                  className={`py-3 rounded-xl border text-xs font-bold transition-all ${
+                    paymentMethod === 'qris'
+                      ? 'bg-primary text-white border-primary shadow-sm'
+                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  }`}
+                >
+                  📱 Scan QRIS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const balance = member.balance || 0;
+                    const price = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
+                    const sub = price * cart.quantity;
+                    const ship = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
+                    
+                    let couponDisc = 0;
+                    if (appliedCoupon) {
+                      couponDisc = appliedCoupon.discountType === 'percentage' ? (sub * appliedCoupon.discountValue) / 100 : appliedCoupon.discountValue;
+                    }
+                    
+                    let shipDisc = 0;
+                    if (fulfillment === 'delivery' && selectedZone && shippingConfig && shippingConfig.type !== 'none' && sub >= (shippingConfig.minPurchase || 0)) {
+                      shipDisc = shippingConfig.type === 'percentage' ? (ship * shippingConfig.value) / 100 : Math.min(ship, shippingConfig.value);
+                    }
+                    
+                    const tot = Math.max(0, sub - couponDisc + Math.max(0, ship - shipDisc));
+                    if (balance < tot) {
+                      alert(`Saldo Wallet kurang (Saldo: Rp ${balance.toLocaleString('id-ID')}, Tagihan: Rp ${tot.toLocaleString('id-ID')}). Silakan top-up terlebih dahulu di riwayat order.`);
+                      return;
+                    }
+                    setPaymentMethod('wallet');
+                  }}
+                  className={`py-3 rounded-xl border text-xs font-bold transition-all ${
+                    paymentMethod === 'wallet'
+                      ? 'bg-primary text-white border-primary shadow-sm'
+                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  }`}
+                >
+                  💳 Rengganis Wallet
+                </button>
+              </div>
+              <div className="mt-3 flex justify-between items-center text-xs text-gray-500 font-medium px-1">
+                <span>Saldo Wallet Anda:</span>
+                <span className="font-bold text-primary">Rp {(member.balance || 0).toLocaleString('id-ID')}</span>
+              </div>
+            </div>
+          )}
+
           {/* Checkout pricing summary */}
           <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 space-y-2 mb-6">
             <div className="flex justify-between items-center text-xs text-gray-500 font-light">
               <span>Subtotal Pesanan:</span>
               <span className="font-semibold text-gray-700">
-                Rp {(((cart.pricePayable || cart.product.price) * cart.quantity)).toLocaleString('id-ID')}
+                Rp {(subtotal).toLocaleString('id-ID')}
               </span>
             </div>
             {appliedCoupon && (
               <div className="flex justify-between items-center text-xs text-emerald-600 font-medium">
                 <span>Diskon Kupon ({appliedCoupon.code}):</span>
                 <span>
-                  - Rp {(appliedCoupon.discountType === 'percentage' 
-                    ? (((cart.pricePayable || cart.product.price) * cart.quantity) * appliedCoupon.discountValue) / 100 
-                    : appliedCoupon.discountValue).toLocaleString('id-ID')}
+                  - Rp {couponDiscount.toLocaleString('id-ID')}
                 </span>
               </div>
             )}
             {fulfillment === 'delivery' && selectedZone && (
-              <div className="flex justify-between items-center text-xs text-gray-500 font-light">
-                <span>Biaya Pengiriman:</span>
-                <span className="font-semibold text-gray-700">
-                  Rp {selectedZone.cost.toLocaleString('id-ID')}
-                </span>
-              </div>
+              <>
+                <div className="flex justify-between items-center text-xs text-gray-500 font-light">
+                  <span>Biaya Pengiriman:</span>
+                  <span className="font-semibold text-gray-700">
+                    Rp {shippingCost.toLocaleString('id-ID')}
+                  </span>
+                </div>
+                {shippingDiscount > 0 && (
+                  <div className="flex justify-between items-center text-xs text-emerald-600 font-medium">
+                    <span>Diskon Ongkir Khusus Member:</span>
+                    <span>
+                      - Rp {shippingDiscount.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                )}
+              </>
             )}
             <div className="border-t border-gray-200 my-2 pt-2 flex justify-between items-center text-sm font-bold text-primary">
               <span>Total Bayar:</span>
               <span className="text-lg">
-                Rp {Math.max(0, 
-                  ((cart.pricePayable || cart.product.price) * cart.quantity) 
-                  - (appliedCoupon ? (appliedCoupon.discountType === 'percentage' ? (((cart.pricePayable || cart.product.price) * cart.quantity) * appliedCoupon.discountValue) / 100 : appliedCoupon.discountValue) : 0)
-                  + (fulfillment === 'delivery' && selectedZone ? selectedZone.cost : 0)
-                ).toLocaleString('id-ID')}
+                Rp {finalTotalAmount.toLocaleString('id-ID')}
               </span>
             </div>
           </div>
 
           <div className="mt-8">
-            <Button fullWidth type="submit">Lanjut ke Pembayaran &rarr;</Button>
+            <Button fullWidth type="submit">
+              {paymentMethod === 'wallet' ? 'Bayar Sekarang & Selesaikan Order' : 'Lanjut ke Pembayaran ➔'}
+            </Button>
           </div>
         </form>
       </div>

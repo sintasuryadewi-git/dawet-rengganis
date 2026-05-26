@@ -19,6 +19,12 @@ export default function PromoCMS() {
   const [isActive, setIsActive] = useState(true);
   const [description, setDescription] = useState('');
 
+  // Shipping Discount Config state
+  const [shipDiscountType, setShipDiscountType] = useState<'percentage' | 'flat' | 'none'>('none');
+  const [shipDiscountValue, setShipDiscountValue] = useState(0);
+  const [shipMinPurchase, setShipMinPurchase] = useState(0);
+  const [shipToast, setShipToast] = useState('');
+
   const loadCoupons = async () => {
     const list = await db.getCoupons();
     setCoupons(list);
@@ -26,6 +32,10 @@ export default function PromoCMS() {
 
   useEffect(() => {
     loadCoupons();
+    const config = db.getShippingDiscountConfig();
+    setShipDiscountType(config.type);
+    setShipDiscountValue(config.value);
+    setShipMinPurchase(config.minPurchase || 0);
   }, []);
 
   const handleOpenAdd = () => {
@@ -76,6 +86,17 @@ export default function PromoCMS() {
       await db.deleteCoupon(id);
       await loadCoupons();
     }
+  };
+
+  const handleSaveShippingDiscount = (e: React.FormEvent) => {
+    e.preventDefault();
+    db.saveShippingDiscountConfig({
+      type: shipDiscountType,
+      value: shipDiscountValue,
+      minPurchase: shipMinPurchase
+    });
+    setShipToast('Pengaturan diskon ongkir berhasil disimpan!');
+    setTimeout(() => setShipToast(''), 3000);
   };
 
   const handleToggleActive = async (c: Coupon) => {
@@ -158,6 +179,81 @@ export default function PromoCMS() {
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Shipping Discount Settings Card */}
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 mt-8 max-w-2xl">
+        <h3 className="text-lg font-serif font-bold text-primary mb-2 flex items-center gap-2">
+          🛵 Pengaturan Diskon Ongkir Khusus Member
+        </h3>
+        <p className="text-xs text-gray-500 font-light mb-6">
+          Tentukan potongan ongkos kirim khusus bagi pelanggan yang menggunakan saldo Rengganis Membership Wallet mereka.
+        </p>
+
+        <form onSubmit={handleSaveShippingDiscount} className="space-y-4">
+          <div className="flex flex-col">
+            <label className="mb-2 text-sm font-semibold text-gray-700">Tipe Diskon Ongkir</label>
+            <div className="grid grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => setShipDiscountType('none')}
+                className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                  shipDiscountType === 'none' ? 'bg-primary text-ivory border-primary' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                Tanpa Diskon
+              </button>
+              <button
+                type="button"
+                onClick={() => setShipDiscountType('flat')}
+                className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                  shipDiscountType === 'flat' ? 'bg-primary text-ivory border-primary' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                Potongan Tetap (Rp)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShipDiscountType('percentage')}
+                className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                  shipDiscountType === 'percentage' ? 'bg-primary text-ivory border-primary' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                Persentase (%)
+              </button>
+            </div>
+          </div>
+
+          {shipDiscountType !== 'none' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in duration-200">
+              <Input
+                label={shipDiscountType === 'percentage' ? 'Persentase Diskon Ongkir (%)' : 'Potongan Biaya Ongkir (Rp)'}
+                type="number"
+                required
+                value={shipDiscountValue.toString()}
+                onChange={(e) => setShipDiscountValue(Number(e.target.value))}
+              />
+              <Input
+                label="Minimal Pembelian Belanja (Rp)"
+                type="number"
+                required
+                value={shipMinPurchase.toString()}
+                onChange={(e) => setShipMinPurchase(Number(e.target.value))}
+              />
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-2">
+            {shipToast ? (
+              <span className="text-xs text-green-600 font-bold animate-pulse">✓ {shipToast}</span>
+            ) : (
+              <span></span>
+            )}
+            <Button variant="primary" type="submit" className="py-2.5 px-6 rounded-xl text-xs font-bold shrink-0">
+              💾 Simpan Pengaturan
+            </Button>
+          </div>
+        </form>
       </div>
 
       {/* Add/Edit Coupon Modal */}
