@@ -31,7 +31,7 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
         <h1 className="text-3xl font-serif font-bold text-primaryHover mb-2 animate-pulse">Pesanan Berhasil!</h1>
         <p className="text-gray-500 mb-2">Order ID: <strong className="text-primary">{order?.orderNumber || params.id}</strong></p>
         <p className="text-gray-600 mb-8 font-light leading-relaxed">
-          Terima kasih, <strong>{order?.customerName}</strong>! Pesananmu sedang diproses. Kami juga telah mensimulasikan pengiriman notifikasi detail pesanan ke nomor WhatsApp <strong>{order?.customerPhone}</strong> via Fonnte.
+          Pesanan Berhasil Diterima! Admin Rengganis sedang menyiapkan rincian belanja Anda dan akan segera menghubungi Anda di WhatsApp nomor <strong className="text-primary">{order?.customerPhone || '0812-xxxx'}</strong> untuk konfirmasi pembayaran Anda sudah kami terima.
         </p>
 
         {/* Cetak Nota Resmi Button Card */}

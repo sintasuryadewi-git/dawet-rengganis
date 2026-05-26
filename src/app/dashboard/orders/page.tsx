@@ -43,18 +43,26 @@ export default function ManageOrders() {
     // Generate text message based on type
     let messageText = '';
     if (type === 'process') {
-      messageText = `Halo *${order.customerName}*, pesanan Anda *${order.orderNumber}* telah diterima dan sedang diproses oleh tim Dawet Rengganis. Mohon ditunggu ya! ✨`;
+      messageText = `Halo Kak *${order.customerName}*, terima kasih! Pembayaran Anda untuk pesanan *${order.orderNumber}* sebesar *Rp ${order.totalAmount.toLocaleString('id-ID')}* sudah *KAMI TERIMA* dengan baik. Pesanan Anda saat ini sedang dalam proses. Matur nuwun! 🥤🍃`;
     } else if (type === 'shipping') {
-      messageText = `Halo *${order.customerName}*, pesanan Anda *${order.orderNumber}* sedang dikirim oleh kurir kami menuju alamat: _${order.deliveryAddress}_. Mohon bersiap menerima ya! 🛵`;
+      messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* saat ini *SEDANG DIKIRIM* oleh kurir kami menuju alamat Anda. Mohon ditunggu ya! 🛵🍃`;
     } else if (type === 'ready') {
-      messageText = `Halo *${order.customerName}*, pesanan Anda *${order.orderNumber}* sudah siap! Silakan melakukan pengambilan (pickup) di outlet Dawet Rengganis terdekat. Terima kasih! 🥤`;
+      messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* sudah *SIAP DIAMBIL* di outlet kami. Terima kasih! 🥤🍃`;
     }
 
-    // Call Mock API/Console log and show feedback
-    console.log(`[Mock Fonnte API] Sending WhatsApp to ${order.customerPhone}...`);
-    console.log(`[Mock Fonnte Message]: ${messageText}`);
+    // Format phone number to clean numeric format (ensuring Indonesian country code format if starting with 0)
+    let formattedPhone = order.customerPhone.replace(/[^0-9]/g, '');
+    if (formattedPhone.startsWith('0')) {
+      formattedPhone = '62' + formattedPhone.slice(1);
+    }
 
-    showToast(`🟢 Notifikasi WhatsApp Terkirim (Mock Fonnte):\n"${messageText}" ke ${order.customerPhone}`);
+    // Open WhatsApp URL redirect in a new tab
+    const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(messageText)}`;
+    if (typeof window !== 'undefined') {
+      window.open(waUrl, '_blank');
+    }
+
+    showToast(`🟢 Membuka WhatsApp untuk ${order.customerName} (${order.customerPhone})`);
   };
 
   const showToast = (msg: string) => {
@@ -184,19 +192,19 @@ export default function ManageOrders() {
 
               {/* Manual WA Notif Triggers */}
               <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-100">
-                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mr-2">Trigger WA (Mock Fonnte):</span>
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mr-2">Kirim Notifikasi (WhatsApp):</span>
                 <button
                   onClick={() => handleSendWA(order, 'process')}
                   className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
                 >
-                  💬 WA Sedang Diproses
+                  🟢 Kirim Konfirmasi Bayar
                 </button>
                 {order.fulfillmentType === 'delivery' && (
                   <button
                     onClick={() => handleSendWA(order, 'shipping')}
                     className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
                   >
-                    🛵 WA Sedang Dikirim
+                    🛵 Kirim Status via WA
                   </button>
                 )}
                 {order.fulfillmentType === 'pickup' && (
@@ -204,7 +212,7 @@ export default function ManageOrders() {
                     onClick={() => handleSendWA(order, 'ready')}
                     className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
                   >
-                    🥤 WA Siap Diambil
+                    🥤 Kirim Status Siap Ambil
                   </button>
                 )}
               </div>

@@ -73,6 +73,8 @@ export interface Member {
   email: string;
   createdAt: string;
   balance?: number; // Saldo wallet digital member
+  password?: string;
+  twoFactorEnabled?: boolean;
 }
 
 export interface ShippingDiscountConfig {
@@ -272,8 +274,8 @@ const DEFAULT_ZONES: ShippingZone[] = [
 ];
 
 const DEFAULT_MEMBERS: Member[] = [
-  { id: 'm1', name: 'Budi Mitax', phone: '081234567890', email: 'bmitax@example.com', createdAt: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString(), balance: 150000 },
-  { id: 'm2', name: 'Roro Ayu', phone: '089876543210', email: 'roro@example.com', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), balance: 75000 }
+  { id: 'm1', name: 'Budi Mitax', phone: '081234567890', email: 'bmitax@example.com', createdAt: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString(), balance: 150000, password: 'password123', twoFactorEnabled: false },
+  { id: 'm2', name: 'Roro Ayu', phone: '089876543210', email: 'roro@example.com', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), balance: 75000, password: 'password123', twoFactorEnabled: false }
 ];
 
 // Checking if real Supabase details are provided
@@ -771,6 +773,34 @@ export const db = {
         this.setCurrentMember(current);
       }
       return members[index];
+    }
+    return null;
+  },
+
+  // Email OTP Simulation Helpers
+  async sendEmailOTP(email: string): Promise<string> {
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    setStorage(`rengganis_email_otp_${email}`, otp);
+    console.log(`[Email Service Mock] OTP sent to ${email}: ${otp}`);
+    return otp;
+  },
+
+  verifyEmailOTP(email: string, code: string): boolean {
+    const stored = getStorage<string | null>(`rengganis_email_otp_${email}`, null);
+    return stored === code;
+  },
+
+  // Save/Update orders status helper (for admin status modifications)
+  async updateOrderStatus(orderId: string, status: Order['orderStatus'], paymentStatus?: Order['paymentStatus']): Promise<Order | null> {
+    const orders = await this.getOrders();
+    const index = orders.findIndex(o => o.id === orderId);
+    if (index !== -1) {
+      orders[index].orderStatus = status;
+      if (paymentStatus) {
+        orders[index].paymentStatus = paymentStatus;
+      }
+      await this.saveOrders(orders);
+      return orders[index];
     }
     return null;
   }

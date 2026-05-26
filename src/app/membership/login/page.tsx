@@ -14,6 +14,14 @@ export default function LoginPage() {
   const [success, setSuccess] = useState(false);
   const [demoMembers, setDemoMembers] = useState<any[]>([]);
 
+  // Double Auth (Email OTP) states
+  const [twoFactorCheckbox, setTwoFactorCheckbox] = useState(false);
+  const [showOtpPanel, setShowOtpPanel] = useState(false);
+  const [otpInput, setOtpInput] = useState('');
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [otpMessage, setOtpMessage] = useState('');
+  const [authenticatedMember, setAuthenticatedMember] = useState<any>(null);
+
   // Google Auth Simulation State
   const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [googleStep, setGoogleStep] = useState<'account' | 'whatsapp'>('account');
@@ -44,8 +52,50 @@ export default function LoginPage() {
       return;
     }
 
+    // Verify Password
+    if (found.password && found.password !== password) {
+      setError('Kata sandi yang Anda masukkan salah. Silakan coba lagi.');
+      return;
+    }
+
+    // Check if Email Double Auth is enabled/checked
+    if (twoFactorCheckbox) {
+      const code = await db.sendEmailOTP(found.email);
+      setGeneratedOtp(code);
+      setAuthenticatedMember(found);
+      setOtpMessage(`Kode OTP simulasi telah dikirim ke email ${found.email}. Kode Anda: ${code}`);
+      setShowOtpPanel(true);
+      return;
+    }
+
+    // Instant Direct Login
     db.setCurrentMember(found);
     setSuccess(true);
+
+    setTimeout(() => {
+      router.push('/');
+    }, 1500);
+  };
+
+  const handleVerifyOTP = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!otpInput) {
+      setError('Harap masukkan kode OTP.');
+      return;
+    }
+
+    const verified = db.verifyEmailOTP(authenticatedMember.email, otpInput);
+    if (!verified) {
+      setError('Kode OTP salah atau tidak cocok. Silakan periksa kembali email Anda.');
+      return;
+    }
+
+    // Authenticate successfully
+    db.setCurrentMember(authenticatedMember);
+    setSuccess(true);
+    setShowOtpPanel(false);
 
     setTimeout(() => {
       router.push('/');
@@ -179,29 +229,82 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <Input 
-            label="Nomor WhatsApp atau Email" 
-            placeholder="Contoh: 081234567890 / budi@mail.com" 
-            required 
-            value={phoneOrEmail} 
-            onChange={(e) => setPhoneOrEmail(e.target.value)} 
-          />
-          <Input 
-            label="Kata Sandi (Password)" 
-            placeholder="Masukkan password Anda" 
-            required 
-            type="password"
-            value={password} 
-            onChange={(e) => setPassword(e.target.value)} 
-          />
-
-          <div className="pt-2">
-            <Button fullWidth variant="primary" type="submit" disabled={success}>
-              Masuk
-            </Button>
+        {/* Visual Simulated OTP notification for testing */}
+        {otpMessage && (
+          <div className="bg-amber-50 border border-gold/30 rounded-xl p-3.5 text-xs text-amber-900 mb-6 font-semibold animate-pulse leading-relaxed">
+            🔔 {otpMessage}
           </div>
-        </form>
+        )}
+
+        {showOtpPanel ? (
+          <form onSubmit={handleVerifyOTP} className="space-y-4 animate-in slide-in-from-bottom-2 duration-200">
+            <p className="text-xs text-gray-500 font-light text-center mb-2">
+              Keamanan Akun Ganda Aktif! Silakan masukkan 6 digit kode OTP yang baru saja dikirimkan ke email Anda.
+            </p>
+            <Input 
+              label="Kode Verifikasi OTP" 
+              placeholder="Masukkan 6 digit angka OTP" 
+              required 
+              type="text"
+              value={otpInput} 
+              onChange={(e) => setOtpInput(e.target.value)} 
+            />
+            <div className="pt-2">
+              <Button fullWidth variant="primary" type="submit" disabled={success}>
+                Verifikasi & Masuk
+              </Button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowOtpPanel(false);
+                setOtpMessage('');
+                setOtpInput('');
+              }}
+              className="text-xs text-primary font-bold hover:underline block mx-auto mt-2"
+            >
+              Kembali ke Login Password
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <Input 
+              label="Nomor WhatsApp atau Email" 
+              placeholder="Contoh: 081234567890 / budi@mail.com" 
+              required 
+              value={phoneOrEmail} 
+              onChange={(e) => setPhoneOrEmail(e.target.value)} 
+            />
+            <Input 
+              label="Kata Sandi (Password)" 
+              placeholder="Masukkan password Anda" 
+              required 
+              type="password"
+              value={password} 
+              onChange={(e) => setPassword(e.target.value)} 
+            />
+
+            {/* Double Auth Toggle Checkbox Option */}
+            <div className="flex items-center gap-2.5 py-1 px-0.5">
+              <input
+                type="checkbox"
+                id="twoFactorCheckbox"
+                checked={twoFactorCheckbox}
+                onChange={(e) => setTwoFactorCheckbox(e.target.checked)}
+                className="w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2"
+              />
+              <label htmlFor="twoFactorCheckbox" className="text-xs font-semibold text-gray-600 cursor-pointer select-none">
+                Aktifkan Autentikasi Ganda (Double Auth via Email OTP)
+              </label>
+            </div>
+
+            <div className="pt-2">
+              <Button fullWidth variant="primary" type="submit" disabled={success}>
+                Masuk
+              </Button>
+            </div>
+          </form>
+        )}
 
         {/* Google Auth Dialog Modal Simulation */}
         {showGoogleModal && (

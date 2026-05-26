@@ -68,13 +68,19 @@ export default function OrderInvoicePage({ params }: { params: { id: string } })
 
         {/* Invoice Header */}
         <div className="text-center mb-8 relative z-10">
-          <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-gold font-bold font-serif shadow text-2xl mx-auto mb-3 border border-gold/20">
-            {branding.logoLetter}
+          <div className="w-20 h-20 rounded-full overflow-hidden relative shadow bg-white mx-auto mb-3 border border-gray-150 flex items-center justify-center">
+            <img 
+              src="/icon.jpg" 
+              alt="Logo Rengganis" 
+              className="w-full h-full object-cover"
+            />
           </div>
           <h1 className="font-serif font-black text-2xl text-primaryHover tracking-wide">
             {branding.logoText}
           </h1>
-          <p className="text-[10px] text-gold font-bold uppercase tracking-widest mt-1">Cita Rasa Otentik Keraton</p>
+          <p className="text-[10px] text-gold font-extrabold uppercase tracking-wide mt-1">
+            Dawet No.1 di Surabaya - Lebih Dari Minuman, Ini Warisan!
+          </p>
           <p className="text-[11px] text-gray-500 font-light max-w-xs mx-auto mt-2 leading-relaxed">
             {branding.address}
           </p>
