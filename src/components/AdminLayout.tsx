@@ -1,0 +1,112 @@
+'use client';
+import React, { useEffect, useState } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import { db } from '@/lib/db';
+import Link from 'next/link';
+
+interface AdminLayoutProps {
+  children: React.ReactNode;
+  title: string;
+}
+
+export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const admin = db.getCurrentAdmin();
+    if (!admin) {
+      router.push('/dashboard/login');
+    } else {
+      setLoading(false);
+    }
+  }, [router]);
+
+  const handleLogout = () => {
+    db.setCurrentAdmin(null);
+    router.push('/dashboard/login');
+  };
+
+  const navItems = [
+    { name: 'Ringkasan', path: '/dashboard', icon: '📊' },
+    { name: 'Daftar Pesanan', path: '/dashboard/orders', icon: '🛍️' },
+    { name: 'Database Member', path: '/dashboard/members', icon: '👥' },
+    { name: 'Katalog Produk', path: '/dashboard/products', icon: '🥤' },
+    { name: 'Biaya Pengiriman', path: '/dashboard/settings', icon: '🚚' },
+  ];
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-ivory flex items-center justify-center">
+        <p className="text-gray-500 font-light">Memeriksa hak akses admin...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-ivory flex flex-col md:flex-row">
+      {/* Sidebar Navigation */}
+      <aside className="w-full md:w-64 bg-primary text-ivory flex flex-col justify-between p-6 shadow-lg relative shrink-0">
+        <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+        
+        <div className="relative z-10">
+          <div className="mb-8 text-center md:text-left">
+            <span className="font-serif italic text-gold text-sm">Dashboard Pengelola</span>
+            <h2 className="text-2xl font-serif font-bold text-white mt-1">Rengganis</h2>
+          </div>
+
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = pathname === item.path;
+              return (
+                <Link key={item.path} href={item.path}>
+                  <div className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                    isActive 
+                      ? 'bg-gold text-primary shadow-md' 
+                      : 'hover:bg-primaryHover text-ivory/80 hover:text-white'
+                  }`}>
+                    <span>{item.icon}</span>
+                    <span>{item.name}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="relative z-10 mt-8 pt-6 border-t border-white/10 space-y-3">
+          <Link href="/">
+            <div className="flex items-center gap-3 px-4 py-2 text-xs text-white/60 hover:text-white transition-colors cursor-pointer">
+              <span>🌐</span>
+              <span>Website Customer</span>
+            </div>
+          </Link>
+          <button 
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium bg-red-800/40 text-red-200 hover:bg-red-800 hover:text-white rounded-xl transition-all"
+          >
+            <span>🚪</span>
+            <span>Keluar Admin</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-1 p-6 md:p-10 overflow-y-auto max-w-6xl mx-auto w-full">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-primaryHover">{title}</h1>
+            <p className="text-sm text-gray-500 font-light mt-1">Kelola operasional dan kembangkan Dawet Rengganis.</p>
+          </div>
+          <div className="bg-white border border-gray-100 px-4 py-2 rounded-xl flex items-center gap-3 shadow-sm self-start">
+            <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-ping"></div>
+            <span className="text-xs font-semibold text-gray-700">Sistem Online (Simulasi)</span>
+          </div>
+        </header>
+
+        {children}
+      </main>
+    </div>
+  );
+};

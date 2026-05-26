@@ -1,0 +1,72 @@
+'use client';
+import { Button } from '@/components/Button';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { db, Order, Member } from '@/lib/db';
+
+export default function OrderSuccess({ params }: { params: { id: string } }) {
+  const [order, setOrder] = useState<Order | null>(null);
+  const [member, setMember] = useState<Member | null>(null);
+
+  useEffect(() => {
+    const loadData = async () => {
+      const activeOrder = await db.getOrderById(params.id);
+      if (activeOrder) {
+        setOrder(activeOrder);
+      }
+    };
+    loadData();
+    setMember(db.getCurrentMember());
+
+    // Simulasi trigger webhook Fonnte
+    console.log('[Mock Fonnte API] WhatsApp Notification Sent: Order Confirmed for Order ID ' + params.id);
+  }, [params.id]);
+
+  return (
+    <main className="min-h-screen bg-ivory py-10 px-6 flex items-center">
+      <div className="max-w-xl mx-auto bg-white rounded-3xl shadow-sm p-10 border border-gray-100 text-center">
+        <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-sm">
+          ✓
+        </div>
+        <h1 className="text-3xl font-serif font-bold text-primaryHover mb-2 animate-pulse">Pesanan Berhasil!</h1>
+        <p className="text-gray-500 mb-2">Order ID: <strong className="text-primary">{order?.orderNumber || params.id}</strong></p>
+        <p className="text-gray-600 mb-8 font-light leading-relaxed">
+          Terima kasih, <strong>{order?.customerName}</strong>! Pesananmu sedang diproses. Kami juga telah mensimulasikan pengiriman notifikasi detail pesanan ke nomor WhatsApp <strong>{order?.customerPhone}</strong> via Fonnte.
+        </p>
+
+        {!member ? (
+          <div className="bg-ivory border border-gold/30 rounded-2xl p-6 mb-8 text-left transition-all hover:shadow-md">
+            <span className="bg-gold/20 text-gold border border-gold/30 px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider mb-2 inline-block">
+              Keuntungan Member
+            </span>
+            <h3 className="font-serif font-bold text-lg text-primaryHover mb-1">Daftar Membership Rengganis</h3>
+            <p className="text-xs text-gray-600 mb-4 font-light">
+              Daftarkan nomor WhatsApp-mu sekarang agar pesanan ini tercatat dalam riwayat membership dan nikmati kemudahan checkout di order berikutnya!
+            </p>
+            <Link href={`/membership/daftar?phone=${order?.customerPhone || ''}&name=${order?.customerName || ''}`}>
+              <Button fullWidth variant="outline">Daftar Membership Sekarang</Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="bg-primary/10 border border-primary/20 rounded-2xl p-6 mb-8 text-left">
+            <p className="text-sm text-primaryHover">
+              ✨ Pesanan ini otomatis tercatat di akun membership kamu (<strong>{member.name}</strong>). Kamu bisa memantau status pesanan langsung di riwayat order.
+            </p>
+            <div className="mt-4">
+              <Link href="/riwayat-order">
+                <Button fullWidth variant="outline">Lihat Riwayat Order</Button>
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <Link href="/">
+          <span className="text-primary font-medium hover:text-goldHover cursor-pointer transition-colors hover:underline">
+            Kembali ke Beranda
+          </span>
+        </Link>
+      </div>
+    </main>
+  );
+}
+

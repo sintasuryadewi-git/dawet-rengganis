@@ -1,0 +1,217 @@
+'use client';
+import { AdminLayout } from '@/components/AdminLayout';
+import { useEffect, useState } from 'react';
+import { db, Order } from '@/lib/db';
+
+export default function ManageOrders() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadOrders();
+  }, []);
+
+  const loadOrders = async () => {
+    const list = await db.getOrders();
+    // sort by latest
+    list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    setOrders(list);
+  };
+
+  const handleUpdateStatus = async (id: string, newStatus: Order['orderStatus']) => {
+    const order = await db.getOrderById(id);
+    if (order) {
+      const updated = { ...order, orderStatus: newStatus };
+      await db.updateOrder(updated);
+      await loadOrders();
+      showToast(`Status pesanan ${order.orderNumber} berhasil diupdate ke "${newStatus}"!`);
+    }
+  };
+
+  const handleUpdatePayment = async (id: string, newPayment: Order['paymentStatus']) => {
+    const order = await db.getOrderById(id);
+    if (order) {
+      const updated = { ...order, paymentStatus: newPayment };
+      await db.updateOrder(updated);
+      await loadOrders();
+      showToast(`Status pembayaran ${order.orderNumber} berhasil diupdate ke "${newPayment}"!`);
+    }
+  };
+
+  const handleSendWA = (order: Order, type: 'process' | 'shipping' | 'ready') => {
+    // Generate text message based on type
+    let messageText = '';
+    if (type === 'process') {
+      messageText = `Halo *${order.customerName}*, pesanan Anda *${order.orderNumber}* telah diterima dan sedang diproses oleh tim Dawet Rengganis. Mohon ditunggu ya! ✨`;
+    } else if (type === 'shipping') {
+      messageText = `Halo *${order.customerName}*, pesanan Anda *${order.orderNumber}* sedang dikirim oleh kurir kami menuju alamat: _${order.deliveryAddress}_. Mohon bersiap menerima ya! 🛵`;
+    } else if (type === 'ready') {
+      messageText = `Halo *${order.customerName}*, pesanan Anda *${order.orderNumber}* sudah siap! Silakan melakukan pengambilan (pickup) di outlet Dawet Rengganis terdekat. Terima kasih! 🥤`;
+    }
+
+    // Call Mock API/Console log and show feedback
+    console.log(`[Mock Fonnte API] Sending WhatsApp to ${order.customerPhone}...`);
+    console.log(`[Mock Fonnte Message]: ${messageText}`);
+
+    showToast(`🟢 Notifikasi WhatsApp Terkirim (Mock Fonnte):\n"${messageText}" ke ${order.customerPhone}`);
+  };
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 5000);
+  };
+
+  const filteredOrders = filterStatus === 'all' 
+    ? orders 
+    : orders.filter(o => o.orderStatus === filterStatus);
+
+  return (
+    <AdminLayout title="Manajemen Pesanan">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 bg-primary text-ivory border-2 border-gold px-6 py-4 rounded-2xl shadow-2xl max-w-md animate-bounce text-sm font-sans whitespace-pre-line">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm mb-8 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3">Filter Status:</span>
+        {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai'].map((status) => (
+          <button
+            key={status}
+            onClick={() => setFilterStatus(status)}
+            className={`px-4 py-2 rounded-xl text-xs font-medium capitalize transition-all ${
+              filterStatus === status 
+                ? 'bg-primary text-ivory shadow-sm' 
+                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            {status}
+          </button>
+        ))}
+      </div>
+
+      {/* Orders List */}
+      {filteredOrders.length === 0 ? (
+        <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
+          <p className="text-gray-400 font-light text-sm">Tidak ditemukan pesanan dengan status &ldquo;{filterStatus}&rdquo;.</p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {filteredOrders.map((order) => (
+            <div key={order.id} className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm relative overflow-hidden">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-100">
+                <div>
+                  <span className="text-xs text-gray-400">Order Ref & Tanggal</span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <h3 className="font-bold text-primary text-lg">{order.orderNumber}</h3>
+                    <span className="text-xs bg-gray-100 px-2.5 py-0.5 rounded-full text-gray-600 font-medium capitalize">
+                      {order.fulfillmentType}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">{new Date(order.createdAt).toLocaleString('id-ID')} WIB</p>
+                </div>
+
+                {/* Status Controls */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-col">
+                    <label className="text-[10px] text-gray-400 font-semibold mb-1 uppercase tracking-wider">Status Order</label>
+                    <select
+                      className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                      value={order.orderStatus}
+                      onChange={(e) => handleUpdateStatus(order.id, e.target.value as any)}
+                    >
+                      <option value="diterima">Diterima</option>
+                      <option value="diproses">Diproses</option>
+                      <option value="siap">Siap Diambil</option>
+                      <option value="dikirim">Dikirim</option>
+                      <option value="selesai">Selesai</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col">
+                    <label className="text-[10px] text-gray-400 font-semibold mb-1 uppercase tracking-wider">Pembayaran</label>
+                    <select
+                      className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                      value={order.paymentStatus}
+                      onChange={(e) => handleUpdatePayment(order.id, e.target.value as any)}
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="paid">Lunas (Paid)</option>
+                      <option value="cancelled">Dibatalkan</option>
+                      <option value="expired">Expired</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Order Items & Info */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-4">
+                <div className="md:col-span-2">
+                  <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider mb-2">Item Rincian</p>
+                  {order.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between items-center text-sm mb-1.5">
+                      <p className="text-gray-700 font-medium">{item.productName} <span className="text-gray-400 font-light">x{item.quantity}</span></p>
+                      <p className="text-gray-900 font-semibold">Rp {item.subtotal.toLocaleString('id-ID')}</p>
+                    </div>
+                  ))}
+                  {order.notes && (
+                    <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-xl border border-amber-100 mt-3 font-light">
+                      <strong>Catatan Cust:</strong> &ldquo;{order.notes}&rdquo;
+                    </p>
+                  )}
+                </div>
+
+                <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 flex flex-col justify-between">
+                  <div>
+                    <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider mb-2">Penerima & Alamat</p>
+                    <p className="text-xs font-semibold text-gray-800">{order.customerName}</p>
+                    <p className="text-xs text-gray-600 mt-0.5">{order.customerPhone}</p>
+                    {order.fulfillmentType === 'delivery' && (
+                      <p className="text-[10px] text-gray-500 font-light mt-1.5 leading-relaxed">{order.deliveryAddress}</p>
+                    )}
+                  </div>
+                  <div className="pt-3 mt-3 border-t border-gray-200 flex justify-between items-end">
+                    <span className="text-xs text-gray-400">Total Transaksi:</span>
+                    <span className="font-bold text-sm text-goldHover">Rp {order.totalAmount.toLocaleString('id-ID')}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Manual WA Notif Triggers */}
+              <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-100">
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mr-2">Trigger WA (Mock Fonnte):</span>
+                <button
+                  onClick={() => handleSendWA(order, 'process')}
+                  className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
+                >
+                  💬 WA Sedang Diproses
+                </button>
+                {order.fulfillmentType === 'delivery' && (
+                  <button
+                    onClick={() => handleSendWA(order, 'shipping')}
+                    className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
+                  >
+                    🛵 WA Sedang Dikirim
+                  </button>
+                )}
+                {order.fulfillmentType === 'pickup' && (
+                  <button
+                    onClick={() => handleSendWA(order, 'ready')}
+                    className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
+                  >
+                    🥤 WA Siap Diambil
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </AdminLayout>
+  );
+}

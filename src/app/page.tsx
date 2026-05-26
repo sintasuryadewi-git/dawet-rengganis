@@ -1,101 +1,357 @@
-import Image from "next/image";
+'use client';
+import { ProductCard } from '@/components/ProductCard';
+import { useEffect, useState, useRef } from 'react';
+import { db, Product, Member } from '@/lib/db';
+import Link from 'next/link';
+import Image from 'next/image';
+
+const PROMO_BANNERS = [
+  {
+    id: 1,
+    title: 'Spesial Promo Nusantara',
+    subtitle: 'Nikmati diskon bundling 15% untuk pembelian Dawet Rengganis Large isi 3 cup varian apa saja!',
+    imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=1000&q=80',
+    tag: 'Diskon Bundling'
+  },
+  {
+    id: 2,
+    title: 'Wedding & Akad Keraton',
+    subtitle: 'Sempurnakan momen sakral pernikahan, akad, atau siraman Anda dengan booth dawet estetik keraton kami.',
+    imageUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1000&q=80',
+    tag: 'Paket Wedding'
+  },
+  {
+    id: 3,
+    title: 'Corporate Gathering & Events',
+    subtitle: 'Hadirkan kesegaran premium Dawet Rengganis langsung ke kantor Anda. Praktis, steril, dan berkelas.',
+    imageUrl: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=1000&q=80',
+    tag: 'Corporate Booking'
+  }
+];
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [products, setProducts] = useState<Product[]>([]);
+  const [member, setMember] = useState<Member | null>(null);
+  
+  // Slider State
+  const [activeSlide, setActiveSlide] = useState(0);
+  const slideTimer = useRef<NodeJS.Timeout | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  // Event Tabs State
+  const [activeTab, setActiveTab] = useState<'wedding' | 'corporate' | 'rider'>('wedding');
+
+  useEffect(() => {
+    const load = async () => {
+      setProducts(await db.getProducts());
+      setMember(db.getCurrentMember());
+    };
+    load();
+
+    // Auto slide change
+    startSlideTimer();
+    return () => stopSlideTimer();
+  }, []);
+
+  const startSlideTimer = () => {
+    stopSlideTimer();
+    slideTimer.current = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % PROMO_BANNERS.length);
+    }, 5000);
+  };
+
+  const stopSlideTimer = () => {
+    if (slideTimer.current) clearInterval(slideTimer.current);
+  };
+
+  const handleNextSlide = () => {
+    startSlideTimer();
+    setActiveSlide((prev) => (prev + 1) % PROMO_BANNERS.length);
+  };
+
+  const handlePrevSlide = () => {
+    startSlideTimer();
+    setActiveSlide((prev) => (prev - 1 + PROMO_BANNERS.length) % PROMO_BANNERS.length);
+  };
+
+  const handleLogout = () => {
+    db.setCurrentMember(null);
+    setMember(null);
+  };
+
+  const getWhatsAppLink = () => {
+    const phone = '6285231954540';
+    let text = '';
+    
+    if (activeTab === 'wedding') {
+      text = 'Halo Admin Rengganis, saya ingin bertanya dan melakukan booking Paket Wedding/Akad/Lamaran/Siraman untuk acara saya.';
+    } else if (activeTab === 'corporate') {
+      text = 'Halo Admin Rengganis, saya tertarik untuk memesan Paket Dawet Rengganis untuk acara Korporat/Institusi perusahaan kami.';
+    } else if (activeTab === 'rider') {
+      text = 'Halo Admin Rengganis, saya ingin membooking Rider Rengganis (Mobile Booth) untuk menyajikan dawet langsung di lokasi event kami.';
+    }
+    
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  };
+
+  return (
+    <main className="min-h-screen pb-20 bg-ivory">
+      {/* Top Shop Info Bar */}
+      <div className="bg-primary text-ivory text-xs py-2 px-6 border-b border-white/10">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+          <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1.5 font-light">
+              📍 <strong className="font-medium text-gold">Kedai Bratang Gede:</strong> Jl Bratang Gede No.30, Surabaya
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1.5 font-light">
+              🕒 <strong className="font-medium text-gold">Jam Buka:</strong> 08.00 - 21.00 WIB
+            </span>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      </div>
+
+      {/* Navigation Header */}
+      <header className="bg-white border-b border-gray-100 py-4 px-6 sticky top-0 z-50 backdrop-blur bg-white/90 shadow-sm">
+        <div className="max-w-6xl mx-auto flex justify-between items-center">
+          <Link href="/">
+            <div className="flex items-center gap-2 cursor-pointer">
+              {/* Logogram */}
+              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-gold font-bold font-serif shadow-sm">
+                R
+              </div>
+              <span className="font-serif font-bold text-xl text-primary hover:text-primaryHover transition-colors">
+                Dawet Rengganis
+              </span>
+            </div>
+          </Link>
+          
+          <div className="flex items-center gap-4 text-sm font-medium">
+            {member ? (
+              <>
+                <span className="text-gray-600 hidden md:inline">Rahayu, <strong className="text-primary">{member.name}</strong></span>
+                <Link href="/riwayat-order">
+                  <span className="text-primary hover:text-goldHover cursor-pointer">Riwayat Order</span>
+                </Link>
+                <button 
+                  onClick={handleLogout}
+                  className="text-red-600 hover:text-red-700 font-medium"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/membership/login">
+                  <span className="text-gray-600 hover:text-primary cursor-pointer">Masuk Member</span>
+                </Link>
+                <Link href="/membership/daftar">
+                  <span className="bg-primary text-ivory px-4 py-2 rounded-lg hover:bg-goldHover transition-colors cursor-pointer">
+                    Daftar
+                  </span>
+                </Link>
+              </>
+            )}
+            <span className="text-gray-300">|</span>
+            <Link href="/dashboard">
+              <span className="text-gray-500 hover:text-primary cursor-pointer font-normal text-xs">Admin Dashboard</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="bg-primary text-ivory py-16 px-6 rounded-b-[2rem] mb-10 shadow-md relative overflow-hidden text-center md:text-left">
+        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')]"></div>
+        <div className="relative z-10 max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
+          <div className="flex-1">
+            <span className="bg-gold/20 text-gold border border-gold/30 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider mb-4 inline-block">
+              Modern Nusantara Lifestyle
+            </span>
+            <h1 className="text-4xl md:text-6xl font-serif font-bold mb-4 mt-2">Dawet Rengganis</h1>
+            <p className="text-lg md:text-xl font-light opacity-90 leading-relaxed max-w-xl">
+              Perpaduan kesegaran dawet premium keraton Nusantara bersanding manis dengan gaya hidup urban modern.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Balanced Promo Banner Slider (GoFood Style) */}
+      <section className="max-w-6xl mx-auto px-6 mb-12">
+        <div className="relative w-full h-44 sm:h-52 md:h-64 rounded-3xl overflow-hidden shadow-md group">
+          {/* Banner Images */}
+          {PROMO_BANNERS.map((banner, index) => (
+            <div 
+              key={banner.id}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                activeSlide === index ? 'opacity-100 z-10' : 'opacity-0 z-0'
+              }`}
+            >
+              <Image 
+                src={banner.imageUrl} 
+                alt={banner.title} 
+                fill 
+                className="object-cover brightness-[0.4]"
+                priority={index === 0}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+              
+              {/* Text Info */}
+              <div className="absolute bottom-6 left-6 right-6 md:left-12 md:right-12 z-20 text-white">
+                <span className="bg-gold text-primary font-bold text-[10px] px-2.5 py-1 rounded-md uppercase tracking-wider mb-2.5 inline-block">
+                  {banner.tag}
+                </span>
+                <h3 className="text-xl md:text-3xl font-serif font-bold mb-1 md:mb-2">{banner.title}</h3>
+                <p className="text-xs md:text-sm text-gray-200 font-light max-w-xl">{banner.subtitle}</p>
+              </div>
+            </div>
+          ))}
+
+          {/* Nav Controls */}
+          <button 
+            onClick={handlePrevSlide}
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
+          >
+            &larr;
+          </button>
+          <button 
+            onClick={handleNextSlide}
+            className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
+          >
+            &rarr;
+          </button>
+
+          {/* Indicators */}
+          <div className="absolute bottom-4 right-6 z-30 flex gap-1.5">
+            {PROMO_BANNERS.map((_, index) => (
+              <button
+                key={index}
+                onClick={() => setActiveSlide(index)}
+                className={`w-2.5 h-2.5 rounded-full transition-all ${
+                  activeSlide === index ? 'bg-gold w-6' : 'bg-white/40'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Main Grid: Catalog Menu & Event Booking */}
+      <section className="max-w-6xl mx-auto px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 items-start">
+          
+          {/* Catalog Menu (Takes 2 Columns on LG) */}
+          <div className="lg:col-span-2">
+            <div className="mb-8">
+              <h2 className="text-3xl font-serif font-bold text-primaryHover">Menu Favorit Rengganis</h2>
+              <p className="text-sm text-gray-500 font-light mt-1">Sajian dawet segar dengan bahan premium, dibuat segar setiap hari.</p>
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              {products.filter(p => p.isAvailable).map((product) => (
+                <ProductCard key={product.id} {...product} />
+              ))}
+            </div>
+          </div>
+
+          {/* Event Booking Module (Takes 1 Column on LG) */}
+          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-lg sticky top-24">
+            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+              Event & Booking khusus
+            </span>
+            <h3 className="text-2xl font-serif font-bold text-primaryHover mb-1">Paket Acara Rengganis</h3>
+            <p className="text-xs text-gray-500 font-light mb-6">Nikmati kesegaran otentik dawet kami langsung di acara penting Anda.</p>
+
+            {/* Tab Toggles */}
+            <div className="flex bg-gray-50 p-1.5 rounded-2xl mb-6 border border-gray-100 text-xs font-semibold">
+              <button 
+                onClick={() => setActiveTab('wedding')}
+                className={`flex-1 py-2.5 rounded-xl transition-all ${
+                  activeTab === 'wedding' ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
+                }`}
+              >
+                Wedding
+              </button>
+              <button 
+                onClick={() => setActiveTab('corporate')}
+                className={`flex-1 py-2.5 rounded-xl transition-all ${
+                  activeTab === 'corporate' ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
+                }`}
+              >
+                Corporate
+              </button>
+              <button 
+                onClick={() => setActiveTab('rider')}
+                className={`flex-1 py-2.5 rounded-xl transition-all ${
+                  activeTab === 'rider' ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
+                }`}
+              >
+                Rider Rengganis
+              </button>
+            </div>
+
+            {/* Active Tab Content */}
+            <div className="space-y-4 min-h-[160px]">
+              {activeTab === 'wedding' && (
+                <div className="animate-in fade-in duration-300">
+                  <h4 className="font-serif font-bold text-primary text-lg">Paket Pernikahan & Siraman</h4>
+                  <p className="text-xs text-gray-600 font-light mt-2 leading-relaxed">
+                    Sajikan kemewahan rasa dawet keraton dalam hari bahagia Anda (Wedding, Akad, Lamaran, atau Siraman). Dilengkapi dengan booth kayu ukir Nusantara bertema hospitality premium.
+                  </p>
+                  <ul className="text-[11px] text-gray-500 space-y-1 mt-3 font-medium">
+                    <li>✓ Kapasitas saji mulai dari 100 - 1000 cup</li>
+                    <li>✓ Pramusaji berkostum adat Nusantara</li>
+                    <li>✓ Pilihan full menu varian rasa bebas</li>
+                  </ul>
+                </div>
+              )}
+
+              {activeTab === 'corporate' && (
+                <div className="animate-in fade-in duration-300">
+                  <h4 className="font-serif font-bold text-primary text-lg">Paket Gathering & Institusi</h4>
+                  <p className="text-xs text-gray-600 font-light mt-2 leading-relaxed">
+                    Pilihan tepat untuk menyegarkan suasana rapat direksi, corporate gathering, peresmian gedung, arisan institusi, maupun perayaan hari besar kantor.
+                  </p>
+                  <ul className="text-[11px] text-gray-500 space-y-1 mt-3 font-medium">
+                    <li>✓ Kemasan steril anti-tumpah berlogo eksklusif</li>
+                    <li>✓ Layanan antar cepat box es khusus</li>
+                    <li>✓ Diskon volume pesanan korporat khusus</li>
+                  </ul>
+                </div>
+              )}
+
+              {activeTab === 'rider' && (
+                <div className="animate-in fade-in duration-300">
+                  <h4 className="font-serif font-bold text-primary text-lg">Booking Rider Keliling</h4>
+                  <p className="text-xs text-gray-600 font-light mt-2 leading-relaxed">
+                    Hadirkan sepeda mobile booth Rengganis keliling langsung ke halaman rumah, sekolah, reuni akbar, bazar sekolah, maupun event komunitas luar ruangan Anda.
+                  </p>
+                  <ul className="text-[11px] text-gray-500 space-y-1 mt-3 font-medium">
+                    <li>✓ Sepeda booth ikonik bernuansa tradisional</li>
+                    <li>✓ Piring saji gerabah klasik or cup ramah lingkungan</li>
+                    <li>✓ Melayani langsung di tempat secara eksklusif</li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {/* WA Button Link */}
+            <div className="mt-8">
+              <a href={getWhatsAppLink()} target="_blank" rel="noopener noreferrer">
+                <button className="w-full py-3 bg-[#25D366] hover:bg-[#20ba5a] text-white rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 shadow-sm shadow-[#25d366]/20">
+                  <span>💬</span> Hubungi WA Admin Rengganis
+                </button>
+              </a>
+              <p className="text-center text-[10px] text-gray-400 mt-2">
+                Nomor Resmi: <strong>6285231954540</strong>
+              </p>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+    </main>
   );
 }
+
