@@ -6,6 +6,44 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Image from 'next/image';
 
+const compressImage = (file: File, maxWidth = 800, maxHeight = 800, quality = 0.7): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new window.Image();
+      img.src = event.target?.result as string;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, width, height);
+        
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl);
+      };
+      img.onerror = (err) => reject(err);
+    };
+    reader.onerror = (err) => reject(err);
+  });
+};
+
 export default function ManageProducts() {
   const [products, setProducts] = useState<Product[]>([]);
   
@@ -193,13 +231,44 @@ export default function ManageProducts() {
                 />
               </div>
 
-              <Input
-                label="URL Foto/Gambar Produk"
-                placeholder="https://images.unsplash.com/..."
-                required
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-              />
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-foreground">Foto/Gambar Produk</label>
+                <div className="flex gap-3 items-center">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="https://images.unsplash.com/... atau pilih file"
+                      required
+                      value={imageUrl}
+                      onChange={(e) => setImageUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      id="product-upload"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const compressed = await compressImage(file, 800, 800, 0.7);
+                            setImageUrl(compressed);
+                          } catch (err) {
+                            console.error('Gagal mengompresi gambar', err);
+                          }
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="product-upload"
+                      className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+                    >
+                      Pilih File
+                    </label>
+                  </div>
+                </div>
+              </div>
 
               <div className="flex items-center gap-3 py-2">
                 <input

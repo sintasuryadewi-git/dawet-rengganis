@@ -9,6 +9,7 @@ export interface Product {
   id: string;
   name: string;
   description: string;
+  tagline?: string;
   price: number;
   imageUrl: string;
   isAvailable: boolean;
@@ -113,7 +114,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p1',
     name: 'Dawet Rengganis Original (Reguler)',
-    description: 'Kesegaran dawet asli Nusantara dengan resep tradisional keraton, disajikan dengan kuah santan gurih segar dan saus gula aren murni premium.',
+    description: 'Dawet klasik yang sudah ada sejak nenek moyang. Cendol pandan suji asli, gula aren hangat, dan kuah creamy yang tidak bikin enek. Ini bukan sekadar dawet — ini ingatan yang enak.',
+    tagline: 'Dawet klasik pandan. Manis alami, segar sepanjang hari.',
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -122,7 +124,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p2',
     name: 'Dawet Rengganis Original (Large)',
-    description: 'Kesegaran dawet asli Nusantara ukuran besar yang memuaskan dahaga, dengan kuah santan gurih segar dan gula aren murni premium keraton.',
+    description: 'Dawet klasik yang sudah ada sejak nenek moyang dalam porsi besar yang memuaskan. Cendol pandan suji asli, gula aren hangat, dan kuah creamy yang tidak bikin enek. Ini bukan sekadar dawet — ini ingatan yang enak.',
+    tagline: 'Dawet klasik pandan porsi jumbo. Segar & puas sepanjang hari.',
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -131,7 +134,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p3',
     name: 'Dawet Rengganis Salted Caramel (Reguler)',
-    description: 'Sentuhan modern bersanding dengan warisan Nusantara. Kombinasi manis gurih gurih dari saus salted caramel khas Rengganis.',
+    description: 'Dawet pandan kenyal bertemu saus salted caramel yang gurih-manis — perpaduan yang bikin kamu lupa ini minuman tradisional. Dibuat dari cendol pandan suji asli dan gula aren murni. Dingin, segar, dan hampir selalu habis sebelum jam 12.',
+    tagline: 'Dawet pandan bertemu karamel gurih. Perpaduan yang bikin nagih.',
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -140,7 +144,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p4',
     name: 'Dawet Rengganis Salted Caramel (Large)',
-    description: 'Kombinasi modern-tradisional dalam porsi besar yang mewah. Perpaduan gurih salted caramel dan dawet tradisional kenyal khas Rengganis.',
+    description: 'Dawet pandan kenyal bertemu saus salted caramel yang gurih-manis dalam porsi besar yang mewah — perpaduan yang bikin kamu lupa ini minuman tradisional. Dibuat dari cendol pandan suji asli dan gula aren murni. Dingin, segar, dan hampir selalu habis sebelum jam 12.',
+    tagline: 'Mewahnya gurih salted caramel dalam porsi jumbo memuaskan.',
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -149,7 +154,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p5',
     name: 'Dawet Rengganis Pandan (Reguler)',
-    description: 'Aroma wangi daun pandan suji asli yang harum meresap ke dalam bulir dawet, disajikan dengan kuah santan segar dan gula aren manis legit.',
+    description: 'Kuah gurih creamy tanpa santan — lebih ringan di perut, tetap penuh rasa. Cocok buat kamu yang ingin nikmati dawet setiap hari tanpa rasa berat. Tekstur cendolnya tetap kenyal, manisnya tetap pas.',
+    tagline: 'Aroma pandan suji harum memikat. Lebih ringan, tetap nikmat.',
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -158,7 +164,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p6',
     name: 'Dawet Rengganis Pandan (Large)',
-    description: 'Aroma harum pandan suji murni dalam ukuran besar. Memberikan ketenangan rasa Nusantara yang premium, segar, dan menenangkan.',
+    description: 'Kuah gurih creamy tanpa santan dalam porsi besar — lebih ringan di perut, tetap penuh rasa. Cocok buat kamu yang ingin nikmati dawet setiap hari tanpa rasa berat. Tekstur cendolnya tetap kenyal, manisnya tetap pas.',
+    tagline: 'Keharuman pandan suji alami porsi jumbo yang menenangkan perut.',
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -167,7 +174,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p7',
     name: 'Dawet Rengganis Creme Brulee (Reguler)',
-    description: 'Menu pencuci mulut ala Prancis berpadu dengan kelezatan dawet Nusantara. Dilengkapi dengan topping caramel bakar yang renyah and harum.',
+    description: 'Sentuhan dessert Prancis bersanding dengan kelembutan dawet tradisional. Dilengkapi karamel bakar yang harum renyah di atas kuah dawet nan gurih. Sensasi manis legit unik berkelas.',
+    tagline: 'Karamel bakar renyah di atas dawet gurih. Dessert ala Prancis-Jawa.',
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -176,7 +184,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p8',
     name: 'Dawet Rengganis Creme Brulee (Large)',
-    description: 'Ukuran besar sensasi creme brulee mewah. Kenikmatan karamel bakar renyah di atas kuah santan gurih khas Rengganis dalam porsi jumbo.',
+    description: 'Porsi besar creme brulee karamel bakar renyah. Perpaduan unik cita rasa Barat dan Timur dalam ukuran jumbo yang memanjakan lidah Anda sepanjang hari.',
+    tagline: 'Porsi besar karamel bakar renyah yang super lumer berkelas.',
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -185,7 +194,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p9',
     name: 'Dawet Rengganis Taro (Reguler)',
-    description: 'Bulir dawet tradisional premium berpadu dengan kelembutan rasa taro (talas) yang creamy, legit, dan harum aromatik.',
+    description: 'Kenikmatan rasa talas (taro) yang creamy-legit bersanding dengan bulir dawet tradisional kenyal suji. Memberikan rasa modern kekinian yang disukai anak muda.',
+    tagline: 'Rasa taro talas ungu creamy legit berpadu cendol suji kenyal.',
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -194,7 +204,8 @@ const DEFAULT_PRODUCTS: Product[] = [
   {
     id: 'p10',
     name: 'Dawet Rengganis Taro (Large)',
-    description: 'Kenikmatan taro creamy lembut porsi jumbo. Menawarkan kepuasan rasa dawet modern dengan sentuhan tradisi Nusantara yang kental.',
+    description: 'Porsi besar taro creamy-legit yang super puas. Kenikmatan modern cita rasa talas ungu bersanding kenyal cendol suji tradisional dalam ukuran jumbo.',
+    tagline: 'Porsi jumbo talas ungu creamy dingin yang super memanjakan.',
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
@@ -254,6 +265,7 @@ export const db = {
           id: p.id,
           name: p.name,
           description: p.description,
+          tagline: p.tagline,
           price: p.price,
           imageUrl: p.image_url,
           isAvailable: p.is_available,
@@ -281,6 +293,7 @@ export const db = {
           id: updated.id.startsWith('p-') ? undefined : updated.id,
           name: updated.name,
           description: updated.description,
+          tagline: updated.tagline,
           price: updated.price,
           image_url: updated.imageUrl,
           is_available: updated.isAvailable,
