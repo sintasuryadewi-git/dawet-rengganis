@@ -252,9 +252,7 @@ const DEFAULT_PRODUCTS: Product[] = [
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
     slug: 'dawet-rengganis-taro-large',
-    promoType: 'none',
     stock: 20
-  }o-large'
   }
 ];
 
