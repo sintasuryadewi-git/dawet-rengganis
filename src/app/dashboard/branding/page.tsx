@@ -128,12 +128,45 @@ export default function BrandingSettingsCMS() {
                 </div>
               </div>
 
-              <Input
-                label="URL Gambar Logogram (Rasio 1:1)"
-                placeholder="https://images.unsplash.com/... (Kosongkan jika ingin memakai inisial)"
-                value={branding.logoImageUrl || ''}
-                onChange={(e) => setBranding({ ...branding, logoImageUrl: e.target.value })}
-              />
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-foreground">Gambar Logogram (Rasio 1:1)</label>
+                <div className="flex gap-3 items-center">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="https://images.unsplash.com/... atau pilih file"
+                      value={branding.logoImageUrl || ''}
+                      onChange={(e) => setBranding({ ...branding, logoImageUrl: e.target.value })}
+                    />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      id="logo-upload"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            setBranding({ ...branding, logoImageUrl: reader.result as string });
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="logo-upload"
+                      className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+                    >
+                      Pilih File
+                    </label>
+                  </div>
+                </div>
+                <p className="text-[10px] text-gray-400">
+                  Tempelkan URL gambar atau klik tombol untuk mengunggah file gambar lokal.
+                </p>
+              </div>
 
               <Input
                 label="Alamat Kedai Fisik"
@@ -246,13 +279,43 @@ export default function BrandingSettingsCMS() {
                 />
               </div>
 
-              <Input
-                label="URL Foto/Gambar Promo (Slide)"
-                placeholder="https://images.unsplash.com/..."
-                required
-                value={bannerImageUrl}
-                onChange={(e) => setBannerImageUrl(e.target.value)}
-              />
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-foreground">Foto/Gambar Promo (Slide)</label>
+                <div className="flex gap-3 items-center">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="https://images.unsplash.com/... atau pilih file"
+                      required
+                      value={bannerImageUrl}
+                      onChange={(e) => setBannerImageUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      id="banner-upload"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            setBannerImageUrl(reader.result as string);
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="banner-upload"
+                      className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+                    >
+                      Pilih File
+                    </label>
+                  </div>
+                </div>
+              </div>
 
               <div className="pt-2">
                 <Button type="submit" variant="primary" className="w-full text-xs bg-gold hover:bg-goldHover text-primary">
