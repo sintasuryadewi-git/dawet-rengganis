@@ -161,10 +161,6 @@ export default function Home() {
                 </Link>
               </>
             )}
-            <span className="text-gray-300">|</span>
-            <Link href="/dashboard">
-              <span className="text-gray-500 hover:text-primary cursor-pointer font-normal text-xs">Admin Dashboard</span>
-            </Link>
           </div>
         </div>
       </header>
@@ -366,6 +362,131 @@ export default function Home() {
 
         </div>
       </section>
+
+      {/* Optimized Nusantara-Themed Sales Footer */}
+      <footer className="bg-primary text-ivory mt-20 pt-16 pb-8 px-6 rounded-t-[2.5rem] relative overflow-hidden shadow-2xl">
+        <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+        
+        <div className="max-w-6xl mx-auto relative z-10">
+          {/* Trust Badges Bar */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-12 mb-12 border-b border-white/10 text-center md:text-left">
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/5">
+              <span className="text-3xl">🌴</span>
+              <div>
+                <h4 className="font-serif font-bold text-gold text-sm">100% Gula Aren Murni</h4>
+                <p className="text-[11px] text-gray-300 font-light mt-0.5">Tanpa pemanis buatan, manis legit alami kualitas premium keraton.</p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/5">
+              <span className="text-3xl">🍃</span>
+              <div>
+                <h4 className="font-serif font-bold text-gold text-sm">Pandan Suji Alami</h4>
+                <p className="text-[11px] text-gray-300 font-light mt-0.5">Warna hijau alami dan aroma harum khas daun suji asli perasan segar.</p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/5">
+              <span className="text-3xl">🕌</span>
+              <div>
+                <h4 className="font-serif font-bold text-gold text-sm">Resep Turun Temurun</h4>
+                <p className="text-[11px] text-gray-300 font-light mt-0.5">Warisan cita rasa otentik Nusantara dengan standar higienis modern.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Footer Content */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
+            {/* Column 1: Brand Info */}
+            <div className="md:col-span-2 space-y-4">
+              <div className="flex items-center gap-2">
+                {branding.logoImageUrl ? (
+                  <div className="w-10 h-10 rounded-full overflow-hidden relative shadow bg-white shrink-0 border border-white/20">
+                    <Image 
+                      src={branding.logoImageUrl} 
+                      alt="Logo" 
+                      fill 
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-primary font-bold font-serif shadow text-lg shrink-0">
+                    {branding.logoLetter}
+                  </div>
+                )}
+                <span className="font-serif font-bold text-2xl text-white">
+                  {branding.logoText}
+                </span>
+              </div>
+              <p className="text-xs text-gray-300 font-light leading-relaxed max-w-sm">
+                Dawet Rengganis menghadirkan kemewahan cita rasa minuman tradisional keraton Nusantara ke dalam gaya hidup urban modern. Setiap tetesnya adalah komitmen kesegaran murni terbaik.
+              </p>
+              <div className="pt-2">
+                <span className="text-[10px] font-bold text-gold uppercase tracking-wider bg-gold/10 px-3.5 py-1.5 rounded-full border border-gold/20">
+                  Outlet Resmi Surabaya
+                </span>
+              </div>
+            </div>
+
+            {/* Column 2: Quick Order Navigation */}
+            <div>
+              <h4 className="font-serif font-bold text-gold text-md mb-4">Pesan & Layanan</h4>
+              <ul className="space-y-2.5 text-xs text-gray-300 font-light">
+                <li>
+                  <Link href="/#menu-section">
+                    <span className="hover:text-gold transition-colors cursor-pointer flex items-center gap-1.5">🥤 Catalog Menu</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/membership/daftar">
+                    <span className="hover:text-gold transition-colors cursor-pointer flex items-center gap-1.5">👥 Daftar Member</span>
+                  </Link>
+                </li>
+                <li>
+                  <a href={getWhatsAppLink()} target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors flex items-center gap-1.5">
+                    🎉 Paket Wedding & Event
+                  </a>
+                </li>
+                <li>
+                  <a href="https://wa.me/6285231954540" target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors flex items-center gap-1.5">
+                    🛵 Delivery Instant
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Contact & Hours */}
+            <div>
+              <h4 className="font-serif font-bold text-gold text-md mb-4">Kontak & Hubungi</h4>
+              <ul className="space-y-3 text-xs text-gray-300 font-light">
+                <li className="flex items-start gap-2">
+                  <span>📍</span>
+                  <span>{branding.address}</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span>🕒</span>
+                  <span>Setiap Hari: {branding.hours} WIB</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span>💬</span>
+                  <a href="https://wa.me/6285231954540" target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors font-medium text-white">
+                    0852-3195-4540
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Social Proof & Bottom Bar */}
+          <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-gray-400 font-light">
+            <p>&copy; {new Date().getFullYear()} {branding.logoText}. Hak Cipta Dilindungi Undang-Undang.</p>
+            <div className="flex gap-4">
+              <a href="#" className="hover:text-gold transition-colors">Instagram</a>
+              <a href="#" className="hover:text-gold transition-colors">TikTok</a>
+              <a href="#" className="hover:text-gold transition-colors">WhatsApp</a>
+            </div>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }
