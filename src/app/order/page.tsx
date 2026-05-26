@@ -6,9 +6,24 @@ import { useRouter } from 'next/navigation';
 import { db, Product, ShippingZone } from '@/lib/db';
 import Link from 'next/link';
 
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: 'percentage' | 'flat';
+  discountValue: number;
+  minPurchase?: number;
+  isActive: boolean;
+  description: string;
+}
+
 export default function OrderForm() {
   const router = useRouter();
-  const [cart, setCart] = useState<{ product: Product; quantity: number } | null>(null);
+  const [cart, setCart] = useState<{ 
+    product: Product; 
+    quantity: number;
+    freeQuantity?: number;
+    pricePayable?: number;
+  } | null>(null);
   const [zones, setZones] = useState<ShippingZone[]>([]);
   
   const [customerName, setCustomerName] = useState('');
@@ -17,6 +32,12 @@ export default function OrderForm() {
   const [zoneId, setZoneId] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Coupon Engine States
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     // Load dynamic products/zones
@@ -41,13 +62,105 @@ export default function OrderForm() {
       const storedCart = localStorage.getItem('rengganis_active_cart');
       if (storedCart) {
         try {
-          setCart(JSON.parse(storedCart));
+          const parsedCart = JSON.parse(storedCart);
+          setCart(parsedCart);
+          
+          // Auto prefill active coupon from slider banner click
+          const activeCoupon = localStorage.getItem('rengganis_active_coupon');
+          if (activeCoupon) {
+            setCouponCode(activeCoupon);
+            handleAutoApplyCoupon(activeCoupon, parsedCart);
+          }
         } catch (e) {
           // fallback
         }
       }
     }
   }, []);
+
+  const handleAutoApplyCoupon = async (code: string, currentCart: typeof cart) => {
+    if (!currentCart) return;
+    const coupons = await db.getCoupons();
+    const found = coupons.find(c => c.code.toUpperCase() === code.toUpperCase() && c.isActive);
+    if (found) {
+      const itemPrice = currentCart.pricePayable || (currentCart.product.promoType === 'discount' && currentCart.product.discountPrice ? currentCart.product.discountPrice : currentCart.product.price);
+      const subtotal = itemPrice * currentCart.quantity;
+      if (!found.minPurchase || subtotal >= found.minPurchase) {
+        setAppliedCoupon(found);
+        setCouponSuccess(`Kupon "${found.code}" berhasil diterapkan secara otomatis!`);
+        setCouponError(null);
+      }
+    }
+  };
+
+  const handleApplyCoupon = async () => {
+    if (!cart) return;
+    const code = couponCode.trim().toUpperCase();
+    if (!code) {
+      setCouponError('Silakan masukkan kode kupon.');
+      setAppliedCoupon(null);
+      setCouponSuccess(null);
+      return;
+    }
+
+    const coupons = await db.getCoupons();
+    const found = coupons.find(c => c.code.toUpperCase() === code && c.isActive);
+    if (!found) {
+      setCouponError('Kode kupon tidak valid atau telah kedaluwarsa.');
+      setAppliedCoupon(null);
+      setCouponSuccess(null);
+      return;
+    }
+
+    const itemPrice = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
+    const subtotal = itemPrice * cart.quantity;
+    if (found.minPurchase && subtotal < found.minPurchase) {
+      setCouponError(`Minimal pembelian untuk kupon ini adalah Rp ${found.minPurchase.toLocaleString('id-ID')}`);
+      setAppliedCoupon(null);
+      setCouponSuccess(null);
+      return;
+    }
+
+    setAppliedCoupon(found);
+    setCouponSuccess(`Kupon "${found.code}" berhasil diterapkan!`);
+    setCouponError(null);
+    localStorage.setItem('rengganis_active_coupon', found.code);
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponSuccess(null);
+    setCouponError(null);
+    setCouponCode('');
+    localStorage.removeItem('rengganis_active_coupon');
+  };
+
+  const recalculateCart = (newQty: number) => {
+    if (!cart) return;
+    const prod = cart.product;
+    const isBuyGet = prod.promoType === 'buy_get' && prod.buyQty && prod.getFreeQty;
+    const freeQty = isBuyGet ? Math.floor(newQty / prod.buyQty!) * prod.getFreeQty! : 0;
+    const itemPrice = cart.pricePayable || (prod.promoType === 'discount' && prod.discountPrice ? prod.discountPrice : prod.price);
+    
+    const updated = {
+      ...cart,
+      quantity: newQty,
+      freeQuantity: freeQty,
+      pricePayable: itemPrice
+    };
+    setCart(updated);
+    localStorage.setItem('rengganis_active_cart', JSON.stringify(updated));
+
+    // Reset applied coupon if no longer satisfies min purchase
+    if (appliedCoupon && appliedCoupon.minPurchase) {
+      const newSubtotal = itemPrice * newQty;
+      if (newSubtotal < appliedCoupon.minPurchase) {
+        setAppliedCoupon(null);
+        setCouponSuccess(null);
+        setCouponError(`Kupon dinonaktifkan karena subtotal kurang dari minimal pembelian Rp ${appliedCoupon.minPurchase.toLocaleString('id-ID')}`);
+      }
+    }
+  };
 
   const getDeliveryEstimation = () => {
     const hour = new Date().getHours();
@@ -71,8 +184,21 @@ export default function OrderForm() {
 
     const selectedZone = zones.find(z => z.id === zoneId);
     const shippingCost = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
-    const subtotal = cart.product.price * cart.quantity;
-    const totalAmount = subtotal + shippingCost;
+    
+    const itemPrice = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
+    const subtotal = itemPrice * cart.quantity;
+
+    // Calculate coupon discount
+    let couponDiscount = 0;
+    if (appliedCoupon) {
+      if (appliedCoupon.discountType === 'percentage') {
+        couponDiscount = (subtotal * appliedCoupon.discountValue) / 100;
+      } else {
+        couponDiscount = appliedCoupon.discountValue;
+      }
+    }
+
+    const totalAmount = Math.max(0, subtotal - couponDiscount + shippingCost);
 
     const pendingOrder = {
       customerName,
@@ -84,14 +210,17 @@ export default function OrderForm() {
       subtotal,
       totalAmount,
       notes,
+      couponCode: appliedCoupon?.code || '',
+      couponDiscount,
       items: [
         {
           id: 'item-' + Math.random().toString(36).substr(2, 9),
           productId: cart.product.id,
           productName: cart.product.name,
-          productPrice: cart.product.price,
+          productPrice: itemPrice,
           quantity: cart.quantity,
-          subtotal: subtotal
+          subtotal: subtotal,
+          freeQuantity: cart.freeQuantity || 0
         }
       ]
     };
@@ -141,12 +270,21 @@ export default function OrderForm() {
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-primary truncate text-sm">{cart.product.name.replace('Dawet Rengganis ', '')}</p>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-xs text-gray-400">Rp {cart.product.price.toLocaleString('id-ID')} × {cart.quantity}</span>
+            <p className="font-semibold text-primary truncate text-sm">
+              {cart.product.name.replace('Dawet Rengganis ', '')}
+            </p>
+            <div className="flex flex-col gap-0.5 mt-0.5">
+              <span className="text-xs text-gray-400">
+                Rp {(cart.pricePayable || cart.product.price).toLocaleString('id-ID')} × {cart.quantity} cup
+              </span>
+              {cart.freeQuantity && cart.freeQuantity > 0 ? (
+                <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-bold inline-block w-fit">
+                  🎁 Dapat Bonus: +{cart.freeQuantity} Cup Gratis!
+                </span>
+              ) : null}
             </div>
-            <div className="text-xs font-semibold text-goldHover mt-1">
-              Subtotal: Rp {(cart.product.price * cart.quantity).toLocaleString('id-ID')}
+            <div className="text-xs font-semibold text-goldHover mt-1.5">
+              Subtotal: Rp {((cart.pricePayable || cart.product.price) * cart.quantity).toLocaleString('id-ID')}
               {fulfillment === 'delivery' && selectedZone && (
                 <span className="text-gray-400 font-light"> (+ Ongkir Rp {selectedZone.cost.toLocaleString('id-ID')})</span>
               )}
@@ -158,9 +296,7 @@ export default function OrderForm() {
               className="w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center font-bold text-sm hover:bg-gray-100 transition-colors"
               onClick={() => {
                 if (cart.quantity > 1) {
-                  const updated = { ...cart, quantity: cart.quantity - 1 };
-                  setCart(updated);
-                  localStorage.setItem('rengganis_active_cart', JSON.stringify(updated));
+                  recalculateCart(cart.quantity - 1);
                 }
               }}
             >
@@ -171,9 +307,12 @@ export default function OrderForm() {
               type="button"
               className="w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center font-bold text-sm hover:bg-gray-100 transition-colors"
               onClick={() => {
-                const updated = { ...cart, quantity: cart.quantity + 1 };
-                setCart(updated);
-                localStorage.setItem('rengganis_active_cart', JSON.stringify(updated));
+                const maxStock = cart.product.stock !== undefined ? cart.product.stock : 99;
+                if (cart.quantity < maxStock) {
+                  recalculateCart(cart.quantity + 1);
+                } else {
+                  alert(`Maaf, stok harian maksimal adalah ${maxStock} cup.`);
+                }
               }}
             >
               +
@@ -270,8 +409,87 @@ export default function OrderForm() {
             />
           </div>
 
+          {/* ADVANCED PROMO / COUPON ENGINE SECTION */}
+          <div className="mb-6 border-t border-b border-gray-100 py-6">
+            <label className="mb-2 block text-sm font-bold text-primary">🎟️ Punya Kupon Diskon?</label>
+            <div className="flex gap-2">
+              <input 
+                type="text" 
+                placeholder="Masukkan kode kupon, misal: RENGGANIS_HEBAT" 
+                value={couponCode} 
+                onChange={(e) => setCouponCode(e.target.value)}
+                disabled={!!appliedCoupon}
+                className="flex-1 px-4 py-3 rounded-xl border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm uppercase font-semibold"
+              />
+              {appliedCoupon ? (
+                <button 
+                  type="button" 
+                  onClick={handleRemoveCoupon} 
+                  className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-3 rounded-xl transition-all"
+                >
+                  Hapus
+                </button>
+              ) : (
+                <button 
+                  type="button" 
+                  onClick={() => handleApplyCoupon()} 
+                  className="bg-primary hover:bg-primaryHover text-white font-bold text-xs px-5 py-3 rounded-xl transition-all"
+                >
+                  Gunakan
+                </button>
+              )}
+            </div>
+            {couponError && (
+              <p className="text-red-600 text-xs mt-2 font-medium">⚠️ {couponError}</p>
+            )}
+            {couponSuccess && (
+              <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col gap-1">
+                <p className="text-emerald-800 text-xs font-bold">🎉 Kupon Aktif!</p>
+                <p className="text-emerald-600 text-[11px] font-medium">{appliedCoupon?.description}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Checkout pricing summary */}
+          <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 space-y-2 mb-6">
+            <div className="flex justify-between items-center text-xs text-gray-500 font-light">
+              <span>Subtotal Pesanan:</span>
+              <span className="font-semibold text-gray-700">
+                Rp {(((cart.pricePayable || cart.product.price) * cart.quantity)).toLocaleString('id-ID')}
+              </span>
+            </div>
+            {appliedCoupon && (
+              <div className="flex justify-between items-center text-xs text-emerald-600 font-medium">
+                <span>Diskon Kupon ({appliedCoupon.code}):</span>
+                <span>
+                  - Rp {(appliedCoupon.discountType === 'percentage' 
+                    ? (((cart.pricePayable || cart.product.price) * cart.quantity) * appliedCoupon.discountValue) / 100 
+                    : appliedCoupon.discountValue).toLocaleString('id-ID')}
+                </span>
+              </div>
+            )}
+            {fulfillment === 'delivery' && selectedZone && (
+              <div className="flex justify-between items-center text-xs text-gray-500 font-light">
+                <span>Biaya Pengiriman:</span>
+                <span className="font-semibold text-gray-700">
+                  Rp {selectedZone.cost.toLocaleString('id-ID')}
+                </span>
+              </div>
+            )}
+            <div className="border-t border-gray-200 my-2 pt-2 flex justify-between items-center text-sm font-bold text-primary">
+              <span>Total Bayar:</span>
+              <span className="text-lg">
+                Rp {Math.max(0, 
+                  ((cart.pricePayable || cart.product.price) * cart.quantity) 
+                  - (appliedCoupon ? (appliedCoupon.discountType === 'percentage' ? (((cart.pricePayable || cart.product.price) * cart.quantity) * appliedCoupon.discountValue) / 100 : appliedCoupon.discountValue) : 0)
+                  + (fulfillment === 'delivery' && selectedZone ? selectedZone.cost : 0)
+                ).toLocaleString('id-ID')}
+              </span>
+            </div>
+          </div>
+
           <div className="mt-8">
-            <Button fullWidth type="submit">Lihat Ringkasan & Bayar &rarr;</Button>
+            <Button fullWidth type="submit">Lanjut ke Pembayaran &rarr;</Button>
           </div>
         </form>
       </div>

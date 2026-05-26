@@ -14,6 +14,21 @@ export interface Product {
   imageUrl: string;
   isAvailable: boolean;
   slug: string;
+  discountPrice?: number;
+  promoType?: 'none' | 'discount' | 'buy_get';
+  buyQty?: number;
+  getFreeQty?: number;
+  stock?: number;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: 'percentage' | 'flat';
+  discountValue: number;
+  minPurchase?: number;
+  isActive: boolean;
+  description: string;
 }
 
 export interface OrderItem {
@@ -23,6 +38,7 @@ export interface OrderItem {
   productPrice: number;
   quantity: number;
   subtotal: number;
+  freeQuantity?: number; // for tracking Buy X Get Y
 }
 
 export interface Order {
@@ -44,6 +60,8 @@ export interface Order {
   notes?: string;
   createdAt: string;
   items: OrderItem[];
+  couponCode?: string;
+  couponDiscount?: number;
 }
 
 export interface Member {
@@ -75,6 +93,7 @@ export interface PromoBanner {
   subtitle: string;
   imageUrl: string;
   tag: string;
+  couponCode?: string; // Bind coupon to banner
 }
 
 const DEFAULT_BRANDING: BrandingSettings = {
@@ -89,23 +108,25 @@ const DEFAULT_BANNERS: PromoBanner[] = [
   {
     id: 1,
     title: 'Spesial Promo Nusantara',
-    subtitle: 'Nikmati diskon bundling 15% untuk pembelian Dawet Rengganis Large isi 3 cup varian apa saja!',
+    subtitle: 'Makin Hemat! Gunakan kode kupon RENGGANIS_HEBAT untuk diskon 10% minimal pembelian Rp 40.000!',
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=1000&q=80',
-    tag: 'Diskon Bundling'
+    tag: 'Diskon Bundling',
+    couponCode: 'RENGGANIS_HEBAT'
   },
   {
     id: 2,
-    title: 'Wedding & Akad Keraton',
-    subtitle: 'Sempurnakan momen sakral pernikahan, akad, atau siraman Anda dengan booth dawet estetik keraton kami.',
+    title: 'Family Gathering Special',
+    subtitle: 'Nikmati potongan langsung Rp 10.000 dengan kode kupon FAMILY_PACK minimal pembelian Rp 50.000!',
     imageUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1000&q=80',
-    tag: 'Paket Wedding'
+    tag: 'Promo Keluarga',
+    couponCode: 'FAMILY_PACK'
   },
   {
     id: 3,
-    title: 'Corporate Gathering & Events',
-    subtitle: 'Hadirkan kesegaran premium Dawet Rengganis langsung ke kantor Anda. Praktis, steril, dan berkelas.',
+    title: 'Beli 2 Gratis 1 Dawet Reguler',
+    subtitle: 'Nikmati Promo Beli 2 Gratis 1 untuk Dawet Original Reguler. Otomatis aktif saat pemesanan!',
     imageUrl: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=1000&q=80',
-    tag: 'Corporate Booking'
+    tag: 'Buy 2 Get 1'
   }
 ];
 
@@ -119,7 +140,11 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-original-reguler'
+    slug: 'dawet-rengganis-original-reguler',
+    promoType: 'buy_get',
+    buyQty: 2,
+    getFreeQty: 1,
+    stock: 50
   },
   {
     id: 'p2',
@@ -127,9 +152,12 @@ const DEFAULT_PRODUCTS: Product[] = [
     description: 'Dawet klasik yang sudah ada sejak nenek moyang dalam porsi besar yang memuaskan. Cendol pandan suji asli, gula aren hangat, dan kuah creamy yang tidak bikin enek. Ini bukan sekadar dawet — ini ingatan yang enak.',
     tagline: 'Dawet klasik pandan porsi jumbo. Segar & puas sepanjang hari.',
     price: 20000,
+    discountPrice: 16000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-original-large'
+    slug: 'dawet-rengganis-original-large',
+    promoType: 'discount',
+    stock: 45
   },
   {
     id: 'p3',
@@ -139,7 +167,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-salted-caramel-reguler'
+    slug: 'dawet-rengganis-salted-caramel-reguler',
+    promoType: 'none',
+    stock: 30
   },
   {
     id: 'p4',
@@ -149,7 +179,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-salted-caramel-large'
+    slug: 'dawet-rengganis-salted-caramel-large',
+    promoType: 'none',
+    stock: 25
   },
   {
     id: 'p5',
@@ -159,7 +191,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-pandan-reguler'
+    slug: 'dawet-rengganis-pandan-reguler',
+    promoType: 'none',
+    stock: 30
   },
   {
     id: 'p6',
@@ -169,7 +203,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-pandan-large'
+    slug: 'dawet-rengganis-pandan-large',
+    promoType: 'none',
+    stock: 35
   },
   {
     id: 'p7',
@@ -179,7 +215,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-creme-brulee-reguler'
+    slug: 'dawet-rengganis-creme-brulee-reguler',
+    promoType: 'none',
+    stock: 20
   },
   {
     id: 'p8',
@@ -189,7 +227,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-creme-brulee-large'
+    slug: 'dawet-rengganis-creme-brulee-large',
+    promoType: 'none',
+    stock: 15
   },
   {
     id: 'p9',
@@ -199,7 +239,9 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 15000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-taro-reguler'
+    slug: 'dawet-rengganis-taro-reguler',
+    promoType: 'none',
+    stock: 25
   },
   {
     id: 'p10',
@@ -209,7 +251,10 @@ const DEFAULT_PRODUCTS: Product[] = [
     price: 20000,
     imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80',
     isAvailable: true,
-    slug: 'dawet-rengganis-taro-large'
+    slug: 'dawet-rengganis-taro-large',
+    promoType: 'none',
+    stock: 20
+  }o-large'
   }
 ];
 
@@ -269,7 +314,12 @@ export const db = {
           price: p.price,
           imageUrl: p.image_url,
           isAvailable: p.is_available,
-          slug: p.slug
+          slug: p.slug,
+          discountPrice: p.discount_price,
+          promoType: p.promo_type,
+          buyQty: p.buy_qty,
+          getFreeQty: p.get_free_qty,
+          stock: p.stock
         }));
       }
     }
@@ -297,7 +347,12 @@ export const db = {
           price: updated.price,
           image_url: updated.imageUrl,
           is_available: updated.isAvailable,
-          slug: updated.slug
+          slug: updated.slug,
+          discount_price: updated.discountPrice,
+          promo_type: updated.promoType,
+          buy_qty: updated.buyQty,
+          get_free_qty: updated.getFreeQty,
+          stock: updated.stock
         });
     }
     const products = await this.getProducts();
@@ -443,7 +498,9 @@ export const db = {
           order_status: 'diterima',
           notes: order.notes,
           xendit_invoice_id: order.xenditInvoiceId,
-          xendit_payment_url: order.xenditPaymentUrl
+          xendit_payment_url: order.xenditPaymentUrl,
+          coupon_code: order.couponCode,
+          coupon_discount: order.couponDiscount
         })
         .select()
         .single();
@@ -455,9 +512,23 @@ export const db = {
           product_name: i.productName,
           product_price: i.productPrice,
           quantity: i.quantity,
-          subtotal: i.subtotal
+          subtotal: i.subtotal,
+          free_quantity: i.freeQuantity || 0
         }));
         await supabase.from('order_items').insert(itemsToInsert);
+
+        // Decrement stock in Supabase products
+        for (const item of order.items) {
+          try {
+            const { data: prod } = await supabase.from('products').select('stock').eq('id', item.productId).single();
+            if (prod && prod.stock !== null && prod.stock !== undefined) {
+              const newStock = Math.max(0, prod.stock - item.quantity);
+              await supabase.from('products').update({ stock: newStock }).eq('id', item.productId);
+            }
+          } catch (e) {
+            console.error('Gagal mengurangi stok di Supabase', e);
+          }
+        }
         
         return {
           ...order,
@@ -481,18 +552,33 @@ export const db = {
     };
     orders.push(newOrder);
     await this.saveOrders(orders);
+
+    // Deduct stock for items ordered
+    const products = await this.getProducts();
+    const updatedProducts = products.map(p => {
+      const ordItem = order.items.find(item => item.productId === p.id || item.productName === p.name);
+      if (ordItem && p.stock !== undefined) {
+        return {
+          ...p,
+          stock: Math.max(0, p.stock - ordItem.quantity)
+        };
+      }
+      return p;
+    });
+    await this.saveProducts(updatedProducts);
+
     return newOrder;
   },
 
   async updateOrder(updated: Order): Promise<void> {
     if (hasSupabase()) {
       await supabase
-        .from('orders')
-        .update({
-          order_status: updated.orderStatus,
-          payment_status: updated.paymentStatus
-        })
-        .eq('id', updated.id);
+         .from('orders')
+         .update({
+           order_status: updated.orderStatus,
+           payment_status: updated.paymentStatus
+         })
+         .eq('id', updated.id);
     }
     const orders = await this.getOrders();
     const index = orders.findIndex(o => o.id === updated.id);
@@ -572,5 +658,83 @@ export const db = {
 
   setCurrentAdmin(username: string | null): void {
     setStorage('rengganis_current_admin', username);
+  },
+
+  // Coupons CRUD helpers
+  async getCoupons(): Promise<Coupon[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('coupons')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && data) {
+        return data.map(c => ({
+          id: c.id,
+          code: c.code,
+          discountType: c.discount_type,
+          discountValue: c.discount_value,
+          minPurchase: c.min_purchase,
+          isActive: c.is_active,
+          description: c.description
+        }));
+      }
+    }
+    const defaultCoupons: Coupon[] = [
+      {
+        id: 'c1',
+        code: 'RENGGANIS_HEBAT',
+        discountType: 'percentage',
+        discountValue: 10,
+        minPurchase: 40000,
+        isActive: true,
+        description: 'Diskon 10% minimal pembelian Rp 40.000'
+      },
+      {
+        id: 'c2',
+        code: 'FAMILY_PACK',
+        discountType: 'flat',
+        discountValue: 10000,
+        minPurchase: 50000,
+        isActive: true,
+        description: 'Potongan langsung Rp 10.000 untuk minimal pembelian Rp 50.000'
+      }
+    ];
+    return getStorage<Coupon[]>('rengganis_coupons', defaultCoupons);
+  },
+
+  async saveCoupons(coupons: Coupon[]): Promise<void> {
+    setStorage('rengganis_coupons', coupons);
+  },
+
+  async updateCoupon(updated: Coupon): Promise<void> {
+    if (hasSupabase()) {
+      await supabase
+        .from('coupons')
+        .upsert({
+          id: updated.id.startsWith('c-') ? undefined : updated.id,
+          code: updated.code,
+          discount_type: updated.discountType,
+          discount_value: updated.discountValue,
+          min_purchase: updated.minPurchase,
+          is_active: updated.isActive,
+          description: updated.description
+        });
+    }
+    const coupons = await this.getCoupons();
+    const index = coupons.findIndex(c => c.id === updated.id);
+    if (index !== -1) {
+      coupons[index] = updated;
+    } else {
+      coupons.push(updated);
+    }
+    await this.saveCoupons(coupons);
+  },
+
+  async deleteCoupon(id: string): Promise<void> {
+    if (hasSupabase()) {
+      await supabase.from('coupons').delete().eq('id', id);
+    }
+    const coupons = (await this.getCoupons()).filter(c => c.id !== id);
+    await this.saveCoupons(coupons);
   }
 };

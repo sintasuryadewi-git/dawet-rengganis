@@ -50,10 +50,19 @@ export default function ManageProducts() {
   // Form State
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [tagline, setTagline] = useState('');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isAvailable, setIsAvailable] = useState(true);
+  
+  // New Promo & Stock States
+  const [promoType, setPromoType] = useState<'none' | 'discount' | 'buy_get'>('none');
+  const [discountPrice, setDiscountPrice] = useState('');
+  const [buyQty, setBuyQty] = useState('');
+  const [getFreeQty, setGetFreeQty] = useState('');
+  const [stock, setStock] = useState('50');
+
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -80,6 +89,32 @@ export default function ManageProducts() {
       return;
     }
 
+    let discountPriceNum: number | undefined = undefined;
+    if (promoType === 'discount') {
+      discountPriceNum = parseInt(discountPrice);
+      if (isNaN(discountPriceNum) || discountPriceNum <= 0 || discountPriceNum >= priceNum) {
+        setError('Harga diskon harus berupa angka positif yang lebih murah dari harga normal.');
+        return;
+      }
+    }
+
+    let buyQtyNum: number | undefined = undefined;
+    let getFreeQtyNum: number | undefined = undefined;
+    if (promoType === 'buy_get') {
+      buyQtyNum = parseInt(buyQty);
+      getFreeQtyNum = parseInt(getFreeQty);
+      if (isNaN(buyQtyNum) || buyQtyNum <= 0 || isNaN(getFreeQtyNum) || getFreeQtyNum <= 0) {
+        setError('Jumlah pembelian dan jumlah gratis harus berupa angka positif.');
+        return;
+      }
+    }
+
+    const stockNum = parseInt(stock);
+    if (isNaN(stockNum) || stockNum < 0) {
+      setError('Stok harian produk harus berupa angka non-negatif.');
+      return;
+    }
+
     const slug = name.toLowerCase()
       .replace(/[^a-z0-9 ]/g, '')
       .replace(/\s+/g, '-');
@@ -87,11 +122,17 @@ export default function ManageProducts() {
     const updatedProduct: Product = {
       id: editingId || 'p-' + Math.random().toString(36).substr(2, 9),
       name,
+      tagline: tagline || undefined,
       price: priceNum,
       description,
       imageUrl,
       isAvailable,
-      slug
+      slug,
+      promoType,
+      discountPrice: discountPriceNum,
+      buyQty: buyQtyNum,
+      getFreeQty: getFreeQtyNum,
+      stock: stockNum
     };
 
     await db.updateProduct(updatedProduct);
@@ -103,10 +144,16 @@ export default function ManageProducts() {
   const handleEdit = (product: Product) => {
     setEditingId(product.id);
     setName(product.name);
+    setTagline(product.tagline || '');
     setPrice(product.price.toString());
     setDescription(product.description);
     setImageUrl(product.imageUrl);
     setIsAvailable(product.isAvailable);
+    setPromoType(product.promoType || 'none');
+    setDiscountPrice(product.discountPrice?.toString() || '');
+    setBuyQty(product.buyQty?.toString() || '');
+    setGetFreeQty(product.getFreeQty?.toString() || '');
+    setStock(product.stock?.toString() || '50');
   };
 
   const handleDelete = async (id: string) => {
@@ -121,10 +168,16 @@ export default function ManageProducts() {
   const resetForm = () => {
     setEditingId(null);
     setName('');
+    setTagline('');
     setPrice('');
     setDescription('');
     setImageUrl('');
     setIsAvailable(true);
+    setPromoType('none');
+    setDiscountPrice('');
+    setBuyQty('');
+    setGetFreeQty('');
+    setStock('50');
     setError('');
   };
 
@@ -156,16 +209,44 @@ export default function ManageProducts() {
                   </div>
 
                   <div className="flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-semibold text-primary">{product.name}</h4>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                         product.isAvailable ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
                         {product.isAvailable ? 'Tersedia' : 'Habis'}
                       </span>
+                      {product.promoType === 'discount' && product.discountPrice && (
+                        <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                          Diskon Toko
+                        </span>
+                      )}
+                      {product.promoType === 'buy_get' && (
+                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                          Beli {product.buyQty} Gratis {product.getFreeQty}
+                        </span>
+                      )}
                     </div>
+                    {product.tagline && (
+                      <p className="text-[11px] text-primaryHover/70 italic mt-0.5 font-medium">{product.tagline}</p>
+                    )}
                     <p className="text-xs text-gray-500 font-light mt-1 line-clamp-2">{product.description}</p>
-                    <p className="font-bold text-sm text-goldHover mt-1.5">Rp {product.price.toLocaleString('id-ID')}</p>
+                    <div className="flex items-center gap-4 mt-2 flex-wrap text-xs">
+                      {product.promoType === 'discount' && product.discountPrice ? (
+                        <p className="font-bold text-sm text-goldHover">
+                          Rp {product.discountPrice.toLocaleString('id-ID')}{' '}
+                          <span className="text-gray-400 line-through text-xs font-light ml-1">
+                            Rp {product.price.toLocaleString('id-ID')}
+                          </span>
+                        </p>
+                      ) : (
+                        <p className="font-bold text-sm text-goldHover">Rp {product.price.toLocaleString('id-ID')}</p>
+                      )}
+                      <span className="text-gray-400">|</span>
+                      <span className="text-gray-600 font-semibold">
+                        Stok Harian: <strong className="text-primary font-bold">{product.stock !== undefined ? product.stock : 50} cup</strong>
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex gap-2 w-full sm:w-auto shrink-0 self-end sm:self-center">
@@ -201,7 +282,7 @@ export default function ManageProducts() {
               </div>
             )}
 
-            <form onSubmit={handleSave} className="space-y-4">
+             <form onSubmit={handleSave} className="space-y-4">
               <Input
                 label="Nama Produk"
                 placeholder="Contoh: Dawet Rengganis Alpukat"
@@ -211,13 +292,80 @@ export default function ManageProducts() {
               />
 
               <Input
-                label="Harga Satuan (Rp)"
-                placeholder="Contoh: 18000"
-                required
-                type="number"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                label="Tagline Produk"
+                placeholder="Contoh: Aroma pandan suji harum memikat."
+                value={tagline}
+                onChange={(e) => setTagline(e.target.value)}
               />
+
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Harga Satuan (Rp)"
+                  placeholder="Contoh: 18000"
+                  required
+                  type="number"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                />
+
+                <Input
+                  label="Stok Harian (Cup)"
+                  placeholder="Contoh: 50"
+                  required
+                  type="number"
+                  value={stock}
+                  onChange={(e) => setStock(e.target.value)}
+                />
+              </div>
+
+              {/* Promo Rules Selection */}
+              <div className="flex flex-col mb-4 bg-gray-50 p-4 rounded-2xl border border-gray-150 space-y-3">
+                <label className="text-xs font-bold text-primary uppercase tracking-wider">Aturan Promosi Menu</label>
+                
+                <select
+                  value={promoType}
+                  onChange={(e) => setPromoType(e.target.value as any)}
+                  className="w-full px-3 py-2.5 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary border-gray-200 text-xs font-medium"
+                >
+                  <option value="none">Tidak Ada Promo (Harga Normal)</option>
+                  <option value="discount">Diskon Toko (Family Pack Style)</option>
+                  <option value="buy_get">Beli X Gratis Y (Buy 2 Get 1 Style)</option>
+                </select>
+
+                {promoType === 'discount' && (
+                  <div className="animate-in slide-in-from-top-2 duration-200">
+                    <Input
+                      label="Harga Promo Baru (Rp)"
+                      placeholder="Contoh: 15000"
+                      required
+                      type="number"
+                      value={discountPrice}
+                      onChange={(e) => setDiscountPrice(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                {promoType === 'buy_get' && (
+                  <div className="grid grid-cols-2 gap-2 animate-in slide-in-from-top-2 duration-200">
+                    <Input
+                      label="Setiap Beli (Qty)"
+                      placeholder="Misal: 2"
+                      required
+                      type="number"
+                      value={buyQty}
+                      onChange={(e) => setBuyQty(e.target.value)}
+                    />
+                    <Input
+                      label="Gratis (Qty)"
+                      placeholder="Misal: 1"
+                      required
+                      type="number"
+                      value={getFreeQty}
+                      onChange={(e) => setGetFreeQty(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-col mb-4">
                 <label className="mb-2 text-sm font-medium text-foreground">Deskripsi Menu</label>

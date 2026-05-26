@@ -16,6 +16,9 @@ export default function Home() {
   });
   const [promoBanners, setPromoBanners] = useState<PromoBanner[]>([]);
   
+  // Toast & Coupon states
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   // Slider State
   const [activeSlide, setActiveSlide] = useState(0);
   const slideTimer = useRef<NodeJS.Timeout | null>(null);
@@ -75,6 +78,22 @@ export default function Home() {
     setMember(null);
   };
 
+  const handleBannerClick = (couponCode?: string) => {
+    if (!couponCode) return;
+    localStorage.setItem('rengganis_active_coupon', couponCode);
+    setToastMessage(`🎉 Kupon "${couponCode}" berhasil diklaim secara otomatis! Diskon akan langsung terpotong saat kamu checkout.`);
+    
+    // Smooth scroll to catalog menu
+    setTimeout(() => {
+      const el = document.getElementById('katalog-menu');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 800);
+
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 5000);
+  };
+
   const getWhatsAppLink = () => {
     const phone = '6285231954540';
     let text = '';
@@ -92,104 +111,103 @@ export default function Home() {
 
   return (
     <main className="min-h-screen pb-20 bg-ivory">
-      {/* Top Shop Info Bar */}
-      <div className="bg-primary text-ivory text-xs py-2 px-6 border-b border-white/10">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 font-light">
-              📍 <strong className="font-medium text-gold">Kedai Bratang Gede:</strong> {branding.address}
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 font-light">
-              🕒 <strong className="font-medium text-gold">Jam Buka:</strong> {branding.hours} WIB
-            </span>
-          </div>
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md bg-primary border-2 border-gold text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center justify-between gap-4 animate-bounce">
+          <div className="text-sm font-medium">{toastMessage}</div>
+          <button onClick={() => setToastMessage(null)} className="text-gold font-bold text-xs uppercase hover:underline shrink-0">
+            OK
+          </button>
         </div>
-      </div>
+      )}
 
-      {/* Navigation Header */}
-      <header className="bg-white border-b border-gray-100 py-4 px-6 sticky top-0 z-50 backdrop-blur bg-white/90 shadow-sm">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
-          <Link href="/">
-            <div className="flex items-center gap-2 cursor-pointer">
-              {/* Logogram */}
-              {branding.logoImageUrl ? (
-                <div className="w-8 h-8 rounded-full overflow-hidden relative shadow-sm border border-gray-100 shrink-0">
-                  <Image 
-                    src={branding.logoImageUrl} 
-                    alt="Logo" 
-                    fill 
-                    className="object-cover"
-                    unoptimized
-                  />
-                </div>
+      {/* TALL IMMERSIVE GREEN CANVAS (Gojek Homepage Style) */}
+      <section className="bg-primary text-ivory pt-6 pb-28 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
+        <div className="absolute inset-0 opacity-[0.06] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+        <div className="absolute -top-12 -right-12 w-64 h-64 rounded-full bg-gold/10 blur-3xl pointer-events-none"></div>
+        <div className="absolute -bottom-16 -left-16 w-80 h-80 rounded-full bg-primaryHover/20 blur-3xl pointer-events-none"></div>
+
+        <div className="max-w-6xl mx-auto relative z-10">
+          {/* Top Info Bar Embedded Inside Green Header */}
+          <div className="flex flex-col md:flex-row justify-between items-center gap-2 text-[10px] sm:text-xs opacity-80 border-b border-white/10 pb-4 mb-4 font-light">
+            <span className="flex items-center gap-1">
+              📍 <strong className="font-semibold text-gold">Outlet:</strong> {branding.address}
+            </span>
+            <span className="flex items-center gap-1">
+              🕒 <strong className="font-semibold text-gold">Buka:</strong> {branding.hours} WIB
+            </span>
+          </div>
+
+          {/* Navigation Bar Embedded Inside Green Header */}
+          <div className="flex justify-between items-center py-2 mb-8">
+            <Link href="/">
+              <div className="flex items-center gap-3 cursor-pointer">
+                {branding.logoImageUrl ? (
+                  <div className="w-9 h-9 rounded-full overflow-hidden relative shadow-md border border-white/20 shrink-0">
+                    <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
+                  </div>
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow-md shrink-0">
+                    {branding.logoLetter}
+                  </div>
+                )}
+                <span className="font-serif font-black text-xl sm:text-2xl text-gold tracking-wide">
+                  {branding.logoText}
+                </span>
+              </div>
+            </Link>
+            
+            <div className="flex items-center gap-3 text-xs sm:text-sm font-semibold">
+              {member ? (
+                <>
+                  <span className="text-white/90 hidden sm:inline">Rahayu, <strong className="text-gold font-bold">{member.name}</strong></span>
+                  <Link href="/riwayat-order">
+                    <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg">Riwayat</span>
+                  </Link>
+                  <button onClick={handleLogout} className="text-red-300 hover:text-red-400 font-bold bg-red-950/20 px-3 py-1.5 rounded-lg border border-red-900/30">
+                    Keluar
+                  </button>
+                </>
               ) : (
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-gold font-bold font-serif shadow-sm shrink-0">
-                  {branding.logoLetter}
-                </div>
+                <>
+                  <Link href="/membership/login">
+                    <span className="text-white/80 hover:text-white transition-colors cursor-pointer px-2">Masuk</span>
+                  </Link>
+                  <Link href="/membership/daftar">
+                    <span className="bg-gold text-primary px-4 py-2 rounded-xl hover:bg-goldHover shadow-lg shadow-gold/20 hover:scale-105 transition-all cursor-pointer">
+                      Daftar Member
+                    </span>
+                  </Link>
+                </>
               )}
-              <span className="font-serif font-bold text-xl text-primary hover:text-primaryHover transition-colors">
-                {branding.logoText}
-              </span>
             </div>
-          </Link>
-          
-          <div className="flex items-center gap-4 text-sm font-medium">
-            {member ? (
-              <>
-                <span className="text-gray-600 hidden md:inline">Rahayu, <strong className="text-primary">{member.name}</strong></span>
-                <Link href="/riwayat-order">
-                  <span className="text-primary hover:text-goldHover cursor-pointer">Riwayat Order</span>
-                </Link>
-                <button 
-                  onClick={handleLogout}
-                  className="text-red-600 hover:text-red-700 font-medium"
-                >
-                  Logout
-                </button>
-              </>
-            ) : (
-              <>
-                <Link href="/membership/login">
-                  <span className="text-gray-600 hover:text-primary cursor-pointer">Masuk Member</span>
-                </Link>
-                <Link href="/membership/daftar">
-                  <span className="bg-primary text-ivory px-4 py-2 rounded-lg hover:bg-goldHover transition-colors cursor-pointer">
-                    Daftar
-                  </span>
-                </Link>
-              </>
-            )}
           </div>
-        </div>
-      </header>
 
-      {/* Hero Section */}
-      <section className="bg-primary text-ivory py-16 px-6 rounded-b-[2rem] mb-10 shadow-md relative overflow-hidden text-center md:text-left">
-        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')]"></div>
-        <div className="relative z-10 max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="flex-1">
-            <span className="bg-gold/20 text-gold border border-gold/30 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider mb-4 inline-block">
-              Modern Nusantara Lifestyle
+          {/* Hero Branding Info */}
+          <div className="text-center sm:text-left max-w-2xl py-2">
+            <span className="bg-gold/20 text-gold border border-gold/30 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-4 inline-block">
+              Modern Premium Nusantara
             </span>
-            <h1 className="text-4xl md:text-6xl font-serif font-bold mb-4 mt-2">{branding.logoText}</h1>
-            <p className="text-lg md:text-xl font-light opacity-90 leading-relaxed max-w-xl">
-              Perpaduan kesegaran dawet premium keraton Nusantara bersanding manis dengan gaya hidup urban modern.
+            <h1 className="text-3xl sm:text-5xl font-serif font-black mb-3 mt-1 leading-tight tracking-wide text-white">
+              Cita Rasa Keraton,<br className="hidden sm:inline" /> Kesegaran Masa Kini
+            </h1>
+            <p className="text-sm sm:text-base font-light opacity-90 leading-relaxed max-w-xl">
+              Kemewahan racikan dawet premium {branding.logoText} berpadu dengan kenikmatan murni cendol pandan suji asli dan saus kental gula aren premium.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Balanced Promo Banner Slider (GoFood Style) */}
-      <section className="max-w-6xl mx-auto px-6 mb-12">
+      {/* FLOATING PROMINENT BANNER SLIDER (Gojek Style overlapping with -mt-20) */}
+      <section className="max-w-6xl mx-auto px-6 -mt-20 relative z-20 mb-16">
         {promoBanners.length > 0 ? (
-          <div className="relative w-full h-44 sm:h-52 md:h-64 rounded-3xl overflow-hidden shadow-md group">
+          <div className="relative w-full h-48 sm:h-56 md:h-64 rounded-[2rem] overflow-hidden shadow-2xl group border-4 border-white">
             {/* Banner Images */}
             {promoBanners.map((banner, index) => (
               <div 
                 key={banner.id}
-                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                onClick={() => handleBannerClick(banner.couponCode)}
+                className={`absolute inset-0 transition-opacity duration-700 ease-in-out cursor-pointer ${
                   activeSlide === index ? 'opacity-100 z-10' : 'opacity-0 z-0'
                 }`}
               >
@@ -197,51 +215,64 @@ export default function Home() {
                   src={banner.imageUrl} 
                   alt={banner.title} 
                   fill 
-                  className="object-cover brightness-[0.4]"
+                  className="object-cover brightness-[0.35] group-hover:scale-[1.02] transition-transform duration-700"
                   priority={index === 0}
+                  unoptimized
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"></div>
                 
                 {/* Text Info */}
                 <div className="absolute bottom-6 left-6 right-6 md:left-12 md:right-12 z-20 text-white">
-                  <span className="bg-gold text-primary font-bold text-[10px] px-2.5 py-1 rounded-md uppercase tracking-wider mb-2.5 inline-block">
+                  <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3 py-1 rounded-lg uppercase tracking-widest mb-3 inline-block shadow-sm">
                     {banner.tag}
                   </span>
-                  <h3 className="text-xl md:text-3xl font-serif font-bold mb-1 md:mb-2">{banner.title}</h3>
-                  <p className="text-xs md:text-sm text-gray-200 font-light max-w-xl">{banner.subtitle}</p>
+                  <h3 className="text-lg sm:text-2xl md:text-3xl font-serif font-bold mb-1 sm:mb-2">{banner.title}</h3>
+                  <p className="text-[11px] sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2">
+                    {banner.subtitle}
+                  </p>
+                  {banner.couponCode && (
+                    <div className="mt-3.5 flex items-center gap-2">
+                      <span className="text-[10px] font-bold text-gold uppercase bg-gold/10 px-2.5 py-1 rounded-md border border-gold/30">
+                        Kode: {banner.couponCode}
+                      </span>
+                      <span className="text-[10px] text-gray-300 font-medium group-hover:underline">
+                        Klik untuk klaim kupon otomatis &rarr;
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
 
             {/* Nav Controls */}
             <button 
-              onClick={handlePrevSlide}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
+              onClick={(e) => { e.stopPropagation(); handlePrevSlide(); }}
+              className="absolute left-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center z-30 transition-all scale-0 group-hover:scale-100"
             >
               &larr;
             </button>
             <button 
-              onClick={handleNextSlide}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white flex items-center justify-center z-30 transition-colors"
+              onClick={(e) => { e.stopPropagation(); handleNextSlide(); }}
+              className="absolute right-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center z-30 transition-all scale-0 group-hover:scale-100"
             >
               &rarr;
             </button>
 
             {/* Indicators */}
-            <div className="absolute bottom-4 right-6 z-30 flex gap-1.5">
+            <div className="absolute bottom-4 right-6 z-30 flex gap-2">
               {promoBanners.map((_, index) => (
                 <button
                   key={index}
-                  onClick={() => setActiveSlide(index)}
-                  className={`w-2.5 h-2.5 rounded-full transition-all ${
-                    activeSlide === index ? 'bg-gold w-6' : 'bg-white/40'
+                  onClick={(e) => { e.stopPropagation(); setActiveSlide(index); }}
+                  className={`h-2 rounded-full transition-all ${
+                    activeSlide === index ? 'bg-gold w-6' : 'bg-white/40 w-2'
                   }`}
                 />
               ))}
             </div>
           </div>
         ) : (
-          <div className="w-full h-44 sm:h-52 md:h-64 rounded-3xl bg-gray-100 animate-pulse flex items-center justify-center">
+          <div className="w-full h-48 sm:h-56 md:h-64 rounded-[2rem] bg-gray-100 animate-pulse flex items-center justify-center">
             <span className="text-gray-400 text-sm font-light">Memuat banner promo...</span>
           </div>
         )}
@@ -252,7 +283,7 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 items-start">
           
           {/* Catalog Menu (Takes 2 Columns on LG) */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-2" id="katalog-menu">
             <div className="mb-8">
               <h2 className="text-3xl font-serif font-bold text-primaryHover">Menu Favorit Rengganis</h2>
               <p className="text-sm text-gray-500 font-light mt-1">Sajian dawet segar dengan bahan premium, dibuat segar setiap hari.</p>

@@ -14,6 +14,8 @@ interface PendingOrder {
   subtotal: number;
   totalAmount: number;
   notes?: string;
+  couponCode?: string;
+  couponDiscount?: number;
   items: Array<{
     id: string;
     productId: string;
@@ -21,6 +23,7 @@ interface PendingOrder {
     productPrice: number;
     quantity: number;
     subtotal: number;
+    freeQuantity?: number;
   }>;
 }
 
@@ -83,7 +86,14 @@ export default function OrderSummary() {
             <div key={item.id} className="flex justify-between items-center mb-4 pb-4 border-b border-gray-100 last:border-0 last:mb-0 last:pb-0">
               <div>
                 <p className="font-semibold text-foreground">{item.productName}</p>
-                <p className="text-sm text-gray-500">Rp {item.productPrice.toLocaleString('id-ID')} x {item.quantity}</p>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-0.5">
+                  <span className="text-sm text-gray-500">Rp {item.productPrice.toLocaleString('id-ID')} x {item.quantity}</span>
+                  {item.freeQuantity && item.freeQuantity > 0 ? (
+                    <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-bold w-fit">
+                      🎁 Dapat Bonus: +{item.freeQuantity} Cup Gratis! (Total: {item.quantity + item.freeQuantity} cup)
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <p className="font-medium text-foreground">Rp {item.subtotal.toLocaleString('id-ID')}</p>
             </div>
@@ -95,6 +105,13 @@ export default function OrderSummary() {
               <p className="font-medium">Rp {order.subtotal.toLocaleString('id-ID')}</p>
             </div>
             
+            {order.couponCode && (
+              <div className="flex justify-between items-center text-emerald-600 font-medium">
+                <p>Diskon Kupon ({order.couponCode})</p>
+                <p>- Rp {order.couponDiscount?.toLocaleString('id-ID')}</p>
+              </div>
+            )}
+
             <div className="flex justify-between items-center text-gray-600">
               <p>Ongkos Kirim {order.fulfillmentType === 'delivery' ? `(${order.deliveryZone})` : '(Pickup)'}</p>
               <p className="font-medium">Rp {order.shippingCost.toLocaleString('id-ID')}</p>

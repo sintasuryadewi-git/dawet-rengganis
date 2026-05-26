@@ -28,6 +28,23 @@ export default function ShippingSettings() {
     setZoneCost(zone.cost.toString());
   };
 
+  const handleOpenAdd = () => {
+    setEditingId(null);
+    setZoneName('');
+    setZoneDesc('');
+    setZoneCost('');
+  };
+
+  const handleDelete = async (id: string) => {
+    if (confirm('Apakah Anda yakin ingin menghapus zona pengiriman ini?')) {
+      const allZones = await db.getZones();
+      const filtered = allZones.filter(z => z.id !== id);
+      await db.saveZones(filtered);
+      await loadZones();
+      showToast('Zona pengiriman berhasil dihapus!');
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -43,19 +60,38 @@ export default function ShippingSettings() {
     }
 
     const allZones = await db.getZones();
-    const index = allZones.findIndex(z => z.id === editingId);
-    if (index !== -1) {
-      allZones[index] = {
-        ...allZones[index],
+    
+    if (editingId) {
+      // Editing Mode
+      const index = allZones.findIndex(z => z.id === editingId);
+      if (index !== -1) {
+        allZones[index] = {
+          ...allZones[index],
+          name: zoneName,
+          description: zoneDesc,
+          cost: costNum
+        };
+        await db.saveZones(allZones);
+        showToast('Tarif zona pengiriman berhasil diperbarui!');
+      }
+    } else {
+      // Adding Mode
+      const newZone: ShippingZone = {
+        id: 'zona-' + Math.random().toString(36).substr(2, 9),
         name: zoneName,
         description: zoneDesc,
         cost: costNum
       };
+      allZones.push(newZone);
       await db.saveZones(allZones);
-      await loadZones();
-      setEditingId(null);
-      showToast('Tarif zona pengiriman berhasil diperbarui!');
+      showToast('Zona pengiriman baru berhasil ditambahkan!');
     }
+
+    await loadZones();
+    setEditingId(null);
+    setZoneName('');
+    setZoneDesc('');
+    setZoneCost('');
   };
 
   const showToast = (msg: string) => {
@@ -75,11 +111,19 @@ export default function ShippingSettings() {
         {/* Zones List (Left, 2 cols) */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
-            <h3 className="text-lg font-serif font-bold text-primaryHover mb-4">Zona Pengiriman Terdaftar</h3>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-serif font-bold text-primaryHover">Zona Pengiriman Terdaftar</h3>
+              <button 
+                onClick={handleOpenAdd}
+                className="bg-primary hover:bg-primaryHover text-white font-bold text-xs px-4 py-2 rounded-xl transition-all"
+              >
+                ➕ Tambah Zona Baru
+              </button>
+            </div>
             <p className="text-xs text-gray-500 font-light mb-6">
               Biaya pengiriman akan otomatis dikenakan kepada pelanggan berdasarkan zona kecamatan yang mereka pilih saat checkout.
             </p>
-
+ 
             <div className="space-y-4">
               {zones.map((zone) => (
                 <div 
@@ -99,78 +143,85 @@ export default function ShippingSettings() {
                     </div>
                     <p className="text-xs text-gray-500 font-light mt-1">{zone.description}</p>
                   </div>
-
+ 
                   <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
                     <p className="text-lg font-bold text-goldHover">Rp {zone.cost.toLocaleString('id-ID')}</p>
-                    <button
-                      onClick={() => handleEdit(zone)}
-                      disabled={editingId !== null && editingId !== zone.id}
-                      className="px-4 py-2 bg-white hover:bg-primary hover:text-ivory text-primary border border-gray-200 text-xs rounded-xl font-medium transition-all shadow-sm"
-                    >
-                      ⚙️ Atur Tarif
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleEdit(zone)}
+                        disabled={editingId !== null && editingId !== zone.id}
+                        className="px-3 py-2 bg-white hover:bg-primary hover:text-ivory text-primary border border-gray-200 text-xs rounded-xl font-medium transition-all shadow-sm"
+                      >
+                        ⚙️ Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(zone.id)}
+                        disabled={editingId !== null}
+                        className="px-3 py-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-100 text-xs rounded-xl font-medium transition-all shadow-sm"
+                      >
+                        🗑️ Hapus
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           </div>
         </div>
-
-        {/* Edit Panel (Right, 1 col) */}
+ 
+        {/* Add/Edit Panel (Right, 1 col) */}
         <div>
           <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm sticky top-24">
             <h3 className="text-lg font-serif font-bold text-primaryHover mb-4">
-              Pengaturan Tarif Zona
+              {editingId ? '⚙️ Pengaturan Tarif Zona' : '➕ Tambah Zona Baru'}
             </h3>
-
-            {editingId ? (
-              <form onSubmit={handleSave} className="space-y-4">
+ 
+            <form onSubmit={handleSave} className="space-y-4">
+              {editingId && (
                 <div className="bg-gold/5 border border-gold/20 p-3 rounded-xl mb-4">
                   <p className="text-[10px] text-goldHover font-semibold uppercase tracking-wider">Sedang Diatur:</p>
                   <p className="text-xs font-semibold text-primary mt-0.5">{zoneName}</p>
                 </div>
-
-                <Input
-                  label="Nama Wilayah (Kecamatan)"
+              )}
+ 
+              <Input
+                label="Nama Wilayah (Kecamatan)"
+                required
+                value={zoneName}
+                onChange={(e) => setZoneName(e.target.value)}
+              />
+ 
+              <div className="flex flex-col mb-4">
+                <label className="mb-2 text-sm font-medium text-foreground">Keterangan / Radius</label>
+                <textarea
+                  className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-xs resize-none"
+                  placeholder="Deskripsi wilayah radius, misal: Radius <10km dari outlet"
+                  rows={2}
                   required
-                  value={zoneName}
-                  onChange={(e) => setZoneName(e.target.value)}
+                  value={zoneDesc}
+                  onChange={(e) => setZoneDesc(e.target.value)}
                 />
-
-                <div className="flex flex-col mb-4">
-                  <label className="mb-2 text-sm font-medium text-foreground">Keterangan / Radius</label>
-                  <textarea
-                    className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-xs resize-none"
-                    placeholder="Deskripsi wilayah radius..."
-                    rows={2}
-                    required
-                    value={zoneDesc}
-                    onChange={(e) => setZoneDesc(e.target.value)}
-                  />
-                </div>
-
-                <Input
-                  label="Tarif Biaya Kirim (Rp)"
-                  required
-                  type="number"
-                  value={zoneCost}
-                  onChange={(e) => setZoneCost(e.target.value)}
-                />
-
-                <div className="flex gap-2 pt-2">
+              </div>
+ 
+              <Input
+                label="Tarif Biaya Kirim (Rp)"
+                required
+                type="number"
+                value={zoneCost}
+                onChange={(e) => setZoneCost(e.target.value)}
+              />
+ 
+              <div className="flex gap-2 pt-2">
+                {editingId && (
                   <Button type="button" variant="outline" className="w-1/3 text-xs" onClick={() => setEditingId(null)}>
                     Batal
                   </Button>
-                  <Button type="submit" variant="primary" className="w-2/3 text-xs">
-                    Simpan Biaya
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <div className="text-center py-8 text-gray-400 font-light text-xs leading-relaxed">
-                ℹ️ Silakan klik tombol <strong>&ldquo;Atur Tarif&rdquo;</strong> di samping kiri untuk mengubah wilayah jangkauan dan biaya kirim outlet Dawet Rengganis.
+                )}
+                <Button type="submit" variant="primary" className={editingId ? "w-2/3 text-xs" : "w-full text-xs"}>
+                  {editingId ? 'Simpan Biaya' : 'Tambah Zona'}
+                </Button>
               </div>
-            )}
+            </form>
           </div>
         </div>
       </div>
