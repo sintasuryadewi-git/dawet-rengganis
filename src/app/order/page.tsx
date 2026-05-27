@@ -18,14 +18,16 @@ export interface Coupon {
   description: string;
 }
 
+interface CartItem {
+  product: Product;
+  quantity: number;
+  freeQuantity?: number;
+  pricePayable?: number;
+}
+
 export default function OrderForm() {
   const router = useRouter();
-  const [cart, setCart] = useState<{ 
-    product: Product; 
-    quantity: number;
-    freeQuantity?: number;
-    pricePayable?: number;
-  } | null>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [zones, setZones] = useState<ShippingZone[]>([]);
   
   const [customerName, setCustomerName] = useState('');
@@ -46,11 +48,8 @@ export default function OrderForm() {
   const [shippingConfig, setShippingConfig] = useState<ShippingDiscountConfig | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'transfer' | 'wallet'>('qris');
 
-  // Payment Sheet & Inline Payment States
+  // Payment Sheet State
   const [showPaymentSheet, setShowPaymentSheet] = useState(false);
-  const [paymentType, setPaymentType] = useState<'qris' | 'transfer'>('qris');
-  const [proofFile, setProofFile] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -84,19 +83,20 @@ export default function OrderForm() {
 
     setShippingConfig(db.getShippingDiscountConfig());
 
-    // Load active cart
+    // Load active cart array
     if (typeof window !== 'undefined') {
       const storedCart = localStorage.getItem('rengganis_active_cart');
       if (storedCart) {
         try {
           const parsedCart = JSON.parse(storedCart);
-          setCart(parsedCart);
+          const cartArray = Array.isArray(parsedCart) ? parsedCart : [parsedCart];
+          setCart(cartArray);
           
           // Auto prefill active coupon from slider banner click
           const activeCoupon = localStorage.getItem('rengganis_active_coupon');
           if (activeCoupon) {
             setCouponCode(activeCoupon);
-            handleAutoApplyCoupon(activeCoupon, parsedCart);
+            handleAutoApplyCoupon(activeCoupon, cartArray);
           }
         } catch (e) {
           // fallback
@@ -105,13 +105,16 @@ export default function OrderForm() {
     }
   }, []);
 
-  const handleAutoApplyCoupon = async (code: string, currentCart: typeof cart) => {
-    if (!currentCart) return;
+  const handleAutoApplyCoupon = async (code: string, currentCart: CartItem[]) => {
+    if (!currentCart || currentCart.length === 0) return;
     const coupons = await db.getCoupons();
     const found = coupons.find(c => c.code.toUpperCase() === code.toUpperCase() && c.isActive);
     if (found) {
-      const itemPrice = currentCart.pricePayable || (currentCart.product.promoType === 'discount' && currentCart.product.discountPrice ? currentCart.product.discountPrice : currentCart.product.price);
-      const subtotal = itemPrice * currentCart.quantity;
+      const subtotal = currentCart.reduce((sum, item) => {
+        const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+        return sum + (price * item.quantity);
+      }, 0);
+
       if (!found.minPurchase || subtotal >= found.minPurchase) {
         setAppliedCoupon(found);
         setCouponSuccess(`Kupon "${found.code}" berhasil diterapkan secara otomatis!`);
@@ -121,7 +124,7 @@ export default function OrderForm() {
   };
 
   const handleApplyCoupon = async () => {
-    if (!cart) return;
+    if (!cart || cart.length === 0) return;
     const code = couponCode.trim().toUpperCase();
     if (!code) {
       setCouponError('Silakan masukkan kode kupon.');
@@ -139,8 +142,11 @@ export default function OrderForm() {
       return;
     }
 
-    const itemPrice = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
-    const subtotal = itemPrice * cart.quantity;
+    const subtotal = cart.reduce((sum, item) => {
+      const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+      return sum + (price * item.quantity);
+    }, 0);
+
     if (found.minPurchase && subtotal < found.minPurchase) {
       setCouponError(`Minimal pembelian untuk kupon ini adalah Rp ${found.minPurchase.toLocaleString('id-ID')}`);
       setAppliedCoupon(null);
@@ -162,25 +168,47 @@ export default function OrderForm() {
     localStorage.removeItem('rengganis_active_coupon');
   };
 
-  const recalculateCart = (newQty: number) => {
-    if (!cart) return;
-    const prod = cart.product;
-    const isBuyGet = prod.promoType === 'buy_get' && prod.buyQty && prod.getFreeQty;
-    const freeQty = isBuyGet ? Math.floor(newQty / prod.buyQty!) * prod.getFreeQty! : 0;
-    const itemPrice = cart.pricePayable || (prod.promoType === 'discount' && prod.discountPrice ? prod.discountPrice : prod.price);
+  const recalculateCart = (productId: string, newQty: number) => {
+    if (cart.length === 0) return;
     
-    const updated = {
-      ...cart,
-      quantity: newQty,
-      freeQuantity: freeQty,
-      pricePayable: itemPrice
-    };
-    setCart(updated);
-    localStorage.setItem('rengganis_active_cart', JSON.stringify(updated));
+    let updatedCart: CartItem[] = [];
+    if (newQty <= 0) {
+      updatedCart = cart.filter(item => item.product.id !== productId);
+    } else {
+      updatedCart = cart.map(item => {
+        if (item.product.id === productId) {
+          const prod = item.product;
+          const isBuyGet = prod.promoType === 'buy_get' && prod.buyQty && prod.getFreeQty;
+          const freeQty = isBuyGet ? Math.floor(newQty / prod.buyQty!) * prod.getFreeQty! : 0;
+          const itemPrice = item.pricePayable || (prod.promoType === 'discount' && prod.discountPrice ? prod.discountPrice : prod.price);
+          
+          return {
+            ...item,
+            quantity: newQty,
+            freeQuantity: freeQty,
+            pricePayable: itemPrice
+          };
+        }
+        return item;
+      });
+    }
 
-    // Reset applied coupon if no longer satisfies min purchase
+    setCart(updatedCart);
+    
+    if (updatedCart.length > 0) {
+      localStorage.setItem('rengganis_active_cart', JSON.stringify(updatedCart));
+    } else {
+      localStorage.removeItem('rengganis_active_cart');
+    }
+    window.dispatchEvent(new Event('rengganis_cart_updated'));
+
+    // Revalidate coupon
     if (appliedCoupon && appliedCoupon.minPurchase) {
-      const newSubtotal = itemPrice * newQty;
+      const newSubtotal = updatedCart.reduce((sum, item) => {
+        const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+        return sum + (price * item.quantity);
+      }, 0);
+
       if (newSubtotal < appliedCoupon.minPurchase) {
         setAppliedCoupon(null);
         setCouponSuccess(null);
@@ -200,28 +228,15 @@ export default function OrderForm() {
     }
   };
 
-  const handleCopyAccount = () => {
-    navigator.clipboard.writeText('123456789');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setProofFile(e.target.files[0].name);
-    }
-  };
-
-  // Validate form before submission
+  // Validate form before submission - proof is no longer required on checkout page!
   const isFormValid = () => {
     if (!customerName.trim() || !customerPhone.trim()) return false;
     if (fulfillment === 'delivery' && (!address.trim() || !zoneId)) return false;
-    if (paymentMethod !== 'wallet' && !proofFile) return false;
     return true;
   };
 
   const handleSubmitOrder = async () => {
-    if (!cart || isSubmitting) return;
+    if (cart.length === 0 || isSubmitting) return;
     
     // Validate required fields
     if (!customerName.trim()) { alert('Mohon isi nama kamu.'); return; }
@@ -232,8 +247,11 @@ export default function OrderForm() {
 
     const selectedZone = zones.find(z => z.id === zoneId);
     const shippingCost = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
-    const itemPrice = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
-    const subtotal = itemPrice * cart.quantity;
+    
+    const subtotal = cart.reduce((sum, item) => {
+      const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+      return sum + (price * item.quantity);
+    }, 0);
 
     let couponDisc = 0;
     if (appliedCoupon) {
@@ -269,12 +287,15 @@ export default function OrderForm() {
         shippingCost: netShipping, subtotal, totalAmount, notes,
         couponCode: appliedCoupon?.code || '', couponDiscount: couponDisc,
         shippingDiscountAmount: shipDisc, paymentMethod: 'wallet', paymentStatus: 'paid',
-        items: [{
-          id: 'item-' + Math.random().toString(36).substr(2, 9),
-          productId: cart.product.id, productName: cart.product.name,
-          productPrice: itemPrice, quantity: cart.quantity, subtotal,
-          freeQuantity: cart.freeQuantity || 0
-        }]
+        items: cart.map(item => {
+          const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+          return {
+            id: 'item-' + Math.random().toString(36).substr(2, 9),
+            productId: item.product.id, productName: item.product.name,
+            productPrice: itemPrice, quantity: item.quantity, subtotal: itemPrice * item.quantity,
+            freeQuantity: item.freeQuantity || 0
+          };
+        })
       });
 
       localStorage.removeItem('rengganis_active_cart');
@@ -285,27 +306,23 @@ export default function OrderForm() {
       return;
     }
 
-    // QRIS/Transfer payment path — proof is required
-    if (!proofFile) {
-      alert('Silakan unggah bukti pembayaran terlebih dahulu.');
-      setIsSubmitting(false);
-      return;
-    }
-
+    // QRIS/Transfer payment path — creates pending order WITHOUT receipt file now!
     const createdOrder = await db.addOrder({
       customerName, customerPhone, fulfillmentType: fulfillment,
       deliveryAddress: fulfillment === 'delivery' ? address : '',
       deliveryZone: fulfillment === 'delivery' ? selectedZone?.name : '',
-      shippingCost: netShipping, subtotal, totalAmount,
-      notes: `${notes || ''} [Struk: ${proofFile}]`,
+      shippingCost: netShipping, subtotal, totalAmount, notes,
       couponCode: appliedCoupon?.code || '', couponDiscount: couponDisc,
-      shippingDiscountAmount: shipDisc, paymentMethod: 'qris', paymentStatus: 'pending',
-      items: [{
-        id: 'item-' + Math.random().toString(36).substr(2, 9),
-        productId: cart.product.id, productName: cart.product.name,
-        productPrice: itemPrice, quantity: cart.quantity, subtotal,
-        freeQuantity: cart.freeQuantity || 0
-      }]
+      shippingDiscountAmount: shipDisc, paymentMethod, paymentStatus: 'pending',
+      items: cart.map(item => {
+        const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+        return {
+          id: 'item-' + Math.random().toString(36).substr(2, 9),
+          productId: item.product.id, productName: item.product.name,
+          productPrice: itemPrice, quantity: item.quantity, subtotal: itemPrice * item.quantity,
+          freeQuantity: item.freeQuantity || 0
+        };
+      })
     });
 
     localStorage.removeItem('rengganis_active_cart');
@@ -313,10 +330,12 @@ export default function OrderForm() {
     localStorage.removeItem('rengganis_active_coupon');
     window.dispatchEvent(new Event('rengganis_cart_updated'));
     setIsSubmitting(false);
+    
+    // Redirect directly to the success page which acts as the upload wizard
     router.push(`/order/sukses/${createdOrder.id}`);
   };
 
-  if (!cart) {
+  if (cart.length === 0) {
     return (
       <main className="min-h-screen bg-ivory py-20 px-6 text-center">
         <div className="max-w-md mx-auto bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
@@ -330,9 +349,10 @@ export default function OrderForm() {
   }
 
   const selectedZone = zones.find(z => z.id === zoneId);
-
-  const itemPrice = cart.pricePayable || (cart.product.promoType === 'discount' && cart.product.discountPrice ? cart.product.discountPrice : cart.product.price);
-  const subtotal = itemPrice * cart.quantity;
+  const subtotal = cart.reduce((sum, item) => {
+    const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+    return sum + (price * item.quantity);
+  }, 0);
   const shippingCost = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
 
   let couponDiscount = 0;
@@ -368,69 +388,69 @@ export default function OrderForm() {
           </Link>
         </div>
 
-        {/* Sticky Mini Order Summary Widget */}
-        <div className="sticky top-2 z-30 bg-white border border-gray-100 rounded-2xl p-4 shadow-sm flex items-center gap-4 mb-8">
-          <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 border shrink-0">
-            {cart.product.imageUrl ? (
-              <Image 
-                src={cart.product.imageUrl} 
-                alt={cart.product.name} 
-                fill 
-                className="object-cover" 
-                unoptimized
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gray-200 text-[10px] text-gray-400">No Image</div>
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-primary truncate text-sm">
-              {cart.product.name.replace('Dawet Rengganis ', '')}
-            </p>
-            <div className="flex flex-col gap-0.5 mt-0.5">
-              <span className="text-xs text-gray-400">
-                Rp {(cart.pricePayable || cart.product.price).toLocaleString('id-ID')} × {cart.quantity} cup
-              </span>
-              {cart.freeQuantity && cart.freeQuantity > 0 ? (
-                <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-bold inline-block w-fit">
-                  🎁 Dapat Bonus: +{cart.freeQuantity} Cup Gratis!
-                </span>
-              ) : null}
-            </div>
-            <div className="text-xs font-semibold text-goldHover mt-1.5">
-              Subtotal: Rp {((cart.pricePayable || cart.product.price) * cart.quantity).toLocaleString('id-ID')}
-              {fulfillment === 'delivery' && selectedZone && (
-                <span className="text-gray-400 font-light"> (+ Ongkir Rp {selectedZone.cost.toLocaleString('id-ID')})</span>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-full p-1 shrink-0">
-            <button 
-              type="button"
-              className="w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center font-bold text-sm hover:bg-gray-100 transition-colors"
-              onClick={() => {
-                if (cart.quantity > 1) {
-                  recalculateCart(cart.quantity - 1);
-                }
-              }}
-            >
-              -
-            </button>
-            <span className="font-semibold text-sm w-4 text-center text-primary">{cart.quantity}</span>
-            <button 
-              type="button"
-              className="w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center font-bold text-sm hover:bg-gray-100 transition-colors"
-              onClick={() => {
-                const maxStock = cart.product.stock !== undefined ? cart.product.stock : 99;
-                if (cart.quantity < maxStock) {
-                  recalculateCart(cart.quantity + 1);
-                } else {
-                  alert(`Maaf, stok harian maksimal adalah ${maxStock} cup.`);
-                }
-              }}
-            >
-              +
-            </button>
+        {/* Multi-Item Order Summary Widget */}
+        <div className="mb-8 space-y-3">
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">Ringkasan Belanja ({cart.length} Menu)</h3>
+          <div className="space-y-3">
+            {cart.map((item) => {
+              const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+              return (
+                <div key={item.product.id} className="bg-white border border-gray-100 rounded-2xl p-3 shadow-sm flex items-center gap-4">
+                  <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border shrink-0">
+                    {item.product.imageUrl ? (
+                      <Image 
+                        src={item.product.imageUrl} 
+                        alt={item.product.name} 
+                        fill 
+                        className="object-cover" 
+                        unoptimized
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gray-200 text-[10px] text-gray-400">No Image</div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-primary truncate text-xs">
+                      {item.product.name.replace('Dawet Rengganis ', '')}
+                    </p>
+                    <div className="flex flex-col gap-0.5 mt-0.5">
+                      <span className="text-[10px] text-gray-400">
+                        Rp {itemPrice.toLocaleString('id-ID')} × {item.quantity} cup
+                      </span>
+                      {item.freeQuantity && item.freeQuantity > 0 ? (
+                        <span className="text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded-md font-bold inline-block w-fit">
+                          🎁 Bonus: +{item.freeQuantity} Cup Gratis!
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-full p-1 shrink-0">
+                    <button 
+                      type="button"
+                      className="w-6 h-6 rounded-full bg-white border border-gray-200 flex items-center justify-center font-bold text-xs hover:bg-gray-100 transition-colors"
+                      onClick={() => recalculateCart(item.product.id, item.quantity - 1)}
+                    >
+                      -
+                    </button>
+                    <span className="font-semibold text-xs w-4 text-center text-primary">{item.quantity}</span>
+                    <button 
+                      type="button"
+                      className="w-6 h-6 rounded-full bg-white border border-gray-200 flex items-center justify-center font-bold text-xs hover:bg-gray-100 transition-colors"
+                      onClick={() => {
+                        const maxStock = item.product.stock !== undefined ? item.product.stock : 99;
+                        if (item.quantity < maxStock) {
+                          recalculateCart(item.product.id, item.quantity + 1);
+                        } else {
+                          alert(`Maaf, stok harian maksimal adalah ${maxStock} cup.`);
+                        }
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
         
@@ -487,7 +507,7 @@ export default function OrderForm() {
               🕐 {getDeliveryEstimation()}
             </div>
           )}
- 
+  
           {fulfillment === 'delivery' && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
               <Input 
@@ -600,116 +620,12 @@ export default function OrderForm() {
             </button>
           </div>
 
-          {/* INLINE PAYMENT MODULE — Only for QRIS/Transfer */}
-          {paymentMethod !== 'wallet' && (
-            <div className="mb-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-              {/* Sub-toggle: QRIS vs Transfer */}
-              <div className="grid grid-cols-2 gap-3 mb-5">
-                <button
-                  type="button"
-                  onClick={() => setPaymentType('qris')}
-                  className={`py-3 rounded-xl border text-xs font-bold transition-all ${
-                    paymentType === 'qris'
-                      ? 'bg-primary text-white border-primary shadow-sm'
-                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  📸 Barcode QRIS BCA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentType('transfer')}
-                  className={`py-3 rounded-xl border text-xs font-bold transition-all ${
-                    paymentType === 'transfer'
-                      ? 'bg-primary text-white border-primary shadow-sm'
-                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  🏦 Transfer Bank BCA
-                </button>
-              </div>
-
-              {/* QRIS Module */}
-              {paymentType === 'qris' && (
-                <div className="text-center bg-gray-50 rounded-2xl p-6 border mb-5 animate-in fade-in duration-200">
-                  <p className="text-xs text-gray-500 font-light mb-4">Scan Barcode QRIS BCA resmi Rengganis di bawah ini.</p>
-                  <div className="w-48 h-48 bg-white mx-auto flex items-center justify-center border border-gray-200 mb-4 rounded-xl p-2.5 shadow-inner">
-                    <svg viewBox="0 0 100 100" className="w-full h-full text-primary">
-                      <path d="M5,5 h30 v30 h-30 z M13,13 h14 v14 h-14 z" fill="currentColor"/>
-                      <path d="M65,5 h30 v30 h-30 z M73,13 h14 v14 h-14 z" fill="currentColor"/>
-                      <path d="M5,65 h30 v30 h-30 z M13,73 h14 v14 h-14 z" fill="currentColor"/>
-                      <path d="M45,5 h10 v10 h-10 z M55,15 h5 v5 h-5 z M45,25 h15 v5 h-15 z M45,45 h5 v5 h-5 z M55,45 h10 v5 h-10 z M65,45 h5 v5 h-5 z" fill="currentColor"/>
-                      <path d="M55,55 h5 v10 h-5 z M65,55 h10 v5 h-10 z M75,65 h20 v10 h-20 z M55,75 h15 v15 h-15 z M75,85 h10 v5 h-10 z" fill="currentColor"/>
-                      <rect x="38" y="38" width="24" height="24" rx="4" fill="white" stroke="#e0e0e0" strokeWidth="1" />
-                      <text x="50" y="52" fontSize="7" fontWeight="bold" fontFamily="serif" textAnchor="middle" fill="#144d2d">BCA</text>
-                    </svg>
-                  </div>
-                  <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Total Tagihan</span>
-                  <p className="font-serif font-black text-2xl text-goldHover mt-0.5">Rp {finalTotalAmount.toLocaleString('id-ID')}</p>
-                </div>
-              )}
-
-              {/* Transfer Module */}
-              {paymentType === 'transfer' && (
-                <div className="bg-gray-50 rounded-2xl p-6 border mb-5 animate-in fade-in duration-200">
-                  <p className="text-xs text-gray-500 font-light mb-5 text-center">Transfer ke rekening bank di bawah ini.</p>
-                  <div className="bg-white rounded-xl p-4 border border-gray-100 flex justify-between items-center mb-5">
-                    <div>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold">Bank Penerima</span>
-                      <span className="font-bold text-sm text-primary">BCA (Bank Central Asia)</span>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold mt-2">Nomor Rekening</span>
-                      <span className="font-mono font-bold text-lg text-primaryHover">1234-567-89</span>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold mt-2">Nama Pemilik</span>
-                      <span className="font-semibold text-xs text-gray-700">Rengganis Dawet Surabaya</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyAccount}
-                      className="bg-gold/10 hover:bg-gold/25 border border-gold/30 text-primaryHover text-xs font-bold py-2 px-4 rounded-xl transition-all"
-                    >
-                      {copied ? 'Tersalin! ✓' : 'Salin'}
-                    </button>
-                  </div>
-                  <div className="text-center">
-                    <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Total Transfer Pas</span>
-                    <p className="font-serif font-black text-2xl text-goldHover mt-0.5">Rp {finalTotalAmount.toLocaleString('id-ID')}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Proof Uploader */}
-              <div className="border-t border-gray-100 pt-5">
-                <label className="block text-xs font-bold text-primary uppercase tracking-wider mb-2">
-                  📸 Upload Bukti Pembayaran
-                </label>
-                <p className="text-[10px] text-gray-500 font-light mb-3">
-                  Screenshot pembayaran sukses QRIS / struk transfer bank sebagai bukti transaksi.
-                </p>
-                <div className="relative border-2 border-dashed border-gray-300 rounded-2xl p-5 text-center hover:bg-gray-50 transition-colors">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                  <div className="space-y-1">
-                    <span className="text-2xl block">{proofFile ? '✅' : '📁'}</span>
-                    <span className={`text-xs font-bold block ${proofFile ? 'text-emerald-700' : 'text-primary'}`}>
-                      {proofFile ? proofFile : 'Klik untuk Pilih File Bukti Transaksi'}
-                    </span>
-                    <span className="text-[10px] text-gray-400 font-light block">Format gambar JPG, PNG, atau GIF</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Checkout Pricing Summary */}
           <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 space-y-2 mb-6">
             <div className="flex justify-between items-center text-xs text-gray-500 font-light">
               <span>Subtotal Pesanan:</span>
               <span className="font-semibold text-gray-700">
-                Rp {(subtotal).toLocaleString('id-ID')}
+                Rp {subtotal.toLocaleString('id-ID')}
               </span>
             </div>
             {appliedCoupon && (
@@ -766,8 +682,6 @@ export default function OrderForm() {
             setPaymentMethod('wallet');
           } else {
             setPaymentMethod(method);
-            if (method === 'transfer') setPaymentType('transfer');
-            else setPaymentType('qris');
           }
         }}
         memberBalance={member ? (member.balance || 0) : null}
@@ -798,7 +712,7 @@ export default function OrderForm() {
                 'Memproses...'
               ) : (
                 <>
-                  <span>{paymentMethod === 'wallet' ? '💳' : '📱'}</span>
+                  <span>{paymentMethod === 'wallet' ? '💳' : '🛍️'}</span>
                   Pesan Sekarang
                 </>
               )}

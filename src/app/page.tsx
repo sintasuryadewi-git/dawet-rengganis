@@ -35,8 +35,8 @@ export default function Home() {
   // Event Tabs State
   const [activeTab, setActiveTab] = useState<'wedding' | 'corporate' | 'rider'>('wedding');
 
-  // Floating Cart Bar State
-  const [activeCart, setActiveCart] = useState<CartItem | null>(null);
+  // Floating Cart Bar State (Array of CartItem)
+  const [activeCart, setActiveCart] = useState<CartItem[]>([]);
   const [cartVisible, setCartVisible] = useState(false);
 
   useEffect(() => {
@@ -44,16 +44,23 @@ export default function Home() {
       try {
         const raw = localStorage.getItem('rengganis_active_cart');
         if (raw) {
-          const parsed = JSON.parse(raw) as CartItem;
-          setActiveCart(parsed);
-          // Small delay for slide-up animation
-          setTimeout(() => setCartVisible(true), 50);
+          const parsed = JSON.parse(raw);
+          // Standardize to array
+          const cartArray = Array.isArray(parsed) ? parsed : [parsed];
+          setActiveCart(cartArray);
+          
+          if (cartArray.length > 0) {
+            // Small delay for slide-up animation
+            setTimeout(() => setCartVisible(true), 50);
+          } else {
+            setCartVisible(false);
+          }
         } else {
           setCartVisible(false);
-          setTimeout(() => setActiveCart(null), 300);
+          setTimeout(() => setActiveCart([]), 300);
         }
       } catch {
-        setActiveCart(null);
+        setActiveCart([]);
         setCartVisible(false);
       }
     };
@@ -161,6 +168,13 @@ export default function Home() {
     
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   };
+
+  // Helper values for active cart summary
+  const totalQuantity = activeCart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalAmount = activeCart.reduce((sum, item) => {
+    const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+    return sum + (price * item.quantity);
+  }, 0);
 
   return (
     <main className="min-h-screen pb-24 bg-ivory">
@@ -344,27 +358,46 @@ export default function Home() {
             
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6">
               {products.filter(p => p.isAvailable).map((product) => {
-                const isActive = activeCart && activeCart.product.id === product.id;
-                const activeQty = isActive ? activeCart.quantity : 0;
+                const foundItem = activeCart.find(item => item.product.id === product.id);
+                const activeQty = foundItem ? foundItem.quantity : 0;
                 
                 const handleUpdateQty = (newQty: number) => {
+                  let updatedCart: CartItem[] = [];
+                  
                   if (newQty <= 0) {
-                    localStorage.removeItem('rengganis_active_cart');
-                    window.dispatchEvent(new Event('rengganis_cart_updated'));
+                    updatedCart = activeCart.filter(item => item.product.id !== product.id);
                   } else {
                     const hasDiscount = product.promoType === 'discount' && product.discountPrice && product.discountPrice < product.price;
                     const isBuyGet = product.promoType === 'buy_get' && product.buyQty && product.getFreeQty;
                     const effectivePrice = hasDiscount ? product.discountPrice! : product.price;
                     const freeQty = isBuyGet ? Math.floor(newQty / product.buyQty!) * product.getFreeQty! : 0;
-                    
-                    localStorage.setItem('rengganis_active_cart', JSON.stringify({
-                      product: product,
-                      quantity: newQty,
-                      freeQuantity: freeQty,
-                      pricePayable: effectivePrice
-                    }));
-                    window.dispatchEvent(new Event('rengganis_cart_updated'));
+
+                    const exists = activeCart.find(item => item.product.id === product.id);
+                    if (exists) {
+                      updatedCart = activeCart.map(item => 
+                        item.product.id === product.id 
+                          ? { ...item, quantity: newQty, freeQuantity: freeQty, pricePayable: effectivePrice }
+                          : item
+                      );
+                    } else {
+                      updatedCart = [
+                        ...activeCart,
+                        {
+                          product,
+                          quantity: newQty,
+                          freeQuantity: freeQty,
+                          pricePayable: effectivePrice
+                        }
+                      ];
+                    }
                   }
+
+                  if (updatedCart.length > 0) {
+                    localStorage.setItem('rengganis_active_cart', JSON.stringify(updatedCart));
+                  } else {
+                    localStorage.removeItem('rengganis_active_cart');
+                  }
+                  window.dispatchEvent(new Event('rengganis_cart_updated'));
                 };
 
                 return (
@@ -602,8 +635,8 @@ export default function Home() {
         </div>
       </footer>
 
-      {/* Floating Cart Bar */}
-      {activeCart && (
+      {/* Floating Cart Bar (Multi-Item summary) */}
+      {totalQuantity > 0 && (
         <div
           className={`fixed bottom-0 left-0 right-0 z-40 transition-all duration-300 ease-out ${
             cartVisible ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
@@ -619,7 +652,7 @@ export default function Home() {
                   e.stopPropagation();
                   localStorage.removeItem('rengganis_active_cart');
                   setCartVisible(false);
-                  setTimeout(() => setActiveCart(null), 300);
+                  setTimeout(() => setActiveCart([]), 300);
                   window.dispatchEvent(new Event('rengganis_cart_updated'));
                 }}
                 className="shrink-0 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center text-sm font-medium transition-all"
@@ -636,21 +669,17 @@ export default function Home() {
                 {/* Left: Product Info */}
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="shrink-0 bg-gold text-primary text-[11px] font-black px-2 py-0.5 rounded-md shadow-sm">
-                    {activeCart.quantity}x
+                    {totalQuantity}x
                   </span>
                   <span className="text-white font-semibold text-sm truncate">
-                    {activeCart.product.name}
+                    {activeCart.length} Menu Terpilih
                   </span>
                 </div>
 
                 {/* Right: Price + CTA */}
                 <div className="shrink-0 flex items-center gap-3">
                   <span className="text-gold font-bold text-sm hidden sm:inline">
-                    Rp{' '}
-                    {(
-                      activeCart.pricePayable ??
-                      (activeCart.product.discountPrice ?? activeCart.product.price) * activeCart.quantity
-                    ).toLocaleString('id-ID')}
+                    Rp {totalAmount.toLocaleString('id-ID')}
                   </span>
                   <span className="bg-gold hover:bg-goldHover text-primary font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-lg shadow-gold/30 transition-all animate-pulse flex items-center gap-1.5">
                     Pesan & Antar Sekarang 🛍
@@ -664,4 +693,3 @@ export default function Home() {
     </main>
   );
 }
-
