@@ -49,7 +49,10 @@ function RegisterForm() {
     const newMember = await db.addMember({
       name,
       phone,
-      email
+      email,
+      password,
+      balance: 0,
+      twoFactorEnabled: false
     });
 
     db.setCurrentMember(newMember);

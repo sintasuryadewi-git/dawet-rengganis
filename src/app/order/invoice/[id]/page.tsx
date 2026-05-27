@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { db, Order, BrandingSettings } from '@/lib/db';
+import { generateInvoicePDF } from '@/lib/generateInvoicePDF';
 import Link from 'next/link';
 
 export default function OrderInvoicePage({ params }: { params: { id: string } }) {
@@ -25,6 +26,11 @@ export default function OrderInvoicePage({ params }: { params: { id: string } })
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!order) return;
+    await generateInvoicePDF(order, branding);
   };
 
   if (!order) {
@@ -58,12 +64,20 @@ export default function OrderInvoicePage({ params }: { params: { id: string } })
               &larr; Portal Member
             </span>
           </Link>
-          <button
-            onClick={handlePrint}
-            className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-2 px-5 rounded-xl transition-all shadow-md shadow-primary/20 flex items-center gap-1.5"
-          >
-            🖨️ Cetak PDF / Nota
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleDownloadPDF}
+              className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-2 px-4 rounded-xl transition-all shadow-md shadow-primary/20 flex items-center gap-1.5"
+            >
+              📥 Unduh PDF
+            </button>
+            <button
+              onClick={handlePrint}
+              className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs py-2 px-4 rounded-xl transition-all flex items-center gap-1.5"
+            >
+              🖨️ Cetak
+            </button>
+          </div>
         </div>
 
         {/* Invoice Header */}

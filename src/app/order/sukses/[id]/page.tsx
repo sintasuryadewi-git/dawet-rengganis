@@ -2,11 +2,16 @@
 import { Button } from '@/components/Button';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { db, Order, Member } from '@/lib/db';
+import { db, Order, Member, BrandingSettings } from '@/lib/db';
+import { generateInvoicePDF } from '@/lib/generateInvoicePDF';
 
 export default function OrderSuccess({ params }: { params: { id: string } }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [member, setMember] = useState<Member | null>(null);
+  const [branding, setBranding] = useState<BrandingSettings>({
+    logoText: 'Dawet Rengganis', logoLetter: 'R',
+    address: 'Jl Bratang Gede No.30, Surabaya', hours: '08.00 - 21.00'
+  });
 
   useEffect(() => {
     const loadData = async () => {
@@ -17,10 +22,14 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
     };
     loadData();
     setMember(db.getCurrentMember());
-
-    // Simulasi trigger webhook Fonnte
+    setBranding(db.getBranding());
     console.log('[Mock Fonnte API] WhatsApp Notification Sent: Order Confirmed for Order ID ' + params.id);
   }, [params.id]);
+
+  const handleDownloadPDF = async () => {
+    if (!order) return;
+    await generateInvoicePDF(order, branding);
+  };
 
   return (
     <main className="min-h-screen bg-ivory py-10 px-6 flex items-center">
@@ -40,14 +49,22 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
             <h4 className="font-bold text-xs text-gray-500 uppercase tracking-wider">Cetak Nota Resmi Belanja</h4>
             <p className="text-[11px] text-gray-400 font-light mt-0.5">Dapatkan salinan bukti pembayaran resmi café untuk arsip Anda.</p>
           </div>
-          <a
-            href={`/order/invoice/${params.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-2.5 px-5 rounded-xl transition-all shadow-md shadow-primary/20 shrink-0"
-          >
-            🖨️ Cetak Nota (PDF)
-          </a>
+          <div className="flex gap-2 shrink-0">
+            <button
+              onClick={handleDownloadPDF}
+              className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-2.5 px-4 rounded-xl transition-all shadow-md shadow-primary/20"
+            >
+              📥 Unduh PDF
+            </button>
+            <a
+              href={`/order/invoice/${params.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs py-2.5 px-4 rounded-xl transition-all"
+            >
+              🖨️ Lihat Nota
+            </a>
+          </div>
         </div>
 
         {!member ? (

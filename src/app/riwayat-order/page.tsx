@@ -2,7 +2,7 @@
 import { Button } from '@/components/Button';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, Order, Member } from '@/lib/db';
+import { db, Order, Member, WalletTransaction } from '@/lib/db';
 import Link from 'next/link';
 
 export default function OrderHistoryPage() {
@@ -12,6 +12,8 @@ export default function OrderHistoryPage() {
   const [topupAmount, setTopupAmount] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [shippingConfig, setShippingConfig] = useState<any>({ type: 'none', value: 0 });
+  const [activeTab, setActiveTab] = useState<'orders' | 'wallet'>('orders');
+  const [walletHistory, setWalletHistory] = useState<WalletTransaction[]>([]);
 
   useEffect(() => {
     const active = db.getCurrentMember();
@@ -43,6 +45,11 @@ export default function OrderHistoryPage() {
       setOrders(memberOrders);
     };
     loadOrders();
+
+    // Load wallet transaction history
+    if (active) {
+      setWalletHistory(db.getWalletTransactions(active.id));
+    }
   }, [router]);
 
   const handleLogout = () => {
@@ -55,11 +62,12 @@ export default function OrderHistoryPage() {
       alert('Masukkan nominal top-up yang valid.');
       return;
     }
-    const updated = await db.updateMemberBalance(member!.id, amount);
+    const updated = await db.updateMemberBalance(member!.id, amount, 'Top-up saldo oleh member', 'topup');
     if (updated) {
       setMember(updated);
       setSuccessMessage(`Top-up sebesar Rp ${amount.toLocaleString('id-ID')} berhasil disimulasikan! Saldo Anda kini terupdate.`);
       setTopupAmount('');
+      setWalletHistory(db.getWalletTransactions(member!.id));
       setTimeout(() => setSuccessMessage(''), 5000);
     }
   };
@@ -215,8 +223,73 @@ export default function OrderHistoryPage() {
             </div>
           </div>
 
-          {/* RIGHT SIDE: Past Orders History */}
+          {/* RIGHT SIDE: Tabs + Content */}
           <div className="space-y-6 lg:col-span-2">
+            {/* Tab Switcher */}
+            <div className="flex items-center gap-0 bg-gray-100 rounded-2xl p-1 mb-2">
+              <button
+                onClick={() => setActiveTab('orders')}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'orders' ? 'bg-white text-primary shadow-sm' : 'text-gray-500'}`}
+              >
+                📦 Riwayat Pesanan
+              </button>
+              <button
+                onClick={() => setActiveTab('wallet')}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'wallet' ? 'bg-white text-primary shadow-sm' : 'text-gray-500'}`}
+              >
+                💳 Riwayat Wallet
+              </button>
+            </div>
+
+            {activeTab === 'wallet' ? (
+              /* WALLET HISTORY TAB */
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-gray-100">
+                  <h2 className="font-serif font-bold text-lg text-primaryHover">Riwayat Transaksi Wallet</h2>
+                  <p className="text-xs text-gray-500 font-light mt-0.5">Semua aktivitas top-up, pembelian, dan koreksi saldo Anda.</p>
+                </div>
+                {walletHistory.length === 0 ? (
+                  <div className="p-12 text-center">
+                    <p className="text-gray-400 text-sm font-light">Belum ada riwayat transaksi wallet.</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {walletHistory.map((tx) => (
+                      <div key={tx.id} className="flex items-center justify-between p-4 hover:bg-gray-50/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg ${
+                            tx.type === 'topup' ? 'bg-emerald-50' : tx.type === 'purchase' ? 'bg-blue-50' : 'bg-red-50'
+                          }`}>
+                            {tx.type === 'topup' ? '💰' : tx.type === 'purchase' ? '🛒' : '➖'}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-gray-800">
+                              {tx.type === 'topup' ? 'Top-Up Saldo' : tx.type === 'purchase' ? 'Pembelian' : 'Koreksi Saldo'}
+                            </p>
+                            <p className="text-[11px] text-gray-400 font-light">{tx.note}</p>
+                            <p className="text-[10px] text-gray-400 mt-0.5">
+                              {new Date(tx.timestamp).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })} WIB
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className={`text-sm font-bold ${
+                            tx.amount >= 0 ? 'text-emerald-600' : 'text-red-500'
+                          }`}>
+                            {tx.amount >= 0 ? '+' : ''}Rp {Math.abs(tx.amount).toLocaleString('id-ID')}
+                          </p>
+                          <p className="text-[10px] text-gray-400 font-medium">
+                            Saldo: Rp {tx.balanceAfter.toLocaleString('id-ID')}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+            /* ORDERS HISTORY TAB */
+            <>
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h1 className="text-2xl font-serif font-bold text-primaryHover">Riwayat Pemesanan</h1>
@@ -312,6 +385,8 @@ export default function OrderHistoryPage() {
                   </div>
                 ))}
               </div>
+            )}
+            </>
             )}
           </div>
 

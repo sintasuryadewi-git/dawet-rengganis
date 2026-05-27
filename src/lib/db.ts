@@ -83,6 +83,17 @@ export interface ShippingDiscountConfig {
   minPurchase?: number;
 }
 
+export interface WalletTransaction {
+  id: string;
+  memberId: string;
+  memberName: string;
+  type: 'topup' | 'deduct' | 'purchase';
+  amount: number;
+  balanceAfter: number;
+  note: string;
+  timestamp: string;
+}
+
 export interface ShippingZone {
   id: string;
   name: string;
@@ -428,7 +439,10 @@ export const db = {
     const newMember: Member = {
       ...member,
       id: newId,
-      createdAt: newCreatedAt
+      createdAt: newCreatedAt,
+      balance: member.balance ?? 0,
+      password: member.password || '',
+      twoFactorEnabled: member.twoFactorEnabled ?? false
     };
     members.push(newMember);
     setStorage('rengganis_members', members);
@@ -758,7 +772,7 @@ export const db = {
   },
 
   // Wallet Balance Management
-  async updateMemberBalance(memberId: string, amount: number): Promise<Member | null> {
+  async updateMemberBalance(memberId: string, amount: number, note?: string, txType?: WalletTransaction['type']): Promise<Member | null> {
     const members = await this.getMembers();
     const index = members.findIndex(m => m.id === memberId);
     if (index !== -1) {
@@ -772,6 +786,20 @@ export const db = {
         current.balance = members[index].balance;
         this.setCurrentMember(current);
       }
+
+      // Auto-log wallet transaction
+      const autoType: WalletTransaction['type'] = txType || (amount >= 0 ? 'topup' : 'purchase');
+      this.addWalletTransaction({
+        id: 'wtx-' + Math.random().toString(36).substr(2, 9),
+        memberId,
+        memberName: members[index].name,
+        type: autoType,
+        amount,
+        balanceAfter: members[index].balance,
+        note: note || (autoType === 'topup' ? 'Top-up saldo' : autoType === 'deduct' ? 'Koreksi saldo admin' : 'Pembelian pesanan'),
+        timestamp: new Date().toISOString()
+      });
+
       return members[index];
     }
     return null;
@@ -803,5 +831,20 @@ export const db = {
       return orders[index];
     }
     return null;
+  },
+
+  // Wallet Transaction History
+  addWalletTransaction(tx: WalletTransaction): void {
+    const transactions = getStorage<WalletTransaction[]>('rengganis_wallet_history', []);
+    transactions.unshift(tx);
+    setStorage('rengganis_wallet_history', transactions);
+  },
+
+  getWalletTransactions(memberId?: string): WalletTransaction[] {
+    const transactions = getStorage<WalletTransaction[]>('rengganis_wallet_history', []);
+    if (memberId) {
+      return transactions.filter(tx => tx.memberId === memberId);
+    }
+    return transactions;
   }
 };

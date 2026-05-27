@@ -4,8 +4,17 @@ import { useEffect, useState, useRef } from 'react';
 import { db, Product, Member, BrandingSettings, PromoBanner } from '@/lib/db';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+
+interface CartItem {
+  product: Product;
+  quantity: number;
+  freeQuantity?: number;
+  pricePayable?: number;
+}
 
 export default function Home() {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [member, setMember] = useState<Member | null>(null);
   const [branding, setBranding] = useState<BrandingSettings>({
@@ -25,6 +34,50 @@ export default function Home() {
 
   // Event Tabs State
   const [activeTab, setActiveTab] = useState<'wedding' | 'corporate' | 'rider'>('wedding');
+
+  // Floating Cart Bar State
+  const [activeCart, setActiveCart] = useState<CartItem | null>(null);
+  const [cartVisible, setCartVisible] = useState(false);
+
+  useEffect(() => {
+    const loadCart = () => {
+      try {
+        const raw = localStorage.getItem('rengganis_active_cart');
+        if (raw) {
+          const parsed = JSON.parse(raw) as CartItem;
+          setActiveCart(parsed);
+          // Small delay for slide-up animation
+          setTimeout(() => setCartVisible(true), 50);
+        } else {
+          setCartVisible(false);
+          setTimeout(() => setActiveCart(null), 300);
+        }
+      } catch {
+        setActiveCart(null);
+        setCartVisible(false);
+      }
+    };
+
+    loadCart();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'rengganis_active_cart') {
+        loadCart();
+      }
+    };
+
+    // Listen for cross-tab storage events
+    window.addEventListener('storage', handleStorage);
+
+    // Listen for custom same-tab storage events
+    const handleCustomStorage = () => loadCart();
+    window.addEventListener('rengganis_cart_updated', handleCustomStorage);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('rengganis_cart_updated', handleCustomStorage);
+    };
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -110,7 +163,7 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen pb-20 bg-ivory">
+    <main className="min-h-screen pb-24 bg-ivory">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md bg-primary border-2 border-gold text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center justify-between gap-4 animate-bounce">
@@ -518,6 +571,66 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* Floating Cart Bar */}
+      {activeCart && (
+        <div
+          className={`fixed bottom-0 left-0 right-0 z-40 transition-all duration-300 ease-out ${
+            cartVisible ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
+          }`}
+        >
+          {/* Subtle top shadow line */}
+          <div className="h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
+          <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-800 shadow-[0_-4px_20px_rgba(0,0,0,0.25)]">
+            <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+              {/* Dismiss Button */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  localStorage.removeItem('rengganis_active_cart');
+                  setCartVisible(false);
+                  setTimeout(() => setActiveCart(null), 300);
+                  window.dispatchEvent(new Event('rengganis_cart_updated'));
+                }}
+                className="shrink-0 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center text-sm font-medium transition-all"
+                aria-label="Tutup keranjang"
+              >
+                ×
+              </button>
+
+              {/* Cart Info - Clickable area */}
+              <button
+                onClick={() => router.push('/order')}
+                className="flex-1 flex items-center justify-between gap-3 min-w-0"
+              >
+                {/* Left: Product Info */}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="shrink-0 bg-gold text-primary text-[11px] font-black px-2 py-0.5 rounded-md shadow-sm">
+                    {activeCart.quantity}x
+                  </span>
+                  <span className="text-white font-semibold text-sm truncate">
+                    {activeCart.product.name}
+                  </span>
+                </div>
+
+                {/* Right: Price + CTA */}
+                <div className="shrink-0 flex items-center gap-3">
+                  <span className="text-gold font-bold text-sm hidden sm:inline">
+                    Rp{' '}
+                    {(
+                      activeCart.pricePayable ??
+                      (activeCart.product.discountPrice ?? activeCart.product.price) * activeCart.quantity
+                    ).toLocaleString('id-ID')}
+                  </span>
+                  <span className="bg-gold hover:bg-goldHover text-primary font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-lg shadow-gold/30 transition-all animate-pulse flex items-center gap-1.5">
+                    Pesan & Antar Sekarang 🛍
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
