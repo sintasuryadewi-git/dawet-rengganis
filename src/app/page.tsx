@@ -342,10 +342,40 @@ export default function Home() {
               <p className="text-sm text-gray-500 font-light mt-1">Sajian dawet segar dengan bahan premium, dibuat segar setiap hari.</p>
             </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              {products.filter(p => p.isAvailable).map((product) => (
-                <ProductCard key={product.id} {...product} />
-              ))}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6">
+              {products.filter(p => p.isAvailable).map((product) => {
+                const isActive = activeCart && activeCart.product.id === product.id;
+                const activeQty = isActive ? activeCart.quantity : 0;
+                
+                const handleUpdateQty = (newQty: number) => {
+                  if (newQty <= 0) {
+                    localStorage.removeItem('rengganis_active_cart');
+                    window.dispatchEvent(new Event('rengganis_cart_updated'));
+                  } else {
+                    const hasDiscount = product.promoType === 'discount' && product.discountPrice && product.discountPrice < product.price;
+                    const isBuyGet = product.promoType === 'buy_get' && product.buyQty && product.getFreeQty;
+                    const effectivePrice = hasDiscount ? product.discountPrice! : product.price;
+                    const freeQty = isBuyGet ? Math.floor(newQty / product.buyQty!) * product.getFreeQty! : 0;
+                    
+                    localStorage.setItem('rengganis_active_cart', JSON.stringify({
+                      product: product,
+                      quantity: newQty,
+                      freeQuantity: freeQty,
+                      pricePayable: effectivePrice
+                    }));
+                    window.dispatchEvent(new Event('rengganis_cart_updated'));
+                  }
+                };
+
+                return (
+                  <ProductCard 
+                    key={product.id} 
+                    {...product} 
+                    activeQuantity={activeQty}
+                    onUpdateQuantity={handleUpdateQty}
+                  />
+                );
+              })}
             </div>
           </div>
 
