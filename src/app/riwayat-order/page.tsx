@@ -36,17 +36,14 @@ export default function OrderHistoryPage() {
 
     setShippingConfig(db.getShippingDiscountConfig());
     
-    // Fetch all orders matching member phone asynchronously
     const loadOrders = async () => {
       const allOrders = await db.getOrders();
       const memberOrders = allOrders.filter(o => o.customerPhone === active.phone);
-      // Sort descending by date
       memberOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       setOrders(memberOrders);
     };
     loadOrders();
 
-    // Load wallet transaction history
     if (active) {
       setWalletHistory(db.getWalletTransactions(active.id));
     }
@@ -57,19 +54,19 @@ export default function OrderHistoryPage() {
     router.push('/');
   };
 
-  const handleTopup = async (amount: number) => {
-    if (isNaN(amount) || amount <= 0) {
-      alert('Masukkan nominal top-up yang valid.');
+  // Redirect to top-up checkout instead of immediate auto-increasing wallet balance!
+  const handleTopupSubmit = async () => {
+    const amount = Number(topupAmount);
+    if (isNaN(amount) || amount < 10000) {
+      alert('Minimal top-up adalah Rp 10.000');
       return;
     }
-    const updated = await db.updateMemberBalance(member!.id, amount, 'Top-up saldo oleh member', 'topup');
-    if (updated) {
-      setMember(updated);
-      setSuccessMessage(`Top-up sebesar Rp ${amount.toLocaleString('id-ID')} berhasil disimulasikan! Saldo Anda kini terupdate.`);
-      setTopupAmount('');
-      setWalletHistory(db.getWalletTransactions(member!.id));
-      setTimeout(() => setSuccessMessage(''), 5000);
-    }
+    
+    // Create a pending wallet transaction in database first
+    const tx = await db.requestTopup(member!.id, amount, `Top-up request dari portal member`);
+    
+    // Redirect directly to the checkout topup screen
+    router.push(`/order/topup/${tx.id}`);
   };
 
   const getStatusBadge = (status: Order['orderStatus']) => {
@@ -156,35 +153,42 @@ export default function OrderHistoryPage() {
               </div>
             </div>
 
-            {/* Wallet Top-Up Simulator Panel */}
+            {/* Wallet Top-Up Panel */}
             <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm">
-              <h4 className="font-serif font-bold text-primaryHover text-base mb-2">Simulasi Top-Up Wallet</h4>
+              <h4 className="font-serif font-bold text-primaryHover text-base mb-2">Top-Up Rengganis Wallet</h4>
               <p className="text-xs text-gray-500 font-light mb-4">Pilih nominal instan atau masukkan nilai kustom di bawah ini untuk mengisi dompet digital.</p>
               
               <div className="grid grid-cols-2 gap-2 mb-4">
                 {[20000, 50000, 100000, 200000].map((preset) => (
                   <button
                     key={preset}
-                    onClick={() => handleTopup(preset)}
-                    className="py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-primary hover:bg-primary/5 hover:border-primary/30 transition-all"
+                    onClick={() => setTopupAmount(String(preset))}
+                    className={`py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                      topupAmount === String(preset)
+                        ? 'bg-primary text-white border-primary shadow-sm'
+                        : 'border-gray-200 text-primary bg-white hover:bg-primary/5 hover:border-primary/30'
+                    }`}
                   >
-                    + Rp {preset.toLocaleString('id-ID')}
+                    Rp {preset.toLocaleString('id-ID')}
                   </button>
                 ))}
               </div>
 
               <div className="space-y-3">
                 <div className="flex gap-2">
-                  <input
-                    type="number"
-                    placeholder="Contoh: 75000"
-                    value={topupAmount}
-                    onChange={(e) => setTopupAmount(e.target.value)}
-                    className="flex-1 px-4 py-2.5 rounded-xl border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-xs font-semibold"
-                  />
+                  <div className="relative flex-1 flex items-center">
+                    <span className="absolute left-3 text-xs font-bold text-gray-400">Rp</span>
+                    <input
+                      type="number"
+                      placeholder="Contoh: 75000"
+                      value={topupAmount}
+                      onChange={(e) => setTopupAmount(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2.5 rounded-xl border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-xs font-bold"
+                    />
+                  </div>
                   <button
-                    onClick={() => handleTopup(Number(topupAmount))}
-                    className="bg-primary hover:bg-primaryHover text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+                    onClick={handleTopupSubmit}
+                    className="bg-primary hover:bg-primaryHover text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md shadow-primary/10"
                   >
                     Top-Up
                   </button>
@@ -265,6 +269,16 @@ export default function OrderHistoryPage() {
                           <div>
                             <p className="text-sm font-semibold text-gray-800">
                               {tx.type === 'topup' ? 'Top-Up Saldo' : tx.type === 'purchase' ? 'Pembelian' : 'Koreksi Saldo'}
+                              {tx.status === 'pending' && (
+                                <span className="ml-2 text-[9px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
+                                  Menunggu Konfirmasi
+                                </span>
+                              )}
+                              {tx.status === 'cancelled' && (
+                                <span className="ml-2 text-[9px] bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-bold">
+                                  Ditolak
+                                </span>
+                              )}
                             </p>
                             <p className="text-[11px] text-gray-400 font-light">{tx.note}</p>
                             <p className="text-[10px] text-gray-400 mt-0.5">
@@ -278,9 +292,11 @@ export default function OrderHistoryPage() {
                           }`}>
                             {tx.amount >= 0 ? '+' : ''}Rp {Math.abs(tx.amount).toLocaleString('id-ID')}
                           </p>
-                          <p className="text-[10px] text-gray-400 font-medium">
-                            Saldo: Rp {tx.balanceAfter.toLocaleString('id-ID')}
-                          </p>
+                          {tx.status === 'success' && (
+                            <p className="text-[10px] text-gray-400 font-medium">
+                              Saldo: Rp {tx.balanceAfter.toLocaleString('id-ID')}
+                            </p>
+                          )}
                         </div>
                       </div>
                     ))}

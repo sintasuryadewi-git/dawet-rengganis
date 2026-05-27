@@ -45,12 +45,10 @@ export default function Home() {
         const raw = localStorage.getItem('rengganis_active_cart');
         if (raw) {
           const parsed = JSON.parse(raw);
-          // Standardize to array
           const cartArray = Array.isArray(parsed) ? parsed : [parsed];
           setActiveCart(cartArray);
           
           if (cartArray.length > 0) {
-            // Small delay for slide-up animation
             setTimeout(() => setCartVisible(true), 50);
           } else {
             setCartVisible(false);
@@ -73,10 +71,8 @@ export default function Home() {
       }
     };
 
-    // Listen for cross-tab storage events
     window.addEventListener('storage', handleStorage);
 
-    // Listen for custom same-tab storage events
     const handleCustomStorage = () => loadCart();
     window.addEventListener('rengganis_cart_updated', handleCustomStorage);
 
@@ -88,16 +84,16 @@ export default function Home() {
 
   useEffect(() => {
     const load = async () => {
-      setProducts(await db.getProducts());
+      // Direct load to guarantee instantaneous performance
+      const [allProducts, allBanners] = await Promise.all([
+        db.getProducts(),
+        db.getPromoBanners()
+      ]);
+      setProducts(allProducts);
+      setPromoBanners(allBanners);
       setMember(db.getCurrentMember());
-      try {
-        const brand = db.getBranding();
-        if (brand) setBranding(brand);
-        const banners = db.getPromoBanners();
-        if (banners) setPromoBanners(banners);
-      } catch (err) {
-        console.error('Gagal memuat branding & banner', err);
-      }
+      const brand = db.getBranding();
+      if (brand) setBranding(brand);
     };
     load();
   }, []);
@@ -143,7 +139,6 @@ export default function Home() {
     localStorage.setItem('rengganis_active_coupon', couponCode);
     setToastMessage(`🎉 Kupon "${couponCode}" berhasil diklaim secara otomatis! Diskon akan langsung terpotong saat kamu checkout.`);
     
-    // Smooth scroll to catalog menu
     setTimeout(() => {
       const el = document.getElementById('katalog-menu');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -169,7 +164,6 @@ export default function Home() {
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   };
 
-  // Helper values for active cart summary
   const totalQuantity = activeCart.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = activeCart.reduce((sum, item) => {
     const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
@@ -188,13 +182,15 @@ export default function Home() {
         </div>
       )}
 
-      {/* TALL IMMERSIVE GREEN CANVAS (Gojek Homepage Style) */}
+      {/* TALL IMMERSIVE GREEN CANVAS (Rengganis Batik Accented Header Layout) */}
       <section className="bg-primary text-ivory pt-6 pb-28 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
+        {/* Real Batik artwork accent embedded on top of green background */}
+        <div className="absolute top-0 left-0 right-0 h-3 bg-repeat-x opacity-90 z-20 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
         <div className="absolute inset-0 opacity-[0.06] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
         <div className="absolute -top-12 -right-12 w-64 h-64 rounded-full bg-gold/10 blur-3xl pointer-events-none"></div>
         <div className="absolute -bottom-16 -left-16 w-80 h-80 rounded-full bg-primaryHover/20 blur-3xl pointer-events-none"></div>
 
-        <div className="max-w-6xl mx-auto relative z-10">
+        <div className="max-w-6xl mx-auto relative z-10 pt-4">
           {/* Top Info Bar Embedded Inside Green Header */}
           <div className="flex flex-col md:flex-row justify-between items-center gap-2 text-[10px] sm:text-xs opacity-80 border-b border-white/10 pb-4 mb-4 font-light">
             <span className="flex items-center gap-1">
@@ -229,7 +225,7 @@ export default function Home() {
                 <>
                   <span className="text-white/90 hidden sm:inline">Rahayu, <strong className="text-gold font-bold">{member.name}</strong></span>
                   <Link href="/riwayat-order">
-                    <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg">Riwayat</span>
+                    <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg">Riwayat & Saldo</span>
                   </Link>
                   <button onClick={handleLogout} className="text-red-300 hover:text-red-400 font-bold bg-red-950/20 px-3 py-1.5 rounded-lg border border-red-900/30">
                     Keluar
@@ -250,25 +246,25 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Hero Branding Info */}
+          {/* Hero Branding Info - COPYWRITING REVISED */}
           <div className="text-center sm:text-left max-w-2xl py-2">
             <span className="bg-gold/20 text-gold border border-gold/30 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-4 inline-block">
-              Modern Premium Nusantara
+              Dawet No.1 Asli Surabaya
             </span>
             <h1 className="text-3xl sm:text-5xl font-serif font-black mb-3 mt-1 leading-tight tracking-wide text-white">
-              Cita Rasa Keraton,<br className="hidden sm:inline" /> Kesegaran Masa Kini
+              Warisan Tradisi dalam<br className="hidden sm:inline" /> Sentuhan Modern
             </h1>
             <p className="text-sm sm:text-base font-light opacity-90 leading-relaxed max-w-xl">
-              Kemewahan racikan dawet premium {branding.logoText} berpadu dengan kenikmatan murni cendol pandan suji asli dan saus kental gula aren premium.
+              Dawet Rengganis memadukan cendol daun pandan dengan gula aren berkualitas untuk menghadirkan pengalaman menikmati dawet yang manis dan menenangkan.
             </p>
           </div>
         </div>
       </section>
 
-      {/* FLOATING PROMINENT BANNER SLIDER (Gojek Style overlapping with -mt-20) */}
+      {/* FLOATING PROMINENT BANNER SLIDER (Gojek Style overlapping with -mt-20) - STYLISH SLIDER UPGRADE */}
       <section className="max-w-6xl mx-auto px-6 -mt-20 relative z-20 mb-16">
         {promoBanners.length > 0 ? (
-          <div className="relative w-full h-48 sm:h-56 md:h-64 rounded-[2rem] overflow-hidden shadow-2xl group border-4 border-white">
+          <div className="relative w-full h-56 sm:h-72 md:h-80 rounded-[2.5rem] overflow-hidden shadow-2xl group border-4 border-white">
             {/* Banner Images */}
             {promoBanners.map((banner, index) => (
               <div 
@@ -286,19 +282,19 @@ export default function Home() {
                   priority={index === 0}
                   unoptimized
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
                 
                 {/* Text Info */}
-                <div className="absolute bottom-6 left-6 right-6 md:left-12 md:right-12 z-20 text-white">
-                  <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3 py-1 rounded-lg uppercase tracking-widest mb-3 inline-block shadow-sm">
+                <div className="absolute bottom-8 left-6 right-6 md:left-14 md:right-14 z-20 text-white">
+                  <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3.5 py-1.5 rounded-lg uppercase tracking-widest mb-3 inline-block shadow-sm">
                     {banner.tag}
                   </span>
-                  <h3 className="text-lg sm:text-2xl md:text-3xl font-serif font-bold mb-1 sm:mb-2">{banner.title}</h3>
-                  <p className="text-[11px] sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2">
+                  <h3 className="text-xl sm:text-3xl md:text-4xl font-serif font-bold mb-2 leading-tight">{banner.title}</h3>
+                  <p className="text-xs sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2 leading-relaxed">
                     {banner.subtitle}
                   </p>
                   {banner.couponCode && (
-                    <div className="mt-3.5 flex items-center gap-2">
+                    <div className="mt-4 flex items-center gap-2">
                       <span className="text-[10px] font-bold text-gold uppercase bg-gold/10 px-2.5 py-1 rounded-md border border-gold/30">
                         Kode: {banner.couponCode}
                       </span>
@@ -339,7 +335,7 @@ export default function Home() {
             </div>
           </div>
         ) : (
-          <div className="w-full h-48 sm:h-56 md:h-64 rounded-[2rem] bg-gray-100 animate-pulse flex items-center justify-center">
+          <div className="w-full h-56 sm:h-72 md:h-80 rounded-[2.5rem] bg-gray-100 animate-pulse flex items-center justify-center">
             <span className="text-gray-400 text-sm font-light">Memuat banner promo...</span>
           </div>
         )}
@@ -351,7 +347,7 @@ export default function Home() {
           
           {/* Catalog Menu (Takes 2 Columns on LG) */}
           <div className="lg:col-span-2" id="katalog-menu">
-            <div className="mb-8">
+            <div className="mb-8 relative pl-4 border-l-4 border-primary">
               <h2 className="text-3xl font-serif font-bold text-primaryHover">Menu Favorit Rengganis</h2>
               <p className="text-sm text-gray-500 font-light mt-1">Sajian dawet segar dengan bahan premium, dibuat segar setiap hari.</p>
             </div>
@@ -413,12 +409,17 @@ export default function Home() {
           </div>
 
           {/* Event Booking Module (Takes 1 Column on LG) */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-lg sticky top-24">
-            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
-              Event & Booking khusus
-            </span>
-            <h3 className="text-2xl font-serif font-bold text-primaryHover mb-1">Paket Acara Rengganis</h3>
-            <p className="text-xs text-gray-500 font-light mb-6">Nikmati kesegaran otentik dawet kami langsung di acara penting Anda.</p>
+          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-lg sticky top-24 relative overflow-hidden">
+            {/* Elegant Batik Top stripe */}
+            <div className="absolute top-0 left-0 right-0 h-2 bg-repeat-x opacity-95 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
+            
+            <div className="pt-2">
+              <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+                Event & Booking khusus
+              </span>
+              <h3 className="text-2xl font-serif font-bold text-primaryHover mb-1">Paket Acara Rengganis</h3>
+              <p className="text-xs text-gray-500 font-light mb-6">Nikmati kesegaran otentik dawet kami langsung di acara penting Anda.</p>
+            </div>
 
             {/* Tab Toggles */}
             <div className="flex bg-gray-50 p-1.5 rounded-2xl mb-6 border border-gray-100 text-xs font-semibold">
@@ -512,9 +513,11 @@ export default function Home() {
 
       {/* Optimized Nusantara-Themed Sales Footer */}
       <footer className="bg-primary text-ivory mt-20 pt-16 pb-8 px-6 rounded-t-[2.5rem] relative overflow-hidden shadow-2xl">
+        {/* Batik line accent at bottom footer */}
+        <div className="absolute top-0 left-0 right-0 h-2 bg-repeat-x opacity-95 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
         <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
         
-        <div className="max-w-6xl mx-auto relative z-10">
+        <div className="max-w-6xl mx-auto relative z-10 pt-4">
           {/* Trust Badges Bar */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-12 mb-12 border-b border-white/10 text-center md:text-left">
             <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/5 hover:border-gold/25 transition-all duration-300">

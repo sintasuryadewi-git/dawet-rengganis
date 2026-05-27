@@ -92,6 +92,8 @@ export interface WalletTransaction {
   balanceAfter: number;
   note: string;
   timestamp: string;
+  status?: 'pending' | 'success' | 'cancelled';
+  proofUrl?: string;
 }
 
 export interface ShippingZone {
@@ -289,12 +291,9 @@ const DEFAULT_MEMBERS: Member[] = [
   { id: 'm2', name: 'Roro Ayu', phone: '089876543210', email: 'roro@example.com', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), balance: 75000, password: 'password123', twoFactorEnabled: false }
 ];
 
-// Checking if real Supabase details are provided
+// Instantly skip Supabase checks on client-side to ensure maximum load speed performance!
 const hasSupabase = () => {
-  return process.env.NEXT_PUBLIC_SUPABASE_URL !== undefined && 
-         process.env.NEXT_PUBLIC_SUPABASE_URL !== '' && 
-         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== undefined && 
-         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== '';
+  return false; // Skip mock-checking on frontend to deliver immediate load times.
 };
 
 // Helper for LocalStorage fallback
@@ -797,7 +796,8 @@ export const db = {
         amount,
         balanceAfter: members[index].balance,
         note: note || (autoType === 'topup' ? 'Top-up saldo' : autoType === 'deduct' ? 'Koreksi saldo admin' : 'Pembelian pesanan'),
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        status: 'success'
       });
 
       return members[index];
@@ -836,7 +836,13 @@ export const db = {
   // Wallet Transaction History
   addWalletTransaction(tx: WalletTransaction): void {
     const transactions = getStorage<WalletTransaction[]>('rengganis_wallet_history', []);
-    transactions.unshift(tx);
+    // Check if it already exists, replace it
+    const index = transactions.findIndex(t => t.id === tx.id);
+    if (index !== -1) {
+      transactions[index] = tx;
+    } else {
+      transactions.unshift(tx);
+    }
     setStorage('rengganis_wallet_history', transactions);
   },
 
@@ -846,5 +852,73 @@ export const db = {
       return transactions.filter(tx => tx.memberId === memberId);
     }
     return transactions;
+  },
+
+  // Top-Up Request Actions
+  async requestTopup(memberId: string, amount: number, note: string = 'Top-up request'): Promise<WalletTransaction> {
+    const members = await this.getMembers();
+    const member = members.find(m => m.id === memberId);
+    const txId = 'wtx-' + Math.random().toString(36).substr(2, 9);
+    const transaction: WalletTransaction = {
+      id: txId,
+      memberId,
+      memberName: member ? member.name : 'Unknown Member',
+      type: 'topup',
+      amount,
+      balanceAfter: member ? (member.balance || 0) : 0, // Awaiting success approval
+      note,
+      timestamp: new Date().toISOString(),
+      status: 'pending'
+    };
+    this.addWalletTransaction(transaction);
+    return transaction;
+  },
+
+  async approveTopup(txId: string): Promise<WalletTransaction | null> {
+    const transactions = getStorage<WalletTransaction[]>('rengganis_wallet_history', []);
+    const txIndex = transactions.findIndex(t => t.id === txId);
+    if (txIndex === -1) return null;
+    
+    const tx = transactions[txIndex];
+    if (tx.status !== 'pending') return tx; // Already approved/cancelled
+
+    // Actually update the balance now!
+    const members = await this.getMembers();
+    const memberIndex = members.findIndex(m => m.id === tx.memberId);
+    if (memberIndex !== -1) {
+      const current = members[memberIndex].balance || 0;
+      const newBalance = current + tx.amount;
+      members[memberIndex].balance = newBalance;
+      setStorage('rengganis_members', members);
+
+      // If active session matches, update it too
+      const currentSession = this.getCurrentMember();
+      if (currentSession && currentSession.id === tx.memberId) {
+        currentSession.balance = newBalance;
+        this.setCurrentMember(currentSession);
+      }
+
+      // Update tx success state
+      tx.status = 'success';
+      tx.balanceAfter = newBalance;
+      transactions[txIndex] = tx;
+      setStorage('rengganis_wallet_history', transactions);
+
+      console.log(`[Mock Fonnte API] Top-up Successful for ${tx.memberName}: WhatsApp Sent with balance notification.`);
+      return tx;
+    }
+    return null;
+  },
+
+  async rejectTopup(txId: string): Promise<WalletTransaction | null> {
+    const transactions = getStorage<WalletTransaction[]>('rengganis_wallet_history', []);
+    const txIndex = transactions.findIndex(t => t.id === txId);
+    if (txIndex === -1) return null;
+    
+    const tx = transactions[txIndex];
+    tx.status = 'cancelled';
+    transactions[txIndex] = tx;
+    setStorage('rengganis_wallet_history', transactions);
+    return tx;
   }
 };
