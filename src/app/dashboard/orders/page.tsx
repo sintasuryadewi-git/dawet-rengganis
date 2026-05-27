@@ -190,31 +190,37 @@ export default function ManageOrders() {
                 </div>
               </div>
 
-              {/* Manual WA Notif Triggers */}
-              <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-100">
-                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider mr-2">Kirim Notifikasi (WhatsApp):</span>
-                <button
-                  onClick={() => handleSendWA(order, 'process')}
-                  className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
-                >
-                  🟢 Kirim Konfirmasi Bayar
-                </button>
-                {order.fulfillmentType === 'delivery' && (
+              {/* Manual WA Notif Triggers - Enhanced Premium Dark Green CTAs */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-5 mt-4 border-t border-gray-100 bg-gray-50/50 p-4 rounded-2xl">
+                <div className="text-left">
+                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Notifikasi Manual</span>
+                  <p className="text-[11px] text-gray-500 font-light mt-0.5">Kirim status pesanan terbaru langsung ke WhatsApp pembeli secara instan.</p>
+                </div>
+                
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
-                    onClick={() => handleSendWA(order, 'shipping')}
-                    className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
+                    onClick={() => handleSendWA(order, 'process')}
+                    className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
                   >
-                    🛵 Kirim Status via WA
+                    💬 Kirim Konfirmasi Bayar
                   </button>
-                )}
-                {order.fulfillmentType === 'pickup' && (
-                  <button
-                    onClick={() => handleSendWA(order, 'ready')}
-                    className="bg-gray-100 hover:bg-gold/10 text-primary hover:text-goldHover text-xs px-3.5 py-2 rounded-xl transition-all border border-gray-200 font-medium"
-                  >
-                    🥤 Kirim Status Siap Ambil
-                  </button>
-                )}
+                  {order.fulfillmentType === 'delivery' && (
+                    <button
+                      onClick={() => handleSendWA(order, 'shipping')}
+                      className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
+                    >
+                      🛵 Kirim Status via WA
+                    </button>
+                  )}
+                  {order.fulfillmentType === 'pickup' && (
+                    <button
+                      onClick={() => handleSendWA(order, 'ready')}
+                      className="flex-1 sm:flex-none bg-gold hover:bg-goldHover text-primary hover:text-primaryHover active:scale-95 text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-amber-950/10 flex items-center justify-center gap-2"
+                    >
+                      🥤 Kirim Status Siap Ambil
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ))}

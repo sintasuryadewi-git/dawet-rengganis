@@ -241,6 +241,11 @@ export default function OrderForm() {
     // Validate required fields
     if (!customerName.trim()) { alert('Mohon isi nama kamu.'); return; }
     if (!customerPhone.trim()) { alert('Mohon isi nomor WhatsApp.'); return; }
+    const cleanPhone = customerPhone.replace(/[^0-9]/g, '');
+    if (cleanPhone.length < 9) {
+      alert('Mohon masukkan nomor WhatsApp yang valid (minimal 9 digit angka untuk kelancaran konfirmasi via WA).');
+      return;
+    }
     if (fulfillment === 'delivery' && !address.trim()) { alert('Mohon isi alamat pengiriman.'); return; }
     
     setIsSubmitting(true);
