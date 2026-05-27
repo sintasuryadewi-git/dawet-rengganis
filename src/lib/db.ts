@@ -103,12 +103,21 @@ export interface ShippingZone {
   cost: number;
 }
 
+export interface BankAccount {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
 export interface BrandingSettings {
   logoText: string;
   logoLetter: string;
   logoImageUrl?: string;
   address: string;
   hours: string;
+  qrisImageUrl?: string;      // URL or base64 QRIS image
+  bankAccounts?: BankAccount[]; // Multi-bank transfer accounts
 }
 
 export interface PromoBanner {
@@ -125,7 +134,16 @@ const DEFAULT_BRANDING: BrandingSettings = {
   logoLetter: 'R',
   logoImageUrl: '',
   address: 'Jl Bratang Gede No.30, Surabaya',
-  hours: '08.00 - 21.00'
+  hours: '08.00 - 21.00',
+  qrisImageUrl: '',
+  bankAccounts: [
+    {
+      id: 'b1',
+      bankName: 'BCA (Bank Central Asia)',
+      accountNumber: '1234-567-89',
+      accountHolder: 'Rengganis Dawet Surabaya'
+    }
+  ]
 };
 
 const DEFAULT_BANNERS: PromoBanner[] = [
@@ -291,9 +309,17 @@ const DEFAULT_MEMBERS: Member[] = [
   { id: 'm2', name: 'Roro Ayu', phone: '089876543210', email: 'roro@example.com', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), balance: 75000, password: 'password123', twoFactorEnabled: false }
 ];
 
-// Instantly skip Supabase checks on client-side to ensure maximum load speed performance!
+// Instantly check credentials to determine if Supabase should be active
 const hasSupabase = () => {
-  return false; // Skip mock-checking on frontend to deliver immediate load times.
+  if (typeof window === 'undefined') return false; // Server-side optimization
+  return (
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== undefined &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== '' &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== 'https://placeholder.supabase.co' &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== undefined &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== '' &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== 'placeholder-key'
+  );
 };
 
 // Helper for LocalStorage fallback
@@ -319,30 +345,45 @@ const setStorage = <T>(key: string, value: T): void => {
 export const db = {
   // Products
   async getProducts(): Promise<Product[]> {
+    const cached = getStorage<Product[]>('rengganis_products_v2', DEFAULT_PRODUCTS);
+    
     if (hasSupabase()) {
-      const { data, error } = await supabase
+      // Async background fetch to prevent homepage blocking lag (SWR strategy)!
+      supabase
         .from('products')
         .select('*')
-        .order('created_at', { ascending: true });
-      if (!error && data) {
-        return data.map(p => ({
-          id: p.id,
-          name: p.name,
-          description: p.description,
-          tagline: p.tagline,
-          price: p.price,
-          imageUrl: p.image_url,
-          isAvailable: p.is_available,
-          slug: p.slug,
-          discountPrice: p.discount_price,
-          promoType: p.promo_type,
-          buyQty: p.buy_qty,
-          getFreeQty: p.get_free_qty,
-          stock: p.stock
-        }));
-      }
+        .order('created_at', { ascending: true })
+        .then(({ data, error }) => {
+          if (!error && data && data.length > 0) {
+            const mapped: Product[] = data.map(p => ({
+              id: p.id,
+              name: p.name,
+              description: p.description,
+              tagline: p.tagline,
+              price: p.price,
+              imageUrl: p.image_url,
+              isAvailable: p.is_available,
+              slug: p.slug,
+              discountPrice: p.discount_price,
+              promoType: p.promo_type,
+              buyQty: p.buy_qty,
+              getFreeQty: p.get_free_qty,
+              stock: p.stock
+            }));
+            
+            // Only update and trigger event if cache has changed
+            if (JSON.stringify(mapped) !== JSON.stringify(cached)) {
+              setStorage('rengganis_products_v2', mapped);
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('rengganis_products_synced', { detail: mapped }));
+              }
+            }
+          }
+        })
+        .catch(err => console.error('[Supabase Sync Background Error]', err));
     }
-    return getStorage<Product[]>('rengganis_products_v2', DEFAULT_PRODUCTS);
+    
+    return cached;
   },
   
   async saveProducts(products: Product[]): Promise<void> {
@@ -353,10 +394,21 @@ export const db = {
     const products = await this.getProducts();
     return products.find(p => p.slug === slug);
   },
-
+ 
   async updateProduct(updated: Product): Promise<void> {
+    // Write instantly to Cache for 0ms local response!
+    const products = await this.getProducts();
+    const index = products.findIndex(p => p.id === updated.id);
+    if (index !== -1) {
+      products[index] = updated;
+    } else {
+      products.push(updated);
+    }
+    await this.saveProducts(products);
+
+    // Save permanently to Supabase Database in background
     if (hasSupabase()) {
-      await supabase
+      supabase
         .from('products')
         .upsert({
           id: updated.id.startsWith('p-') ? undefined : updated.id,
@@ -372,24 +424,34 @@ export const db = {
           buy_qty: updated.buyQty,
           get_free_qty: updated.getFreeQty,
           stock: updated.stock
-        });
+        })
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase Save Error]', error);
+          } else {
+            console.log('[Supabase Success] Product synced successfully.');
+          }
+        })
+        .catch(err => console.error('[Supabase Upsert Exception]', err));
     }
-    const products = await this.getProducts();
-    const index = products.findIndex(p => p.id === updated.id);
-    if (index !== -1) {
-      products[index] = updated;
-    } else {
-      products.push(updated);
-    }
-    await this.saveProducts(products);
   },
-
+ 
   async deleteProduct(id: string): Promise<void> {
-    if (hasSupabase()) {
-      await supabase.from('products').delete().eq('id', id);
-    }
+    // Delete instantly from Cache
     const products = (await this.getProducts()).filter(p => p.id !== id);
     await this.saveProducts(products);
+
+    // Delete in background from Supabase
+    if (hasSupabase()) {
+      supabase
+        .from('products')
+        .delete()
+        .eq('id', id)
+        .then(({ error }) => {
+          if (error) console.error('[Supabase Delete Error]', error);
+        })
+        .catch(err => console.error('[Supabase Delete Exception]', err));
+    }
   },
 
   // Shipping Zones / Settings
@@ -648,9 +710,15 @@ export const db = {
     return orders.find(o => o.id === id);
   },
 
-  // Media & Branding Helpers
   getBranding(): BrandingSettings {
-    return getStorage<BrandingSettings>('rengganis_branding', DEFAULT_BRANDING);
+    const brand = getStorage<BrandingSettings>('rengganis_branding', DEFAULT_BRANDING);
+    if (!brand.bankAccounts) {
+      brand.bankAccounts = DEFAULT_BRANDING.bankAccounts;
+    }
+    if (brand.qrisImageUrl === undefined) {
+      brand.qrisImageUrl = DEFAULT_BRANDING.qrisImageUrl;
+    }
+    return brand;
   },
   
   saveBranding(settings: BrandingSettings): void {

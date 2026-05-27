@@ -14,14 +14,17 @@ export default function TopupCheckoutPage({ params }: { params: { id: string } }
   const [isUploading, setIsUploading] = useState(false);
   const [isUploaded, setIsUploaded] = useState(false);
   const [paymentType, setPaymentType] = useState<'qris' | 'transfer'>('qris');
+  const [selectedBankIdx, setSelectedBankIdx] = useState(0);
   
-  const [branding] = useState<BrandingSettings>({
+  const [branding, setBranding] = useState<BrandingSettings>({
     logoText: 'Dawet Rengganis', logoLetter: 'R',
-    address: 'Jl Bratang Gede No.30, Surabaya', hours: '08.00 - 21.00'
+    address: 'Jl Bratang Gede No.30, Surabaya', hours: '08.00 - 21.00',
+    qrisImageUrl: '', bankAccounts: []
   });
 
   useEffect(() => {
     const activeTx = db.getWalletTransactions().find(t => t.id === params.id);
+    setBranding(db.getBranding());
     if (activeTx) {
       setTransaction(activeTx);
       const activeMember = db.getCurrentMember();
@@ -36,8 +39,8 @@ export default function TopupCheckoutPage({ params }: { params: { id: string } }
     }
   }, [params.id, router]);
 
-  const handleCopyAccount = () => {
-    navigator.clipboard.writeText('123456789');
+  const handleCopyAccount = (accountNo: string) => {
+    navigator.clipboard.writeText(accountNo.replace(/-/g, ''));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -132,18 +135,30 @@ export default function TopupCheckoutPage({ params }: { params: { id: string } }
               {/* QRIS Scan Screen */}
               {paymentType === 'qris' && (
                 <div className="text-center bg-gray-50 rounded-2xl p-6 border mb-5">
-                  <p className="text-xs text-gray-500 font-light mb-4">Scan Barcode QRIS BCA Rengganis resmi.</p>
-                  <div className="w-44 h-44 bg-white mx-auto flex items-center justify-center border border-gray-200 mb-4 rounded-xl p-2.5 shadow-inner">
-                    <svg viewBox="0 0 100 100" className="w-full h-full text-primary">
-                      <path d="M5,5 h30 v30 h-30 z M13,13 h14 v14 h-14 z" fill="currentColor"/>
-                      <path d="M65,5 h30 v30 h-30 z M73,13 h14 v14 h-14 z" fill="currentColor"/>
-                      <path d="M5,65 h30 v30 h-30 z M13,73 h14 v14 h-14 z" fill="currentColor"/>
-                      <path d="M45,5 h10 v10 h-10 z M55,15 h5 v5 h-5 z M45,25 h15 v5 h-15 z M45,45 h5 v5 h-5 z M55,45 h10 v5 h-10 z M65,45 h5 v5 h-5 z" fill="currentColor"/>
-                      <path d="M55,55 h5 v10 h-5 z M65,55 h10 v5 h-10 z M75,65 h20 v10 h-20 z M55,75 h15 v15 h-15 z M75,85 h10 v5 h-10 z" fill="currentColor"/>
-                      <rect x="38" y="38" width="24" height="24" rx="4" fill="white" stroke="#e0e0e0" strokeWidth="1" />
-                      <text x="50" y="52" fontSize="7" fontWeight="bold" fontFamily="serif" textAnchor="middle" fill="#144d2d">BCA</text>
-                    </svg>
-                  </div>
+                  <p className="text-xs text-gray-500 font-light mb-4">Scan Barcode QRIS resmi Rengganis.</p>
+                  
+                  {branding.qrisImageUrl ? (
+                    <div className="w-48 h-48 bg-white mx-auto flex items-center justify-center border border-gray-200 mb-4 rounded-2xl p-3 shadow-inner relative overflow-hidden">
+                      <img 
+                        src={branding.qrisImageUrl} 
+                        alt="QRIS Rengganis" 
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-44 h-44 bg-white mx-auto flex items-center justify-center border border-gray-200 mb-4 rounded-xl p-2.5 shadow-inner">
+                      <svg viewBox="0 0 100 100" className="w-full h-full text-primary">
+                        <path d="M5,5 h30 v30 h-30 z M13,13 h14 v14 h-14 z" fill="currentColor"/>
+                        <path d="M65,5 h30 v30 h-30 z M73,13 h14 v14 h-14 z" fill="currentColor"/>
+                        <path d="M5,65 h30 v30 h-30 z M13,73 h14 v14 h-14 z" fill="currentColor"/>
+                        <path d="M45,5 h10 v10 h-10 z M55,15 h5 v5 h-5 z M45,25 h15 v5 h-15 z M45,45 h5 v5 h-5 z M55,45 h10 v5 h-10 z M65,45 h5 v5 h-5 z" fill="currentColor"/>
+                        <path d="M55,55 h5 v10 h-5 z M65,55 h10 v5 h-10 z M75,65 h20 v10 h-20 z M55,75 h15 v15 h-15 z M75,85 h10 v5 h-10 z" fill="currentColor"/>
+                        <rect x="38" y="38" width="24" height="24" rx="4" fill="white" stroke="#e0e0e0" strokeWidth="1" />
+                        <text x="50" y="52" fontSize="7" fontWeight="bold" fontFamily="serif" textAnchor="middle" fill="#144d2d">BCA</text>
+                      </svg>
+                    </div>
+                  )}
+
                   <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Nominal Top-Up</span>
                   <p className="font-serif font-black text-xl text-goldHover mt-0.5">Rp {transaction.amount.toLocaleString('id-ID')}</p>
                 </div>
@@ -152,24 +167,50 @@ export default function TopupCheckoutPage({ params }: { params: { id: string } }
               {/* Transfer Details Card */}
               {paymentType === 'transfer' && (
                 <div className="bg-gray-50 rounded-2xl p-6 border mb-5">
-                  <p className="text-xs text-gray-500 font-light mb-4 text-center">Transfer tepat ke rekening Rengganis.</p>
-                  <div className="bg-white rounded-xl p-4 border border-gray-100 flex justify-between items-center mb-4">
-                    <div>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold">Bank Penerima</span>
-                      <span className="font-bold text-sm text-primary">BCA (Bank Central Asia)</span>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold mt-2">Nomor Rekening</span>
-                      <span className="font-mono font-bold text-base text-primaryHover">1234-567-89</span>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold mt-2">Nama Pemilik</span>
-                      <span className="font-semibold text-xs text-gray-700">Rengganis Dawet Surabaya</span>
+                  <p className="text-xs text-gray-500 font-light mb-4 text-center">Transfer tepat ke salah satu rekening resmi Rengganis di bawah ini.</p>
+                  
+                  {/* Select Bank Account Tab bar if multi-bank */}
+                  {branding.bankAccounts && branding.bankAccounts.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 bg-white p-1 rounded-xl mb-4 border border-gray-100 text-[10px] font-bold">
+                      {branding.bankAccounts.map((acc, index) => (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          onClick={() => setSelectedBankIdx(index)}
+                          className={`flex-1 py-1.5 px-2 rounded-lg transition-all ${
+                            selectedBankIdx === index ? 'bg-primary text-white shadow-sm' : 'text-gray-500 hover:text-primary'
+                          }`}
+                        >
+                          {acc.bankName.split(' ')[0]}
+                        </button>
+                      ))}
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyAccount}
-                      className="bg-gold/10 hover:bg-gold/25 border border-gold/30 text-primaryHover text-xs font-bold py-2 px-3 rounded-xl transition-all"
-                    >
-                      {copied ? 'Tersalin! ✓' : 'Salin'}
-                    </button>
-                  </div>
+                  )}
+
+                  {branding.bankAccounts && branding.bankAccounts.length > 0 ? (
+                    <div className="bg-white rounded-xl p-4 border border-gray-100 flex justify-between items-center mb-4">
+                      <div>
+                        <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold">Bank Penerima</span>
+                        <span className="font-bold text-sm text-primary">{branding.bankAccounts[selectedBankIdx]?.bankName || 'Bank Transfer'}</span>
+                        <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold mt-2">Nomor Rekening</span>
+                        <span className="font-mono font-bold text-base text-primaryHover">{branding.bankAccounts[selectedBankIdx]?.accountNumber || '123456789'}</span>
+                        <span className="text-[9px] text-gray-400 uppercase tracking-wider block font-bold mt-2">Nama Pemilik</span>
+                        <span className="font-semibold text-xs text-gray-700">{branding.bankAccounts[selectedBankIdx]?.accountHolder || 'Rengganis'}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyAccount(branding.bankAccounts?.[selectedBankIdx]?.accountNumber || '')}
+                        className="bg-gold/10 hover:bg-gold/25 border border-gold/30 text-primaryHover text-xs font-bold py-2 px-3 rounded-xl transition-all"
+                      >
+                        {copied ? 'Tersalin! ✓' : 'Salin'}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-red-500 text-center bg-white p-4 rounded-xl border border-red-100">
+                      ⚠️ Belum ada rekening bank yang dikonfigurasi oleh admin.
+                    </p>
+                  )}
+
                   <div className="text-center">
                     <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Total Transfer Pas</span>
                     <p className="font-serif font-black text-xl text-goldHover mt-0.5">Rp {transaction.amount.toLocaleString('id-ID')}</p>

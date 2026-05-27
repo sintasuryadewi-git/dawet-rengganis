@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Image from 'next/image';
 
-const compressImage = (file: File, maxWidth = 800, maxHeight = 800, quality = 0.7): Promise<string> => {
+const compressImage = (file: File, maxWidth = 1200, maxHeight = 1200, quality = 0.85): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -51,7 +51,9 @@ export default function BrandingSettingsCMS() {
     logoLetter: '',
     logoImageUrl: '',
     address: '',
-    hours: ''
+    hours: '',
+    qrisImageUrl: '',
+    bankAccounts: []
   });
   
   const [banners, setBanners] = useState<PromoBanner[]>([]);
@@ -62,6 +64,11 @@ export default function BrandingSettingsCMS() {
   const [bannerSubtitle, setBannerSubtitle] = useState('');
   const [bannerTag, setBannerTag] = useState('');
   const [bannerImageUrl, setBannerImageUrl] = useState('');
+
+  // Multi-Bank Form State
+  const [newBankName, setNewBankName] = useState('');
+  const [newAccountNumber, setNewAccountNumber] = useState('');
+  const [newAccountHolder, setNewAccountHolder] = useState('');
 
   const [toast, setToast] = useState('');
 
@@ -77,7 +84,9 @@ export default function BrandingSettingsCMS() {
       logoLetter: brand.logoLetter || 'R',
       logoImageUrl: brand.logoImageUrl || '',
       address: brand.address || '',
-      hours: brand.hours || ''
+      hours: brand.hours || '',
+      qrisImageUrl: brand.qrisImageUrl || '',
+      bankAccounts: brand.bankAccounts || []
     });
     setBanners(bans);
     
@@ -101,7 +110,38 @@ export default function BrandingSettingsCMS() {
   const handleSaveBranding = (e: React.FormEvent) => {
     e.preventDefault();
     db.saveBranding(branding);
-    showToast('Identitas gerai & Logo berhasil diperbarui!');
+    showToast('Identitas gerai, Logo & QRIS berhasil diperbarui!');
+  };
+
+  const handleAddBank = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBankName || !newAccountNumber || !newAccountHolder) return;
+    
+    const newBank = {
+      id: 'bank-' + Math.random().toString(36).substr(2, 9),
+      bankName: newBankName,
+      accountNumber: newAccountNumber,
+      accountHolder: newAccountHolder
+    };
+    
+    const updatedAccounts = [...(branding.bankAccounts || []), newBank];
+    const updatedBranding = { ...branding, bankAccounts: updatedAccounts };
+    setBranding(updatedBranding);
+    db.saveBranding(updatedBranding);
+    
+    // Reset Form
+    setNewBankName('');
+    setNewAccountNumber('');
+    setNewAccountHolder('');
+    showToast('Rekening bank baru berhasil ditambahkan!');
+  };
+
+  const handleRemoveBank = (id: string) => {
+    const updatedAccounts = (branding.bankAccounts || []).filter(acc => acc.id !== id);
+    const updatedBranding = { ...branding, bankAccounts: updatedAccounts };
+    setBranding(updatedBranding);
+    db.saveBranding(updatedBranding);
+    showToast('Rekening bank berhasil dihapus!');
   };
 
   const handleSaveBanner = (e: React.FormEvent) => {
@@ -186,7 +226,7 @@ export default function BrandingSettingsCMS() {
                         const file = e.target.files?.[0];
                         if (file) {
                           try {
-                            const compressed = await compressImage(file, 800, 800, 0.7);
+                            const compressed = await compressImage(file, 1200, 1200, 0.85);
                             setBranding({ ...branding, logoImageUrl: compressed });
                           } catch (err) {
                             console.error('Gagal mengompresi gambar logo', err);
@@ -339,7 +379,7 @@ export default function BrandingSettingsCMS() {
                         const file = e.target.files?.[0];
                         if (file) {
                           try {
-                            const compressed = await compressImage(file, 800, 800, 0.7);
+                            const compressed = await compressImage(file, 1200, 1200, 0.85);
                             setBannerImageUrl(compressed);
                           } catch (err) {
                             console.error('Gagal mengompresi gambar banner', err);
@@ -386,6 +426,180 @@ export default function BrandingSettingsCMS() {
               </div>
             </div>
           )}
+        </div>
+
+      </div>
+
+      {/* New Section: Dynamic QRIS & Multi-Bank configuration */}
+      <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-10 border-t border-gray-100 pt-10">
+        
+        {/* Card 1: Dynamic QRIS Uploader */}
+        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+          <div>
+            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+              Setelan Pembayaran QRIS
+            </span>
+            <h3 className="text-xl font-serif font-bold text-primaryHover mb-2">Unggah Barcode QRIS</h3>
+            <p className="text-xs text-gray-500 font-light mb-6">
+              Unggah gambar barcode QRIS resmi Anda untuk dipindai otomatis oleh pembeli.
+            </p>
+
+            <form onSubmit={handleSaveBranding} className="space-y-6">
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-foreground">File Gambar QRIS Resmi (Rasio 1:1)</label>
+                <div className="flex gap-3 items-center">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="https://... atau klik Pilih File untuk mengunggah"
+                      value={branding.qrisImageUrl || ''}
+                      onChange={(e) => setBranding({ ...branding, qrisImageUrl: e.target.value })}
+                    />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      id="qris-upload"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const compressed = await compressImage(file, 1200, 1200, 0.85);
+                            setBranding({ ...branding, qrisImageUrl: compressed });
+                          } catch (err) {
+                            console.error('Gagal mengompresi gambar QRIS', err);
+                          }
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="qris-upload"
+                      className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+                    >
+                      Pilih File
+                    </label>
+                  </div>
+                </div>
+                <div className="bg-emerald-50 border border-emerald-200/50 rounded-2xl p-4 mt-2">
+                  <p className="text-[10px] text-emerald-800 font-medium leading-relaxed">
+                    💡 <strong>Rekomendasi Resolusi</strong>: Gunakan resolusi <strong>800 x 800 px</strong> (rasio persegi 1:1, up to 1200 x 1200 px). Sistem kami akan mengompres file dengan kualitas <strong>85% ultra-tajam</strong> secara asinkron agar barcode tetap terbaca sempurna di HP pembeli tanpa membuat web berat!
+                  </p>
+                </div>
+              </div>
+
+              <Button type="submit" variant="primary" className="w-full text-xs">
+                Simpan Setelan QRIS
+              </Button>
+            </form>
+          </div>
+
+          {/* Live QRIS Preview */}
+          <div className="mt-6 border-t border-gray-50 pt-6">
+            <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-3">Live Pratinjau QRIS di Success Screen:</h4>
+            <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100 flex items-center justify-center gap-6">
+              {branding.qrisImageUrl ? (
+                <div className="w-28 h-28 bg-white border border-gray-200 rounded-xl relative p-2 shadow-sm shrink-0 overflow-hidden">
+                  <Image 
+                    src={branding.qrisImageUrl} 
+                    alt="QRIS Live Preview" 
+                    fill 
+                    className="object-contain p-1"
+                    unoptimized
+                  />
+                </div>
+              ) : (
+                <div className="w-28 h-28 bg-white border border-gray-200 rounded-xl flex items-center justify-center p-2 shadow-inner shrink-0">
+                  <div className="text-center text-gray-300">
+                    <span className="text-2xl block mb-1">📸</span>
+                    <span className="text-[9px] block font-medium">BCA QRIS Fallback</span>
+                  </div>
+                </div>
+              )}
+              <div className="text-left">
+                <span className="bg-gold text-primary font-bold text-[9px] px-2 py-0.5 rounded uppercase tracking-wider block mb-1 w-max">
+                  Pembayaran QRIS
+                </span>
+                <h5 className="font-serif font-bold text-sm text-primaryHover">Scan QRIS Rengganis</h5>
+                <p className="text-[10px] text-gray-400 font-light mt-1">
+                  {branding.qrisImageUrl ? 'Menampilkan QRIS kustom unggahan admin.' : 'Menampilkan QRIS default BCA Rengganis.'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Multi-Bank Account Management */}
+        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+          <div>
+            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+              Multi-Bank Transfer CMS
+            </span>
+            <h3 className="text-xl font-serif font-bold text-primaryHover mb-2">Kelola Rekening Bank</h3>
+            <p className="text-xs text-gray-500 font-light mb-6">
+              Atur daftar bank tujuan transfer manual. Pembeli akan melihat dan dapat memilih rekening ini saat checkout.
+            </p>
+
+            {/* List of Configured Banks */}
+            <div className="space-y-3 mb-6 max-h-56 overflow-y-auto pr-1">
+              {(branding.bankAccounts || []).length === 0 ? (
+                <p className="text-xs text-gray-400 font-light italic text-center py-4 bg-gray-50 rounded-2xl border">
+                  Belum ada rekening bank yang dikonfigurasi.
+                </p>
+              ) : (
+                (branding.bankAccounts || []).map((acc) => (
+                  <div key={acc.id} className="bg-gray-50 rounded-2xl p-4 border border-gray-100 flex items-center justify-between gap-4">
+                    <div className="text-left">
+                      <span className="font-bold text-xs text-primary block">{acc.bankName}</span>
+                      <span className="font-mono font-bold text-sm text-primaryHover block mt-0.5">{acc.accountNumber}</span>
+                      <span className="text-[10px] text-gray-400 font-medium block">a/n {acc.accountHolder}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveBank(acc.id)}
+                      className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 font-bold text-[10px] px-3 py-2 rounded-xl transition-all"
+                    >
+                      🗑️ Hapus
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Form to Add New Bank Account */}
+            <form onSubmit={handleAddBank} className="bg-gray-50/50 rounded-2xl p-4 border border-gray-100 space-y-3">
+              <span className="text-[9px] font-bold text-primary uppercase tracking-wider block mb-1">Tambah Rekening Baru</span>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Nama Bank"
+                  placeholder="Contoh: Bank Mandiri"
+                  required
+                  value={newBankName}
+                  onChange={(e) => setNewBankName(e.target.value)}
+                />
+                <Input
+                  label="Nomor Rekening"
+                  placeholder="Contoh: 14000-xxxx-xxxx"
+                  required
+                  value={newAccountNumber}
+                  onChange={(e) => setNewAccountNumber(e.target.value)}
+                />
+              </div>
+              <Input
+                label="Nama Pemilik Rekening (a/n)"
+                placeholder="Contoh: Rengganis Surabaya"
+                required
+                value={newAccountHolder}
+                onChange={(e) => setNewAccountHolder(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="w-full bg-primary hover:bg-primaryHover text-white font-bold text-xs py-3 rounded-xl transition-all shadow-sm"
+              >
+                + Tambahkan & Simpan Rekening
+              </button>
+            </form>
+          </div>
         </div>
 
       </div>

@@ -96,6 +96,23 @@ export default function Home() {
       if (brand) setBranding(brand);
     };
     load();
+
+    const handleProductsSynced = (e: Event) => {
+      const customEvent = e as CustomEvent<Product[]>;
+      if (customEvent.detail) {
+        setProducts(customEvent.detail);
+      }
+    };
+    
+    if (typeof window !== 'undefined') {
+      window.addEventListener('rengganis_products_synced', handleProductsSynced);
+    }
+    
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('rengganis_products_synced', handleProductsSynced);
+      }
+    };
   }, []);
 
   useEffect(() => {

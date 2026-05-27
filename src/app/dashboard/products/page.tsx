@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Image from 'next/image';
 
-const compressImage = (file: File, maxWidth = 800, maxHeight = 800, quality = 0.7): Promise<string> => {
+const compressImage = (file: File, maxWidth = 1200, maxHeight = 1200, quality = 0.85): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -400,7 +400,7 @@ export default function ManageProducts() {
                         const file = e.target.files?.[0];
                         if (file) {
                           try {
-                            const compressed = await compressImage(file, 800, 800, 0.7);
+                            const compressed = await compressImage(file, 1200, 1200, 0.85);
                             setImageUrl(compressed);
                           } catch (err) {
                             console.error('Gagal mengompresi gambar', err);
