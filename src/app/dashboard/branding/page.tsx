@@ -70,10 +70,17 @@ export default function BrandingSettingsCMS() {
   const [newAccountNumber, setNewAccountNumber] = useState('');
   const [newAccountHolder, setNewAccountHolder] = useState('');
 
+  // Security Form State
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const [toast, setToast] = useState('');
 
   useEffect(() => {
     loadData();
+    const creds = db.getAdminCredentials();
+    setAdminUsername(creds.username);
   }, []);
 
   const loadData = () => {
@@ -147,6 +154,7 @@ export default function BrandingSettingsCMS() {
   const handleSaveBanner = (e: React.FormEvent) => {
     e.preventDefault();
     
+    if (banners.length === 0) return;
     const updatedBanners = [...banners];
     updatedBanners[activeBannerIdx] = {
       id: banners[activeBannerIdx].id,
@@ -159,6 +167,64 @@ export default function BrandingSettingsCMS() {
     db.savePromoBanners(updatedBanners);
     setBanners(updatedBanners);
     showToast(`Banner Promo Slide ${activeBannerIdx + 1} berhasil diperbarui!`);
+  };
+
+  const handleAddBanner = () => {
+    if (banners.length >= 8) {
+      alert('Maksimal banner promo yang diperbolehkan adalah 8 slide.');
+      return;
+    }
+    const newSlide: PromoBanner = {
+      id: Math.max(...banners.map(b => b.id), 0) + 1,
+      title: 'Promo Baru Rengganis',
+      subtitle: 'Keterangan promo menarik baru yang patut dicoba hari ini!',
+      imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=1000&q=80',
+      tag: 'Promo Baru'
+    };
+    const updated = [...banners, newSlide];
+    db.savePromoBanners(updated);
+    setBanners(updated);
+    setActiveBannerIdx(updated.length - 1);
+    loadBannerIntoForm(newSlide);
+    showToast('Slide banner baru berhasil ditambahkan!');
+  };
+
+  const handleDeleteBanner = (idx: number) => {
+    if (banners.length <= 1) {
+      alert('Minimal harus memiliki 1 slide banner promo.');
+      return;
+    }
+    if (confirm('Apakah Anda yakin ingin menghapus slide banner promo ini?')) {
+      const updated = banners.filter((_, i) => i !== idx);
+      db.savePromoBanners(updated);
+      setBanners(updated);
+      const newActiveIdx = Math.max(0, idx - 1);
+      setActiveBannerIdx(newActiveIdx);
+      loadBannerIntoForm(updated[newActiveIdx]);
+      showToast('Slide banner berhasil dihapus!');
+    }
+  };
+
+  const handleSaveCredentials = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminUsername) {
+      alert('Username tidak boleh kosong!');
+      return;
+    }
+    if (adminPassword && adminPassword !== confirmPassword) {
+      alert('Konfirmasi password tidak cocok!');
+      return;
+    }
+    
+    const currentCreds = db.getAdminCredentials();
+    const updated = {
+      username: adminUsername,
+      password: adminPassword || currentCreds.password
+    };
+    db.saveAdminCredentials(updated);
+    setAdminPassword('');
+    setConfirmPassword('');
+    showToast('Kredensial login admin berhasil diperbarui!');
   };
 
   const showToast = (msg: string) => {
@@ -305,104 +371,140 @@ export default function BrandingSettingsCMS() {
         {/* Right Column: Promo Banner Slider Settings */}
         <div className="space-y-8">
           <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
-            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
-              Gofood-Style Promo Banners
-            </span>
-            <h3 className="text-xl font-serif font-bold text-primaryHover mb-4">Kelola 3 Gambar Slider</h3>
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full">
+                Gofood-Style Promo Banners
+              </span>
+              <span className="text-xs font-semibold text-gray-400">
+                {banners.length}/8 Slide Aktif
+              </span>
+            </div>
+            
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-serif font-bold text-primaryHover">Kelola Banner Slider</h3>
+              <button
+                type="button"
+                onClick={handleAddBanner}
+                disabled={banners.length >= 8}
+                className="bg-primary hover:bg-primaryHover disabled:bg-gray-200 disabled:text-gray-400 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all"
+              >
+                ➕ Tambah Slide
+              </button>
+            </div>
             
             {/* Banner Toggle Tabs */}
-            <div className="flex bg-gray-50 p-1.5 rounded-2xl mb-6 border border-gray-100 text-xs font-semibold">
-              {[0, 1, 2].map((idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleActiveBannerChange(idx)}
-                  className={`flex-1 py-2 rounded-xl transition-all ${
-                    activeBannerIdx === idx ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
-                  }`}
-                >
-                  Slide {idx + 1}
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleSaveBanner} className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-2">
-                  <Input
-                    label="Judul Promo Banner"
-                    required
-                    value={bannerTitle}
-                    onChange={(e) => setBannerTitle(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Input
-                    label="Label Tag"
-                    required
-                    placeholder="Contoh: Diskon"
-                    value={bannerTag}
-                    onChange={(e) => setBannerTag(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col mb-4">
-                <label className="mb-2 text-sm font-medium text-foreground">Subtitle / Deskripsi Promo</label>
-                <textarea
-                  className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-xs resize-none"
-                  placeholder="Keterangan promo menarik..."
-                  rows={2}
-                  required
-                  value={bannerSubtitle}
-                  onChange={(e) => setBannerSubtitle(e.target.value)}
-                />
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-foreground">Foto/Gambar Promo (Slide)</label>
-                <div className="flex gap-3 items-center">
-                  <div className="flex-1">
-                    <Input
-                      placeholder="https://images.unsplash.com/... atau pilih file"
-                      required
-                      value={bannerImageUrl}
-                      onChange={(e) => setBannerImageUrl(e.target.value)}
-                    />
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="file"
-                      id="banner-upload"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          try {
-                            const compressed = await compressImage(file, 1200, 1200, 0.85);
-                            setBannerImageUrl(compressed);
-                          } catch (err) {
-                            console.error('Gagal mengompresi gambar banner', err);
-                          }
-                        }
-                      }}
-                    />
-                    <label
-                      htmlFor="banner-upload"
-                      className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+            {banners.length > 0 ? (
+              <>
+                <div className="flex flex-wrap gap-1.5 bg-gray-50 p-1.5 rounded-2xl mb-6 border border-gray-100 text-xs font-semibold">
+                  {banners.map((_, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleActiveBannerChange(idx)}
+                      className={`px-3 py-2 rounded-xl transition-all ${
+                        activeBannerIdx === idx ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
+                      }`}
                     >
-                      Pilih File
-                    </label>
-                  </div>
+                      Slide {idx + 1}
+                    </button>
+                  ))}
                 </div>
-              </div>
 
-              <div className="pt-2">
-                <Button type="submit" variant="primary" className="w-full text-xs bg-gold hover:bg-goldHover text-primary">
-                  Simpan Slide {activeBannerIdx + 1}
-                </Button>
+                <form onSubmit={handleSaveBanner} className="space-y-4">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="col-span-2">
+                      <Input
+                        label="Judul Promo Banner"
+                        placeholder="Opsional — kosongkan jika gambar sudah ada teks"
+                        value={bannerTitle}
+                        onChange={(e) => setBannerTitle(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        label="Label Tag"
+                        placeholder="Opsional — Contoh: Diskon"
+                        value={bannerTag}
+                        onChange={(e) => setBannerTag(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col mb-4">
+                    <label className="mb-2 text-sm font-medium text-foreground">Subtitle / Deskripsi Promo</label>
+                    <textarea
+                      className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-xs resize-none"
+                      placeholder="Opsional — kosongkan jika gambar sudah berisi informasi lengkap"
+                      rows={2}
+                      value={bannerSubtitle}
+                      onChange={(e) => setBannerSubtitle(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <label className="text-sm font-medium text-foreground">Foto/Gambar Promo (Slide)</label>
+                    <div className="flex gap-3 items-center">
+                      <div className="flex-1">
+                        <Input
+                          placeholder="https://images.unsplash.com/... atau pilih file"
+                          required
+                          value={bannerImageUrl}
+                          onChange={(e) => setBannerImageUrl(e.target.value)}
+                        />
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="file"
+                          id="banner-upload"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              try {
+                                const compressed = await compressImage(file, 1200, 600, 0.85);
+                                setBannerImageUrl(compressed);
+                              } catch (err) {
+                                console.error('Gagal mengompresi gambar banner', err);
+                              }
+                            }
+                          }}
+                        />
+                        <label
+                          htmlFor="banner-upload"
+                          className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+                        >
+                          Pilih File
+                        </label>
+                      </div>
+                    </div>
+                    <div className="bg-emerald-50 border border-emerald-200/50 rounded-2xl p-4 mt-2">
+                      <p className="text-[10px] text-emerald-800 font-medium leading-relaxed">
+                        💡 <strong>Rekomendasi Resolusi</strong>: Gunakan resolusi lebar <strong>1200 x 600 px</strong> (rasio aspek lanskap 2:1). Kami otomatis mengompresi gambar banner ini ke <strong>1200x600 px kualitas 85%</strong> agar tampak menakjubkan dan tajam di layar handphone High-DPI pembeli!
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteBanner(activeBannerIdx)}
+                      disabled={banners.length <= 1}
+                      className="w-1/3 text-xs bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed border border-red-100 font-bold py-3 rounded-xl transition-all"
+                    >
+                      🗑️ Hapus Slide
+                    </button>
+                    <Button type="submit" variant="primary" className="w-2/3 text-xs bg-gold hover:bg-goldHover text-primary">
+                      Simpan Slide {activeBannerIdx + 1}
+                    </Button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <div className="text-center py-10 bg-gray-50 rounded-3xl border border-dashed border-gray-200">
+                <span className="text-3xl block mb-2">📢</span>
+                <p className="text-xs text-gray-400 font-light italic">Belum ada slide banner promo aktif.</p>
               </div>
-            </form>
+            )}
           </div>
 
           {/* Banner Preview Card */}
@@ -603,6 +705,51 @@ export default function BrandingSettingsCMS() {
         </div>
 
       </div>
+
+      {/* New Section: Security & Credentials Settings */}
+      <div className="mt-10 border-t border-gray-100 pt-10">
+        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm max-w-2xl">
+          <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+            Keamanan & Akses Pengelola
+          </span>
+          <h3 className="text-xl font-serif font-bold text-primaryHover mb-2">Ubah Kredensial Login</h3>
+          <p className="text-xs text-gray-500 font-light mb-6">
+            Demi keamanan, ubah kredensial default untuk mengakses dashboard pengelola Dawet Rengganis.
+          </p>
+
+          <form onSubmit={handleSaveCredentials} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Input
+                label="Username Baru"
+                required
+                value={adminUsername}
+                onChange={(e) => setAdminUsername(e.target.value)}
+              />
+              <Input
+                label="Password Baru"
+                type="password"
+                placeholder="Kosongkan jika tidak diubah"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+              />
+              <Input
+                label="Konfirmasi Password"
+                type="password"
+                placeholder="Ulangi password baru"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+            
+            <div className="pt-2">
+              <Button type="submit" variant="primary" className="text-xs px-6 py-3">
+                Simpan Kredensial Baru
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+
     </AdminLayout>
   );
 }

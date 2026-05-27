@@ -17,15 +17,15 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setError('');
 
-    // Pre-configured Admin credentials for mock
-    if (username === 'admin' && password === 'admin') {
-      db.setCurrentAdmin('admin');
+    const creds = db.getAdminCredentials();
+    if (username === creds.username && password === creds.password) {
+      db.setCurrentAdmin(username);
       setSuccess(true);
       setTimeout(() => {
         router.push('/dashboard');
       }, 1000);
     } else {
-      setError('Username atau Password admin salah. (Petunjuk: gunakan admin / admin)');
+      setError('Username atau Password admin salah.');
     }
   };
 
@@ -57,7 +57,7 @@ export default function AdminLoginPage() {
         <form onSubmit={handleLogin} className="space-y-4">
           <Input 
             label="Username Admin" 
-            placeholder="admin" 
+            placeholder="Username pengelola" 
             required 
             value={username} 
             onChange={(e) => setUsername(e.target.value)} 
@@ -78,11 +78,7 @@ export default function AdminLoginPage() {
           </div>
         </form>
 
-        <div className="text-center mt-6 text-xs text-gray-400">
-          Gunakan username: <strong className="text-primary font-medium">admin</strong> & password: <strong className="text-primary font-medium">admin</strong> untuk uji coba.
-        </div>
-
-        <div className="text-center mt-4">
+        <div className="text-center mt-6">
           <Link href="/">
             <span className="text-xs text-gray-400 hover:text-primary transition-colors cursor-pointer">&larr; Kembali ke Beranda Customer</span>
           </Link>

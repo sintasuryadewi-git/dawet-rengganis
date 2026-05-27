@@ -750,6 +750,17 @@ export const db = {
     setStorage('rengganis_current_admin', username);
   },
 
+  getAdminCredentials() {
+    return getStorage<{ username: string; password: string }>('rengganis_admin_credentials', {
+      username: 'admin',
+      password: 'admin'
+    });
+  },
+
+  saveAdminCredentials(creds: { username: string; password: string }): void {
+    setStorage('rengganis_admin_credentials', creds);
+  },
+
   // Coupons CRUD helpers
   async getCoupons(): Promise<Coupon[]> {
     if (hasSupabase()) {

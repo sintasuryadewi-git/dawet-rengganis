@@ -115,8 +115,20 @@ export default function Home() {
     };
   }, []);
 
+  const allSlides = [
+    {
+      id: 'master-hero',
+      title: 'Dawet Rengganis',
+      subtitle: 'Rasa Tradisional, Yang Tetap Relevan.',
+      imageUrl: '/hero-banner.jpg',
+      tag: 'Billboard',
+      couponCode: ''
+    },
+    ...promoBanners
+  ];
+
   useEffect(() => {
-    if (promoBanners.length > 0) {
+    if (allSlides.length > 0) {
       startSlideTimer();
     }
     return () => stopSlideTimer();
@@ -124,10 +136,10 @@ export default function Home() {
 
   const startSlideTimer = () => {
     stopSlideTimer();
-    if (promoBanners.length === 0) return;
+    if (allSlides.length === 0) return;
     slideTimer.current = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % promoBanners.length);
-    }, 5000);
+      setActiveSlide((prev) => (prev + 1) % allSlides.length);
+    }, 6000);
   };
 
   const stopSlideTimer = () => {
@@ -136,14 +148,14 @@ export default function Home() {
 
   const handleNextSlide = () => {
     startSlideTimer();
-    if (promoBanners.length === 0) return;
-    setActiveSlide((prev) => (prev + 1) % promoBanners.length);
+    if (allSlides.length === 0) return;
+    setActiveSlide((prev) => (prev + 1) % allSlides.length);
   };
 
   const handlePrevSlide = () => {
     startSlideTimer();
-    if (promoBanners.length === 0) return;
-    setActiveSlide((prev) => (prev - 1 + promoBanners.length) % promoBanners.length);
+    if (allSlides.length === 0) return;
+    setActiveSlide((prev) => (prev - 1 + allSlides.length) % allSlides.length);
   };
 
   const handleLogout = () => {
@@ -199,163 +211,301 @@ export default function Home() {
         </div>
       )}
 
-      {/* TALL IMMERSIVE GREEN CANVAS (Rengganis Batik Accented Header Layout) */}
-      <section className="bg-primary text-ivory pt-6 pb-28 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
-        {/* Real Batik artwork accent embedded on top of green background */}
-        <div className="absolute top-0 left-0 right-0 h-3 bg-repeat-x opacity-90 z-20 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
-        <div className="absolute inset-0 opacity-[0.06] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
-        <div className="absolute -top-12 -right-12 w-64 h-64 rounded-full bg-gold/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-16 -left-16 w-80 h-80 rounded-full bg-primaryHover/20 blur-3xl pointer-events-none"></div>
-
-        <div className="max-w-6xl mx-auto relative z-10 pt-4">
-          {/* Top Info Bar Embedded Inside Green Header */}
-          <div className="flex flex-col md:flex-row justify-between items-center gap-2 text-[10px] sm:text-xs opacity-80 border-b border-white/10 pb-4 mb-4 font-light">
-            <span className="flex items-center gap-1">
-              📍 <strong className="font-semibold text-gold">Outlet:</strong> {branding.address}
-            </span>
-            <span className="flex items-center gap-1">
-              🕒 <strong className="font-semibold text-gold">Buka:</strong> {branding.hours} WIB
-            </span>
-          </div>
-
-          {/* Navigation Bar Embedded Inside Green Header */}
-          <div className="flex justify-between items-center py-2 mb-8">
-            <Link href="/">
-              <div className="flex items-center gap-3 cursor-pointer">
-                {branding.logoImageUrl ? (
-                  <div className="w-9 h-9 rounded-full overflow-hidden relative shadow-md border border-white/20 shrink-0">
-                    <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
-                  </div>
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow-md shrink-0">
-                    {branding.logoLetter}
-                  </div>
-                )}
-                <span className="font-serif font-black text-xl sm:text-2xl text-gold tracking-wide">
-                  {branding.logoText}
-                </span>
-              </div>
-            </Link>
-            
-            <div className="flex items-center gap-3 text-xs sm:text-sm font-semibold">
-              {member ? (
-                <>
-                  <span className="text-white/90 hidden sm:inline">Rahayu, <strong className="text-gold font-bold">{member.name}</strong></span>
-                  <Link href="/riwayat-order">
-                    <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg">Riwayat & Saldo</span>
-                  </Link>
-                  <button onClick={handleLogout} className="text-red-300 hover:text-red-400 font-bold bg-red-950/20 px-3 py-1.5 rounded-lg border border-red-900/30">
-                    Keluar
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link href="/membership/login">
-                    <span className="text-white/80 hover:text-white transition-colors cursor-pointer px-2">Masuk</span>
-                  </Link>
-                  <Link href="/membership/daftar">
-                    <span className="bg-gold text-primary px-4 py-2 rounded-xl hover:bg-goldHover shadow-lg shadow-gold/20 hover:scale-105 transition-all cursor-pointer">
-                      Daftar Member
-                    </span>
-                  </Link>
-                </>
-              )}
+      {/* IMMERSIVE EDGE-TO-EDGE HERO BANNER SLIDER (Absolute Top - Gojek & Fore Style) */}
+      <section className="relative w-full aspect-[2.1/1] sm:aspect-[2.4/1] min-h-[260px] max-h-[520px] overflow-hidden shadow-lg bg-white group">
+        {/* Transparent Gradient Overlaid Header Navigation */}
+        <div className="absolute top-0 left-0 right-0 z-30 bg-gradient-to-b from-black/80 via-black/30 to-transparent pt-6 pb-12 px-6">
+          {/* Real Batik artwork accent line at the very top */}
+          <div className="absolute top-0 left-0 right-0 h-2 bg-repeat-x opacity-95 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
+          
+          <div className="max-w-6xl mx-auto">
+            {/* Compact Info Bar */}
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] sm:text-[11px] opacity-75 border-b border-white/10 pb-3 mb-3 font-light text-white">
+              <span className="flex items-center gap-1">
+                📍 <strong className="font-semibold text-gold">Outlet:</strong> {branding.address}
+              </span>
+              <span className="flex items-center gap-1">
+                🕒 <strong className="font-semibold text-gold">Buka:</strong> {branding.hours} WIB
+              </span>
             </div>
-          </div>
 
-          {/* Hero Branding Info - COPYWRITING REVISED */}
-          <div className="text-center sm:text-left max-w-2xl py-2">
-            <span className="bg-gold/20 text-gold border border-gold/30 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-4 inline-block">
-              Dawet No.1 Asli Surabaya
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-serif font-black mb-3 mt-1 leading-tight tracking-wide text-white">
-              Warisan Tradisi dalam<br className="hidden sm:inline" /> Sentuhan Modern
-            </h1>
-            <p className="text-sm sm:text-base font-light opacity-90 leading-relaxed max-w-xl">
-              Dawet Rengganis memadukan cendol daun pandan dengan gula aren berkualitas untuk menghadirkan pengalaman menikmati dawet yang manis dan menenangkan.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* FLOATING PROMINENT BANNER SLIDER (Gojek Style overlapping with -mt-20) - STYLISH SLIDER UPGRADE */}
-      <section className="max-w-6xl mx-auto px-6 -mt-20 relative z-20 mb-16">
-        {promoBanners.length > 0 ? (
-          <div className="relative w-full h-56 sm:h-72 md:h-80 rounded-[2.5rem] overflow-hidden shadow-2xl group border-4 border-white">
-            {/* Banner Images */}
-            {promoBanners.map((banner, index) => (
-              <div 
-                key={banner.id}
-                onClick={() => handleBannerClick(banner.couponCode)}
-                className={`absolute inset-0 transition-opacity duration-700 ease-in-out cursor-pointer ${
-                  activeSlide === index ? 'opacity-100 z-10' : 'opacity-0 z-0'
-                }`}
-              >
-                <Image 
-                  src={banner.imageUrl} 
-                  alt={banner.title} 
-                  fill 
-                  className="object-cover brightness-[0.35] group-hover:scale-[1.02] transition-transform duration-700"
-                  priority={index === 0}
-                  unoptimized
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-                
-                {/* Text Info */}
-                <div className="absolute bottom-8 left-6 right-6 md:left-14 md:right-14 z-20 text-white">
-                  <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3.5 py-1.5 rounded-lg uppercase tracking-widest mb-3 inline-block shadow-sm">
-                    {banner.tag}
-                  </span>
-                  <h3 className="text-xl sm:text-3xl md:text-4xl font-serif font-bold mb-2 leading-tight">{banner.title}</h3>
-                  <p className="text-xs sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2 leading-relaxed">
-                    {banner.subtitle}
-                  </p>
-                  {banner.couponCode && (
-                    <div className="mt-4 flex items-center gap-2">
-                      <span className="text-[10px] font-bold text-gold uppercase bg-gold/10 px-2.5 py-1 rounded-md border border-gold/30">
-                        Kode: {banner.couponCode}
-                      </span>
-                      <span className="text-[10px] text-gray-300 font-medium group-hover:underline">
-                        Klik untuk klaim kupon otomatis &rarr;
-                      </span>
+            {/* Navigation Row */}
+            <div className="flex justify-between items-center py-1">
+              <Link href="/">
+                <div className="flex items-center gap-3.5 cursor-pointer">
+                  {branding.logoImageUrl ? (
+                    <div className="w-9 h-9 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
+                      <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
+                    </div>
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow shrink-0">
+                      {branding.logoLetter}
                     </div>
                   )}
+                  <span className="font-serif font-black text-lg sm:text-2xl text-gold tracking-wide drop-shadow-sm">
+                    {branding.logoText}
+                  </span>
                 </div>
+              </Link>
+              
+              <div className="flex items-center gap-3 text-xs sm:text-sm font-semibold">
+                {member ? (
+                  <>
+                    <span className="text-white/95 hidden sm:inline font-medium">Rahayu, <strong className="text-gold font-bold">{member.name}</strong></span>
+                    <Link href="/riwayat-order">
+                      <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10 shadow-sm">
+                        Riwayat & Saldo
+                      </span>
+                    </Link>
+                    <button onClick={handleLogout} className="text-red-300 hover:text-red-400 font-bold bg-red-950/40 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-red-900/30">
+                      Keluar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/membership/login">
+                      <span className="text-white/90 hover:text-gold transition-colors cursor-pointer px-2 drop-shadow-sm font-medium">Masuk</span>
+                    </Link>
+                    <Link href="/membership/daftar">
+                      <span className="bg-gold text-primary px-4.5 py-2.5 rounded-xl hover:bg-goldHover shadow-lg shadow-gold/25 hover:scale-105 transition-all cursor-pointer text-xs sm:text-sm font-bold">
+                        Daftar Member
+                      </span>
+                    </Link>
+                  </>
+                )}
               </div>
-            ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Carousel Slider Core */}
+        {allSlides.length > 0 ? (
+          <div className="w-full h-full relative">
+            {allSlides.map((banner, index) => {
+              const isMaster = banner.id === 'master-hero';
+              return (
+                <div 
+                  key={banner.id}
+                  onClick={() => {
+                    if (isMaster) {
+                      const el = document.getElementById('katalog-menu');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    } else {
+                      handleBannerClick(banner.couponCode);
+                    }
+                  }}
+                  className={`absolute inset-0 transition-opacity duration-700 ease-in-out cursor-pointer ${
+                    activeSlide === index ? 'opacity-100 z-10' : 'opacity-0 z-0'
+                  }`}
+                >
+                  {isMaster ? (
+                    // Master Banner: Show full illustration with native typography beautifully and fungsional!
+                    <div className="relative w-full h-full">
+                      <Image 
+                        src={banner.imageUrl} 
+                        alt="Dawet Rengganis" 
+                        fill 
+                        className="object-cover"
+                        priority
+                        unoptimized
+                      />
+                    </div>
+                  ) : (
+                    // Standard Promo Banners: Clean image, optional text overlay
+                    <>
+                      <Image 
+                        src={banner.imageUrl} 
+                        alt={banner.title} 
+                        fill 
+                        className="object-cover transition-transform duration-700"
+                        unoptimized
+                      />
+                      
+                      {/* Text Info - Only show if there's actual text content */}
+                      {(banner.title || banner.subtitle || banner.tag || banner.couponCode) && (
+                        <>
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+                          <div className="absolute bottom-16 left-6 right-6 md:left-14 md:right-14 z-20 text-white animate-in fade-in slide-in-from-bottom-4 duration-500">
+                            {banner.tag && (
+                              <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3.5 py-1.5 rounded-lg uppercase tracking-widest mb-3 inline-block shadow-sm">
+                                {banner.tag}
+                              </span>
+                            )}
+                            {banner.title && (
+                              <h3 className="text-xl sm:text-3xl md:text-4xl font-serif font-bold mb-2 leading-tight">{banner.title}</h3>
+                            )}
+                            {banner.subtitle && (
+                              <p className="text-xs sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2 leading-relaxed">
+                                {banner.subtitle}
+                              </p>
+                            )}
+                            {banner.couponCode && (
+                              <div className="mt-4 flex items-center gap-2">
+                                <span className="text-[10px] font-bold text-gold uppercase bg-gold/10 px-2.5 py-1 rounded-md border border-gold/30">
+                                  Kode: {banner.couponCode}
+                                </span>
+                                <span className="text-[10px] text-gray-300 font-medium group-hover:underline">
+                                  Klik untuk klaim kupon otomatis &rarr;
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
 
             {/* Nav Controls */}
             <button 
               onClick={(e) => { e.stopPropagation(); handlePrevSlide(); }}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center z-30 transition-all scale-0 group-hover:scale-100"
+              className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/20 hover:bg-black/50 text-white flex items-center justify-center z-30 transition-all font-bold opacity-0 group-hover:opacity-100"
             >
               &larr;
             </button>
             <button 
               onClick={(e) => { e.stopPropagation(); handleNextSlide(); }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center z-30 transition-all scale-0 group-hover:scale-100"
+              className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/20 hover:bg-black/50 text-white flex items-center justify-center z-30 transition-all font-bold opacity-0 group-hover:opacity-100"
             >
               &rarr;
             </button>
 
-            {/* Indicators */}
-            <div className="absolute bottom-4 right-6 z-30 flex gap-2">
-              {promoBanners.map((_, index) => (
+            {/* Slide Indicators */}
+            <div className="absolute bottom-16 right-6 z-30 flex gap-2">
+              {allSlides.map((_, index) => (
                 <button
                   key={index}
                   onClick={(e) => { e.stopPropagation(); setActiveSlide(index); }}
                   className={`h-2 rounded-full transition-all ${
-                    activeSlide === index ? 'bg-gold w-6' : 'bg-white/40 w-2'
+                    activeSlide === index ? 'bg-gold w-6 shadow' : 'bg-white/40 w-2'
                   }`}
                 />
               ))}
             </div>
           </div>
         ) : (
-          <div className="w-full h-56 sm:h-72 md:h-80 rounded-[2.5rem] bg-gray-100 animate-pulse flex items-center justify-center">
-            <span className="text-gray-400 text-sm font-light">Memuat banner promo...</span>
+          <div className="w-full h-full bg-gray-150 animate-pulse flex items-center justify-center">
+            <span className="text-gray-400 text-sm font-light">Memuat banner...</span>
           </div>
         )}
+      </section>
+
+      {/* FLOATING WELCOME & WALLET ACCOUNT CARD (Overlapping bottom of banner by -mt-12) */}
+      <section className="relative z-20 max-w-5xl mx-auto -mt-10 sm:-mt-14 px-6 mb-8">
+        <div className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-xl border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6 transition-all hover:shadow-2xl">
+          {member ? (
+            /* Logged-In Member Welcome Card */
+            <>
+              <div className="flex items-center gap-4 text-left">
+                <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center text-2xl shadow-inner border border-primary/20 shrink-0">
+                  🥤
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider block">Membership Rengganis</span>
+                  <h3 className="font-serif font-black text-xl text-primaryHover mt-0.5">Rahayu, Kak {member.name}!</h3>
+                  <p className="text-xs text-gray-500 font-light mt-1">Terima kasih atas kecintaan Anda pada kesegaran tradisi kami.</p>
+                </div>
+              </div>
+              
+              <div className="w-full md:w-auto bg-primary/5 border border-primary/10 rounded-2xl p-4 flex items-center justify-between sm:justify-start gap-6 shrink-0">
+                <div className="text-left">
+                  <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">Saldo Rengganis Wallet</span>
+                  <span className="font-serif font-black text-lg text-primary block mt-0.5">Rp {(member.balance || 0).toLocaleString('id-ID')}</span>
+                </div>
+                {/* Instant Top-Up CTA */}
+                <Link href="/riwayat-order">
+                  <button className="bg-primary hover:bg-[#144d2d] active:scale-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow shadow-primary/25 shrink-0">
+                    + Top-Up Saldo 🪙
+                  </button>
+                </Link>
+              </div>
+            </>
+          ) : (
+            /* Guest / Unregistered Welcome Card */
+            <>
+              <div className="flex items-center gap-4 text-left">
+                <div className="w-14 h-14 rounded-full bg-gold/10 flex items-center justify-center text-2xl shadow-inner border border-gold/20 shrink-0">
+                  ✨
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider block">Selamat Datang</span>
+                  <h3 className="font-serif font-black text-xl text-primaryHover mt-0.5">Dawet No.1 Asli Surabaya</h3>
+                  <p className="text-xs text-gray-500 font-light mt-1">Nikmati kemudahan pesan-antar & kumpulkan cashback point melimpah.</p>
+                </div>
+              </div>
+              
+              <div className="w-full md:w-auto flex gap-2 shrink-0">
+                <Link href="/membership/login" className="flex-1 md:flex-none">
+                  <button className="w-full bg-white hover:bg-gray-50 text-primary border-2 border-primary text-xs font-bold px-5 py-3 rounded-xl transition-all">
+                    Masuk
+                  </button>
+                </Link>
+                <Link href="/membership/daftar" className="flex-1 md:flex-none">
+                  <button className="w-full bg-primary hover:bg-[#144d2d] text-white text-xs font-bold px-5 py-3.5 rounded-xl transition-all shadow-md shadow-primary/20">
+                    Daftar Member 🚀
+                  </button>
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* QUICK ORDER OPTIONS SECTION (Ambil Sendiri / Kirim Kurir cards - Fore Style) */}
+      <section className="max-w-5xl mx-auto px-6 mb-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Card 1: Pick Up */}
+          <div 
+            onClick={() => {
+              const el = document.getElementById('katalog-menu');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+              showToast('🛍️ Mode "Ambil Sendiri" dipilih! Halaman diarahkan langsung ke menu katalog kami.');
+            }}
+            className="bg-white rounded-3xl p-6 border-2 border-gold/20 hover:border-gold/60 cursor-pointer shadow-md transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4 overflow-hidden relative"
+          >
+            <div className="absolute right-0 bottom-0 w-24 h-24 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')] bg-repeat opacity-[0.04] pointer-events-none rounded-tl-full"></div>
+            
+            <div className="text-left relative z-10">
+              <span className="bg-gold/15 text-goldHover border border-gold/20 px-2.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-2.5 inline-block">
+                Outlet Bratang Gede
+              </span>
+              <h4 className="font-serif font-black text-lg text-primaryHover">Ambil Sendiri (Pick-Up)</h4>
+              <p className="text-[11px] text-gray-500 font-light mt-1 max-w-[210px] leading-relaxed">
+                Pesan dulu tanpa antre, ambil langsung dawet dingin segar di kedai kami.
+              </p>
+            </div>
+            <div className="text-3xl bg-gold/10 w-14 h-14 rounded-2xl flex items-center justify-center shadow-inner shrink-0 relative z-10">
+              🛍️
+            </div>
+          </div>
+
+          {/* Card 2: Delivery */}
+          <div 
+            onClick={() => {
+              const el = document.getElementById('katalog-menu');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+              showToast('🛵 Mode "Kirim Kurir" dipilih! Silakan pilih menu Rengganis kesukaan Anda.');
+            }}
+            className="bg-white rounded-3xl p-6 border-2 border-primary/20 hover:border-primary/60 cursor-pointer shadow-md transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4 overflow-hidden relative"
+          >
+            <div className="absolute right-0 bottom-0 w-24 h-24 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')] bg-repeat opacity-[0.04] pointer-events-none rounded-tl-full"></div>
+            
+            <div className="text-left relative z-10">
+              <span className="bg-primary/10 text-primary border border-primary/10 px-2.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-2.5 inline-block">
+                Radius Surabaya & Sekitar
+              </span>
+              <h4 className="font-serif font-black text-lg text-primaryHover">Antar Kurir (Delivery)</h4>
+              <p className="text-[11px] text-gray-500 font-light mt-1 max-w-[210px] leading-relaxed">
+                Kurir Rengganis siap antar dawet lezat dingin langsung ke depan pintu Anda.
+              </p>
+            </div>
+            <div className="text-3xl bg-primary/10 w-14 h-14 rounded-2xl flex items-center justify-center shadow-inner shrink-0 relative z-10">
+              🛵
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Main Grid: Catalog Menu & Event Booking */}
