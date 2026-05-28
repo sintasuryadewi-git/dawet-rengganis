@@ -74,6 +74,18 @@ export default function ManageMembers() {
     }
   };
 
+  const handleDeleteMember = async (member: Member) => {
+    const confirmed = window.confirm(
+      `⚠️ PERINGATAN CRITICAL!\n\nApakah Anda yakin ingin menghapus member "${member.name}"?\n\nSemua data riwayat transaksi, pesanan, dan saldo Rengganis Wallet (Rp ${(member.balance || 0).toLocaleString('id-ID')}) akan hilang selamanya. Member harus melakukan registrasi/profiling ulang jika ingin masuk kembali.`
+    );
+    if (!confirmed) return;
+
+    await db.deleteMember(member.id);
+    setToast(`🗑️ Member ${member.name} berhasil dihapus secara permanen.`);
+    await loadMembers();
+    setTimeout(() => setToast(null), 4000);
+  };
+
   return (
     <AdminLayout title="Database Anggota (Membership)">
       {/* Toast */}
@@ -176,6 +188,12 @@ export default function ManageMembers() {
                               className="bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow-md"
                             >
                               ➖ Koreksi
+                            </button>
+                            <button
+                              onClick={() => handleDeleteMember(member)}
+                              className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow-md"
+                            >
+                              🗑️ Hapus
                             </button>
                           </div>
                         </td>

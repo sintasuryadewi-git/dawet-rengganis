@@ -590,6 +590,27 @@ export const db = {
     return newMember;
   },
 
+  async deleteMember(id: string): Promise<void> {
+    const members = (await this.getMembers()).filter(m => m.id !== id);
+    setStorage('rengganis_members', members);
+
+    const current = this.getCurrentMember();
+    if (current && current.id === id) {
+      this.setCurrentMember(null);
+    }
+
+    if (hasSupabase()) {
+      supabase
+        .from('members')
+        .delete()
+        .eq('id', id)
+        .then(({ error }) => {
+          if (error) console.error('[Supabase Member Delete Error]', error);
+        })
+        .catch(err => console.error('[Supabase Member Delete Exception]', err));
+    }
+  },
+
   // Orders
   async getOrders(): Promise<Order[]> {
     if (hasSupabase()) {
