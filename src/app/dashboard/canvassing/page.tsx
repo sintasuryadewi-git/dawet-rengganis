@@ -180,12 +180,14 @@ export default function CanvassingDashboard() {
 
     const waUrl = `https://web.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(generatedMessage || 'Halo!')}`;
     
-    // Automatically update status to contacted upon clicking send
+    // Open WhatsApp Web tab synchronously to bypass browser pop-up blocker
+    window.open(waUrl, '_blank');
+
+    // Update status to contacted asynchronously in the background
     if (selectedLead.status === 'new') {
-      await handleUpdateStatus(selectedLead.id, 'contacted');
+      handleUpdateStatus(selectedLead.id, 'contacted').catch(err => console.error(err));
     }
 
-    window.open(waUrl, '_blank');
     triggerToast('WhatsApp Web berhasil dibuka. Status prospek diubah menjadi Hubungi.');
   };
 
