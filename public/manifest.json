@@ -8,6 +8,19 @@
   "theme_color": "#8C6A5C",
   "orientation": "portrait-primary",
   "id": "/?source=pwa",
+  "categories": ["shopping", "food"],
+  "lang": "id",
+  "dir": "ltr",
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Pesan Dawet",
+      "short_name": "Pesan",
+      "description": "Buka halaman pemesanan Dawet Rengganis",
+      "url": "/",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    }
+  ],
   "screenshots": [
     {
       "src": "/hero-banner.jpg",
