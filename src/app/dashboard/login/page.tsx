@@ -1,7 +1,7 @@
 'use client';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/db';
 import Link from 'next/link';
@@ -12,6 +12,11 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    // Pre-trigger branding settings fetch to synchronize latest admin credentials in background
+    db.getBranding();
+  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
