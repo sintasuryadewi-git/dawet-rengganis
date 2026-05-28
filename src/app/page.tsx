@@ -167,17 +167,8 @@ export default function Home() {
     };
   }, []);
 
-  const allSlides = [
-    {
-      id: 'master-hero',
-      title: 'Dawet Rengganis',
-      subtitle: 'Rasa Tradisional, Yang Tetap Relevan.',
-      imageUrl: '/hero-banner.jpg',
-      tag: 'Billboard',
-      couponCode: ''
-    },
-    ...promoBanners
-  ];
+  const allSlides = promoBanners;
+
 
   useEffect(() => {
     if (allSlides.length > 0) {
