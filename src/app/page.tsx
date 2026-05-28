@@ -118,9 +118,15 @@ export default function Home() {
             };
             db.setCurrentMember(currentMember);
             setMember(currentMember);
+          } else {
+            // Safety net: Logged in via Google Auth but no profile in 'members' table yet
+            // Redirect to callback page to complete registration (enter WhatsApp number)
+            router.push('/auth/callback');
           }
         } catch (err) {
           console.error('[Supabase Auth Change Sync Error]', err);
+          // Redirect to complete profile if there's a missing record error
+          router.push('/auth/callback');
         }
       } else {
         db.setCurrentMember(null);
