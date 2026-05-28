@@ -39,6 +39,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
 
   const navItems = [
     { name: 'Ringkasan', path: '/dashboard', icon: '📊' },
+    { name: 'AI Canvassing', path: '/dashboard/canvassing', icon: '🎯' },
     { name: 'Daftar Pesanan', path: '/dashboard/orders', icon: '🛍️' },
     { name: 'Database Member', path: '/dashboard/members', icon: '👥' },
     { name: 'Katalog Produk', path: '/dashboard/products', icon: '🥤' },

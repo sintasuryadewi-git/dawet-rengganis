@@ -1252,5 +1252,273 @@ export const db = {
     transactions[txIndex] = tx;
     setStorage('rengganis_wallet_history', transactions);
     return tx;
+  },
+
+  // Leads
+  async getLeads(): Promise<Lead[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('leads')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && data) {
+        return data.map(l => ({
+          id: l.id,
+          name: l.name,
+          category: l.category,
+          address: l.address,
+          city: l.city,
+          phone: l.phone,
+          instagram: l.instagram,
+          email: l.email,
+          status: l.status,
+          notes: l.notes,
+          createdAt: l.created_at,
+          updatedAt: l.updated_at
+        }));
+      }
+    }
+    return getStorage<Lead[]>('rengganis_leads', DEFAULT_LEADS);
+  },
+
+  async saveLeads(leads: Lead[]): Promise<void> {
+    setStorage('rengganis_leads', leads);
+  },
+
+  async addLead(lead: Omit<Lead, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { id?: string; status?: Lead['status'] }): Promise<Lead> {
+    const newId = lead.id || 'lead-' + Math.random().toString(36).substr(2, 9);
+    const now = new Date().toISOString();
+    const status = lead.status || 'new';
+
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('leads')
+        .insert({
+          name: lead.name,
+          category: lead.category,
+          address: lead.address,
+          city: lead.city,
+          phone: lead.phone,
+          instagram: lead.instagram,
+          email: lead.email,
+          status: status,
+          notes: lead.notes
+        })
+        .select()
+        .single();
+      if (!error && data) {
+        return {
+          id: data.id,
+          name: data.name,
+          category: data.category,
+          address: data.address,
+          city: data.city,
+          phone: data.phone,
+          instagram: data.instagram,
+          email: data.email,
+          status: data.status,
+          notes: data.notes,
+          createdAt: data.created_at,
+          updatedAt: data.updated_at
+        };
+      }
+    }
+
+    const leads = await this.getLeads();
+    const newLead: Lead = {
+      ...lead,
+      id: newId,
+      status,
+      createdAt: now,
+      updatedAt: now
+    };
+    leads.push(newLead);
+    await this.saveLeads(leads);
+    return newLead;
+  },
+
+  async updateLead(updated: Lead): Promise<Lead> {
+    const now = new Date().toISOString();
+    const leadToUpdate = { ...updated, updatedAt: now };
+
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('leads')
+        .update({
+          name: leadToUpdate.name,
+          category: leadToUpdate.category,
+          address: leadToUpdate.address,
+          city: leadToUpdate.city,
+          phone: leadToUpdate.phone,
+          instagram: leadToUpdate.instagram,
+          email: leadToUpdate.email,
+          status: leadToUpdate.status,
+          notes: leadToUpdate.notes,
+          updated_at: now
+        })
+        .eq('id', leadToUpdate.id)
+        .select()
+        .single();
+      if (!error && data) {
+        return {
+          id: data.id,
+          name: data.name,
+          category: data.category,
+          address: data.address,
+          city: data.city,
+          phone: data.phone,
+          instagram: data.instagram,
+          email: data.email,
+          status: data.status,
+          notes: data.notes,
+          createdAt: data.created_at,
+          updatedAt: data.updated_at
+        };
+      }
+    }
+
+    const leads = await this.getLeads();
+    const index = leads.findIndex(l => l.id === leadToUpdate.id);
+    if (index !== -1) {
+      leads[index] = leadToUpdate;
+      await this.saveLeads(leads);
+    }
+    return leadToUpdate;
+  },
+
+  async deleteLead(id: string): Promise<void> {
+    if (hasSupabase()) {
+      await supabase.from('leads').delete().eq('id', id);
+    }
+    const leads = (await this.getLeads()).filter(l => l.id !== id);
+    await this.saveLeads(leads);
+  },
+
+  // Canvassing Logs
+  async getCanvassingLogs(): Promise<CanvassingLog[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('canvassing_logs')
+        .select('*')
+        .order('sent_at', { ascending: false });
+      if (!error && data) {
+        return data.map(cl => ({
+          id: cl.id,
+          leadId: cl.lead_id,
+          messageSent: cl.message_sent,
+          channel: cl.channel,
+          sentBy: cl.sent_by,
+          sentAt: cl.sent_at
+        }));
+      }
+    }
+    return getStorage<CanvassingLog[]>('rengganis_canvassing_logs', []);
+  },
+
+  async addCanvassingLog(log: Omit<CanvassingLog, 'id' | 'sentAt'>): Promise<CanvassingLog> {
+    const newId = 'log-' + Math.random().toString(36).substr(2, 9);
+    const now = new Date().toISOString();
+
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('canvassing_logs')
+        .insert({
+          lead_id: log.leadId,
+          message_sent: log.messageSent,
+          channel: log.channel,
+          sent_by: log.sentBy
+        })
+        .select()
+        .single();
+      if (!error && data) {
+        return {
+          id: data.id,
+          leadId: data.lead_id,
+          messageSent: data.message_sent,
+          channel: data.channel,
+          sentBy: data.sent_by,
+          sentAt: data.sent_at
+        };
+      }
+    }
+
+    const logs = await this.getCanvassingLogs();
+    const newLog: CanvassingLog = {
+      ...log,
+      id: newId,
+      sentAt: now
+    };
+    logs.push(newLog);
+    setStorage('rengganis_canvassing_logs', logs);
+    return newLog;
   }
 };
+
+export interface Lead {
+  id: string;
+  name: string;
+  category: 'wedding_organizer' | 'event_organizer' | 'dinas_government' | 'corporate' | 'school' | 'family';
+  address?: string;
+  city: 'Surabaya' | 'Sidoarjo' | 'Gresik';
+  phone: string;
+  instagram?: string;
+  email?: string;
+  status: 'new' | 'contacted' | 'interested' | 'deal' | 'rejected';
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CanvassingLog {
+  id: string;
+  leadId: string;
+  messageSent: string;
+  channel: 'whatsapp' | 'instagram_dm' | 'email';
+  sentBy: string;
+  sentAt: string;
+}
+
+const DEFAULT_LEADS: Lead[] = [
+  {
+    id: 'lead-1',
+    name: 'Dinas Pariwisata & Kebudayaan Surabaya',
+    category: 'dinas_government',
+    address: 'Jl. Pemuda No.15, Embong Kaliasin, Genteng, Surabaya',
+    city: 'Surabaya',
+    phone: '081234567001',
+    instagram: 'disbudpar.surabaya',
+    email: 'disbudpar@surabaya.go.id',
+    status: 'new',
+    notes: 'Potensial untuk paket prasmanan event kedinasan bulanan.',
+    createdAt: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString()
+  },
+  {
+    id: 'lead-2',
+    name: 'Kirei Wedding Organizer',
+    category: 'wedding_organizer',
+    address: 'Perumahan Pondok Jati Blok AJ-12, Sidoarjo',
+    city: 'Sidoarjo',
+    phone: '085732109876',
+    instagram: 'kirei.wo.sidoarjo',
+    email: 'kirei.wo@gmail.com',
+    status: 'new',
+    notes: 'Sering handle wedding gedongan di Sidoarjo. Tertarik skema kemitraan gubukan.',
+    createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString()
+  },
+  {
+    id: 'lead-3',
+    name: 'PT Petrokimia Gresik (Corp Comm)',
+    category: 'corporate',
+    address: 'Jl. Jenderal Ahmad Yani, Gresik',
+    city: 'Gresik',
+    phone: '08119876543',
+    instagram: 'petrokimia.gresik.official',
+    email: 'corpsec@petrokimia-gresik.com',
+    status: 'new',
+    notes: 'Sering butuh menu gubukan dawet untuk rapat bulanan & gathering divisi.',
+    createdAt: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString()
+  }
+];
