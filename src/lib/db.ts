@@ -790,6 +790,17 @@ export const db = {
     return orders.find(o => o.id === id);
   },
 
+  async clearOrders(): Promise<void> {
+    setStorage('rengganis_orders', []);
+    if (hasSupabase()) {
+      // Clear order items first due to foreign key, then clear orders
+      const { error: itemsError } = await supabase.from('order_items').delete().neq('id', 'a0000000-0000-0000-0000-000000000000');
+      const { error: ordersError } = await supabase.from('orders').delete().neq('id', 'a0000000-0000-0000-0000-000000000000');
+      if (itemsError) console.error('[Supabase Clear Order Items Error]', itemsError);
+      if (ordersError) console.error('[Supabase Clear Orders Error]', ordersError);
+    }
+  },
+
   getBranding(): BrandingSettings {
     const brand = getStorage<BrandingSettings>('rengganis_branding', DEFAULT_BRANDING);
     if (!brand.bankAccounts) {

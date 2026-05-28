@@ -72,6 +72,14 @@ export default function ManageOrders() {
     }, 5000);
   };
 
+  const handleResetOrders = async () => {
+    if (confirm('⚠️ PERINGATAN: Apakah Anda yakin ingin menghapus/reset SEMUA data daftar pesanan? Tindakan ini akan menghapus semua data pesanan dari Supabase dan LocalStorage, tidak dapat dibatalkan!')) {
+      await db.clearOrders();
+      await loadOrders();
+      showToast('🔴 Seluruh data daftar pesanan berhasil di-reset!');
+    }
+  };
+
   const filteredOrders = filterStatus === 'all' 
     ? orders 
     : orders.filter(o => o.orderStatus === filterStatus);
@@ -85,22 +93,31 @@ export default function ManageOrders() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm mb-8 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3">Filter Status:</span>
-        {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai'].map((status) => (
-          <button
-            key={status}
-            onClick={() => setFilterStatus(status)}
-            className={`px-4 py-2 rounded-xl text-xs font-medium capitalize transition-all ${
-              filterStatus === status 
-                ? 'bg-primary text-ivory shadow-sm' 
-                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            {status}
-          </button>
-        ))}
+      {/* Filters & Actions */}
+      <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3">Filter Status:</span>
+          {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai'].map((status) => (
+            <button
+              key={status}
+              onClick={() => setFilterStatus(status)}
+              className={`px-4 py-2 rounded-xl text-xs font-medium capitalize transition-all ${
+                filterStatus === status 
+                  ? 'bg-primary text-ivory shadow-sm' 
+                  : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+
+        <button
+          onClick={handleResetOrders}
+          className="bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 border border-red-200 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0"
+        >
+          🗑️ Reset Semua Pesanan
+        </button>
       </div>
 
       {/* Orders List */}
