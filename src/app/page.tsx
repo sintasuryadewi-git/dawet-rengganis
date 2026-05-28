@@ -332,7 +332,7 @@ export default function Home() {
       </nav>
 
       {/* CLEAN EDGE-TO-EDGE HERO BANNER SLIDER (No overlay - pure image) */}
-      <section className="relative w-full aspect-[2.1/1] sm:aspect-[2.4/1] min-h-[220px] max-h-[520px] overflow-hidden bg-white group">
+      <section className="relative w-full aspect-[1024/675] md:aspect-[2.4/1] min-h-[220px] max-h-[520px] overflow-hidden bg-white group">
         {/* Carousel Slider Core */}
         {allSlides.length > 0 ? (
           <div className="w-full h-full relative">
