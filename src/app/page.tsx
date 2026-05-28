@@ -217,63 +217,65 @@ export default function Home() {
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-repeat-x opacity-90 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
         <div className="absolute inset-0 opacity-[0.03] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
         
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-3 relative z-10">
-          {/* Outlet Info - Compact single line */}
-          <div className="flex justify-center sm:justify-between items-center gap-3 text-[10px] sm:text-[11px] text-white/60 font-light mb-2.5 pb-2.5 border-b border-white/10">
-            <span className="flex items-center gap-1">
-              📍 <strong className="font-semibold text-gold/80">Outlet:</strong> {branding.address}
-            </span>
-            <span className="hidden sm:flex items-center gap-1">
-              🕒 <strong className="font-semibold text-gold/80">Buka:</strong> {branding.hours} WIB
-            </span>
-          </div>
-
-          {/* Main Nav Row: Logo left, actions right */}
-          <div className="flex justify-between items-center">
-            <Link href="/">
-              <div className="flex items-center gap-2.5 cursor-pointer">
-                {branding.logoImageUrl ? (
-                  <div className="w-8 h-8 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
-                    <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
-                  </div>
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow shrink-0 text-sm">
-                    {branding.logoLetter}
-                  </div>
-                )}
-                <span className="font-serif font-black text-base sm:text-xl text-gold tracking-wide">
-                  {branding.logoText}
-                </span>
-              </div>
-            </Link>
-            
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              {member ? (
-                <>
-                  <span className="text-white/80 hidden sm:inline font-medium text-[11px]">Kak <strong className="text-gold">{member.name}</strong></span>
-                  <Link href="/riwayat-order">
-                    <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 text-[11px]">
-                      Riwayat
-                    </span>
-                  </Link>
-                  <button onClick={handleLogout} className="text-red-300 hover:text-red-200 font-bold bg-red-900/40 px-3 py-1.5 rounded-lg border border-red-900/20 text-[11px]">
-                    Keluar
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link href="/membership/login">
-                    <span className="text-white/80 hover:text-gold transition-colors cursor-pointer px-2 py-1.5 text-[11px] font-medium">Masuk</span>
-                  </Link>
-                  <Link href="/membership/daftar">
-                    <span className="bg-gold text-primary px-3.5 py-1.5 rounded-lg hover:bg-goldHover shadow-md shadow-gold/20 hover:scale-105 transition-all cursor-pointer text-[11px] font-bold">
-                      Daftar Member
-                    </span>
-                  </Link>
-                </>
-              )}
+        <div className={`max-w-6xl mx-auto px-4 sm:px-6 pt-3.5 relative z-10 ${member ? 'pb-3' : 'pb-2.5'}`}>
+          {/* Outlet & Opening Hours Info - Scrolling Marquee horizontal */}
+          <div className="w-full overflow-hidden text-[10px] sm:text-[11px] text-white/80 font-light relative pb-1 border-b border-white/10">
+            <div className="animate-marquee whitespace-nowrap flex items-center gap-6">
+              <span className="flex items-center gap-1 shrink-0">
+                📍 <strong className="font-semibold text-gold">Outlet:</strong> {branding.address}
+              </span>
+              <span className="text-gold/40">•</span>
+              <span className="flex items-center gap-1 shrink-0">
+                🕒 <strong className="font-semibold text-gold">Jam Buka:</strong> {branding.hours || '08.00 - 21.00'} WIB
+              </span>
+              <span className="text-gold/40">•</span>
+              <span className="flex items-center gap-1 shrink-0">
+                ✨ Selamat Datang di Dawet Rengganis - Rasa Tradisional Yang Tetap Relevan
+              </span>
+              <span className="text-gold/40">•</span>
+              <span className="flex items-center gap-1 shrink-0">
+                📍 <strong className="font-semibold text-gold">Outlet:</strong> {branding.address}
+              </span>
+              <span className="text-gold/40">•</span>
+              <span className="flex items-center gap-1 shrink-0">
+                🕒 <strong className="font-semibold text-gold">Jam Buka:</strong> {branding.hours || '08.00 - 21.00'} WIB
+              </span>
             </div>
           </div>
+
+          {/* Main Nav Row: Only visible when logged in to avoid redundancy with Welcome card */}
+          {member && (
+            <div className="flex justify-between items-center mt-3">
+              <Link href="/">
+                <div className="flex items-center gap-2.5 cursor-pointer">
+                  {branding.logoImageUrl ? (
+                    <div className="w-8 h-8 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
+                      <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
+                    </div>
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow shrink-0 text-sm">
+                      {branding.logoLetter}
+                    </div>
+                  )}
+                  <span className="font-serif font-black text-base sm:text-xl text-gold tracking-wide">
+                    {branding.logoText}
+                  </span>
+                </div>
+              </Link>
+              
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="text-white/80 hidden sm:inline font-medium text-[11px]">Kak <strong className="text-gold">{member.name}</strong></span>
+                <Link href="/riwayat-order">
+                  <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 text-[11px]">
+                    Riwayat
+                  </span>
+                </Link>
+                <button onClick={handleLogout} className="text-red-300 hover:text-red-200 font-bold bg-red-900/40 px-3 py-1.5 rounded-lg border border-red-900/20 text-[11px]">
+                  Keluar
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </nav>
 
@@ -434,8 +436,13 @@ export default function Home() {
             
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
               <div className="flex items-center gap-4 text-left">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gold/10 flex items-center justify-center text-2xl shadow-inner border border-gold/15 shrink-0">
-                  ✨
+                {/* Brand Logo in Welcome Card instead of star icon */}
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden relative border border-gold/25 shadow-inner shrink-0 flex items-center justify-center bg-white">
+                  {branding.logoImageUrl ? (
+                    <Image src={branding.logoImageUrl} alt="Logo Rengganis" fill className="object-cover" unoptimized />
+                  ) : (
+                    <span className="text-primary font-black font-serif text-lg sm:text-xl">{branding.logoLetter}</span>
+                  )}
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider block">Selamat Datang</span>
@@ -461,9 +468,9 @@ export default function Home() {
         )}
       </section>
 
-      {/* QUICK ORDER OPTIONS SECTION (Ambil Sendiri / Kirim Kurir cards - Fore Style) */}
+      {/* QUICK ORDER OPTIONS SECTION (Ambil Sendiri / Kirim Kurir cards - Side by Side) */}
       <section className="max-w-5xl mx-auto px-6 mb-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {/* Card 1: Pick Up */}
           <div 
             onClick={() => {
@@ -472,21 +479,23 @@ export default function Home() {
               setToastMessage('🛍️ Mode "Ambil Sendiri" dipilih! Halaman diarahkan langsung ke menu katalog kami.');
               setTimeout(() => setToastMessage(null), 4000);
             }}
-            className="bg-white rounded-3xl p-6 border-2 border-gold/20 hover:border-gold/60 cursor-pointer shadow-md transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4 overflow-hidden relative"
+            className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-5 border border-gold/25 hover:border-gold cursor-pointer shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 flex flex-col justify-between min-h-[140px] sm:min-h-[160px] overflow-hidden relative"
           >
-            <div className="absolute right-0 bottom-0 w-24 h-24 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')] bg-repeat opacity-[0.04] pointer-events-none rounded-tl-full"></div>
+            <div className="absolute right-0 bottom-0 w-16 h-16 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')] bg-repeat opacity-[0.03] pointer-events-none rounded-tl-full"></div>
             
-            <div className="text-left relative z-10">
-              <span className="bg-gold/15 text-goldHover border border-gold/20 px-2.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-2.5 inline-block">
-                Outlet Bratang Gede
-              </span>
-              <h4 className="font-serif font-black text-lg text-primaryHover">Ambil Sendiri (Pick-Up)</h4>
-              <p className="text-[11px] text-gray-500 font-light mt-1 max-w-[210px] leading-relaxed">
-                Pesan dulu tanpa antre, ambil langsung dawet dingin segar di kedai kami.
-              </p>
-            </div>
-            <div className="text-3xl bg-gold/10 w-14 h-14 rounded-2xl flex items-center justify-center shadow-inner shrink-0 relative z-10">
-              🛍️
+            <div className="text-left relative z-10 flex flex-col h-full justify-between">
+              <div>
+                <span className="bg-gold/15 text-goldHover border border-gold/20 px-1.5 sm:px-2.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold uppercase tracking-wider mb-1 inline-block">
+                  Pick-Up
+                </span>
+                <h4 className="font-serif font-black text-xs sm:text-base text-primaryHover leading-tight">Ambil Sendiri</h4>
+                <p className="text-[9px] sm:text-[11px] text-gray-500 font-light mt-0.5 leading-tight">
+                  Pesan dulu tanpa antre di kedai.
+                </p>
+              </div>
+              <div className="text-xl sm:text-2xl bg-gold/10 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shadow-inner self-end mt-2">
+                🛍️
+              </div>
             </div>
           </div>
 
@@ -498,21 +507,23 @@ export default function Home() {
               setToastMessage('🛵 Mode "Kirim Kurir" dipilih! Silakan pilih menu Rengganis kesukaan Anda.');
               setTimeout(() => setToastMessage(null), 4000);
             }}
-            className="bg-white rounded-3xl p-6 border-2 border-primary/20 hover:border-primary/60 cursor-pointer shadow-md transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4 overflow-hidden relative"
+            className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-5 border border-primary/25 hover:border-primary cursor-pointer shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 flex flex-col justify-between min-h-[140px] sm:min-h-[160px] overflow-hidden relative"
           >
-            <div className="absolute right-0 bottom-0 w-24 h-24 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')] bg-repeat opacity-[0.04] pointer-events-none rounded-tl-full"></div>
+            <div className="absolute right-0 bottom-0 w-16 h-16 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')] bg-repeat opacity-[0.03] pointer-events-none rounded-tl-full"></div>
             
-            <div className="text-left relative z-10">
-              <span className="bg-primary/10 text-primary border border-primary/10 px-2.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-2.5 inline-block">
-                Radius Surabaya & Sekitar
-              </span>
-              <h4 className="font-serif font-black text-lg text-primaryHover">Antar Kurir (Delivery)</h4>
-              <p className="text-[11px] text-gray-500 font-light mt-1 max-w-[210px] leading-relaxed">
-                Kurir Rengganis siap antar dawet lezat dingin langsung ke depan pintu Anda.
-              </p>
-            </div>
-            <div className="text-3xl bg-primary/10 w-14 h-14 rounded-2xl flex items-center justify-center shadow-inner shrink-0 relative z-10">
-              🛵
+            <div className="text-left relative z-10 flex flex-col h-full justify-between">
+              <div>
+                <span className="bg-primary/10 text-primary border border-primary/10 px-1.5 sm:px-2.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold uppercase tracking-wider mb-1 inline-block">
+                  Delivery
+                </span>
+                <h4 className="font-serif font-black text-xs sm:text-base text-primaryHover leading-tight">Antar Kurir</h4>
+                <p className="text-[9px] sm:text-[11px] text-gray-500 font-light mt-0.5 leading-tight">
+                  Kirim lezat segar ke depan pintu Anda.
+                </p>
+              </div>
+              <div className="text-xl sm:text-2xl bg-primary/10 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shadow-inner self-end mt-2">
+                🛵
+              </div>
             </div>
           </div>
         </div>
@@ -529,7 +540,7 @@ export default function Home() {
               <p className="text-sm text-gray-500 font-light mt-1">Sajian dawet segar dengan bahan premium, dibuat segar setiap hari.</p>
             </div>
             
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6">
+            <div className="grid grid-cols-1 gap-4">
               {products.filter(p => p.isAvailable).map((product) => {
                 const foundItem = activeCart.find(item => item.product.id === product.id);
                 const activeQty = foundItem ? foundItem.quantity : 0;
