@@ -211,73 +211,74 @@ export default function Home() {
         </div>
       )}
 
-      {/* IMMERSIVE EDGE-TO-EDGE HERO BANNER SLIDER (Absolute Top - Gojek & Fore Style) */}
-      <section className="relative w-full aspect-[2.1/1] sm:aspect-[2.4/1] min-h-[260px] max-h-[520px] overflow-hidden shadow-lg bg-white group">
-        {/* Transparent Gradient Overlaid Header Navigation */}
-        <div className="absolute top-0 left-0 right-0 z-30 bg-gradient-to-b from-black/80 via-black/30 to-transparent pt-6 pb-12 px-6">
-          {/* Real Batik artwork accent line at the very top */}
-          <div className="absolute top-0 left-0 right-0 h-2 bg-repeat-x opacity-95 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
-          
-          <div className="max-w-6xl mx-auto">
-            {/* Compact Info Bar */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] sm:text-[11px] opacity-75 border-b border-white/10 pb-3 mb-3 font-light text-white">
-              <span className="flex items-center gap-1">
-                📍 <strong className="font-semibold text-gold">Outlet:</strong> {branding.address}
-              </span>
-              <span className="flex items-center gap-1">
-                🕒 <strong className="font-semibold text-gold">Buka:</strong> {branding.hours} WIB
-              </span>
-            </div>
+      {/* COMPACT TOP NAVIGATION BAR (Separated from banner - no overlap) */}
+      <nav className="bg-primary relative overflow-hidden">
+        {/* Batik accent line */}
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-repeat-x opacity-90 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
+        <div className="absolute inset-0 opacity-[0.03] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+        
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-3 relative z-10">
+          {/* Outlet Info - Compact single line */}
+          <div className="flex justify-center sm:justify-between items-center gap-3 text-[10px] sm:text-[11px] text-white/60 font-light mb-2.5 pb-2.5 border-b border-white/10">
+            <span className="flex items-center gap-1">
+              📍 <strong className="font-semibold text-gold/80">Outlet:</strong> {branding.address}
+            </span>
+            <span className="hidden sm:flex items-center gap-1">
+              🕒 <strong className="font-semibold text-gold/80">Buka:</strong> {branding.hours} WIB
+            </span>
+          </div>
 
-            {/* Navigation Row */}
-            <div className="flex justify-between items-center py-1">
-              <Link href="/">
-                <div className="flex items-center gap-3.5 cursor-pointer">
-                  {branding.logoImageUrl ? (
-                    <div className="w-9 h-9 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
-                      <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
-                    </div>
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow shrink-0">
-                      {branding.logoLetter}
-                    </div>
-                  )}
-                  <span className="font-serif font-black text-lg sm:text-2xl text-gold tracking-wide drop-shadow-sm">
-                    {branding.logoText}
-                  </span>
-                </div>
-              </Link>
-              
-              <div className="flex items-center gap-3 text-xs sm:text-sm font-semibold">
-                {member ? (
-                  <>
-                    <span className="text-white/95 hidden sm:inline font-medium">Rahayu, <strong className="text-gold font-bold">{member.name}</strong></span>
-                    <Link href="/riwayat-order">
-                      <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10 shadow-sm">
-                        Riwayat & Saldo
-                      </span>
-                    </Link>
-                    <button onClick={handleLogout} className="text-red-300 hover:text-red-400 font-bold bg-red-950/40 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-red-900/30">
-                      Keluar
-                    </button>
-                  </>
+          {/* Main Nav Row: Logo left, actions right */}
+          <div className="flex justify-between items-center">
+            <Link href="/">
+              <div className="flex items-center gap-2.5 cursor-pointer">
+                {branding.logoImageUrl ? (
+                  <div className="w-8 h-8 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
+                    <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
+                  </div>
                 ) : (
-                  <>
-                    <Link href="/membership/login">
-                      <span className="text-white/90 hover:text-gold transition-colors cursor-pointer px-2 drop-shadow-sm font-medium">Masuk</span>
-                    </Link>
-                    <Link href="/membership/daftar">
-                      <span className="bg-gold text-primary px-4.5 py-2.5 rounded-xl hover:bg-goldHover shadow-lg shadow-gold/25 hover:scale-105 transition-all cursor-pointer text-xs sm:text-sm font-bold">
-                        Daftar Member
-                      </span>
-                    </Link>
-                  </>
+                  <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow shrink-0 text-sm">
+                    {branding.logoLetter}
+                  </div>
                 )}
+                <span className="font-serif font-black text-base sm:text-xl text-gold tracking-wide">
+                  {branding.logoText}
+                </span>
               </div>
+            </Link>
+            
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              {member ? (
+                <>
+                  <span className="text-white/80 hidden sm:inline font-medium text-[11px]">Kak <strong className="text-gold">{member.name}</strong></span>
+                  <Link href="/riwayat-order">
+                    <span className="text-gold hover:text-white transition-colors cursor-pointer bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 text-[11px]">
+                      Riwayat
+                    </span>
+                  </Link>
+                  <button onClick={handleLogout} className="text-red-300 hover:text-red-200 font-bold bg-red-900/40 px-3 py-1.5 rounded-lg border border-red-900/20 text-[11px]">
+                    Keluar
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link href="/membership/login">
+                    <span className="text-white/80 hover:text-gold transition-colors cursor-pointer px-2 py-1.5 text-[11px] font-medium">Masuk</span>
+                  </Link>
+                  <Link href="/membership/daftar">
+                    <span className="bg-gold text-primary px-3.5 py-1.5 rounded-lg hover:bg-goldHover shadow-md shadow-gold/20 hover:scale-105 transition-all cursor-pointer text-[11px] font-bold">
+                      Daftar Member
+                    </span>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
+      </nav>
 
+      {/* CLEAN EDGE-TO-EDGE HERO BANNER SLIDER (No overlay - pure image) */}
+      <section className="relative w-full aspect-[2.1/1] sm:aspect-[2.4/1] min-h-[220px] max-h-[520px] overflow-hidden bg-white group">
         {/* Carousel Slider Core */}
         {allSlides.length > 0 ? (
           <div className="w-full h-full relative">
@@ -299,7 +300,6 @@ export default function Home() {
                   }`}
                 >
                   {isMaster ? (
-                    // Master Banner: Show full illustration with native typography beautifully and fungsional!
                     <div className="relative w-full h-full">
                       <Image 
                         src={banner.imageUrl} 
@@ -311,7 +311,6 @@ export default function Home() {
                       />
                     </div>
                   ) : (
-                    // Standard Promo Banners: Clean image, optional text overlay
                     <>
                       <Image 
                         src={banner.imageUrl} 
@@ -324,28 +323,28 @@ export default function Home() {
                       {/* Text Info - Only show if there's actual text content */}
                       {(banner.title || banner.subtitle || banner.tag || banner.couponCode) && (
                         <>
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
-                          <div className="absolute bottom-16 left-6 right-6 md:left-14 md:right-14 z-20 text-white animate-in fade-in slide-in-from-bottom-4 duration-500">
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                          <div className="absolute bottom-8 sm:bottom-12 left-5 right-5 md:left-14 md:right-14 z-20 text-white">
                             {banner.tag && (
-                              <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3.5 py-1.5 rounded-lg uppercase tracking-widest mb-3 inline-block shadow-sm">
+                              <span className="bg-gold text-primary font-black text-[9px] sm:text-[10px] px-3 py-1 rounded-lg uppercase tracking-widest mb-2 inline-block shadow-sm">
                                 {banner.tag}
                               </span>
                             )}
                             {banner.title && (
-                              <h3 className="text-xl sm:text-3xl md:text-4xl font-serif font-bold mb-2 leading-tight">{banner.title}</h3>
+                              <h3 className="text-lg sm:text-3xl md:text-4xl font-serif font-bold mb-1 leading-tight">{banner.title}</h3>
                             )}
                             {banner.subtitle && (
-                              <p className="text-xs sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2 leading-relaxed">
+                              <p className="text-[11px] sm:text-sm text-gray-200 font-light max-w-xl line-clamp-2 leading-relaxed">
                                 {banner.subtitle}
                               </p>
                             )}
                             {banner.couponCode && (
-                              <div className="mt-4 flex items-center gap-2">
+                              <div className="mt-3 flex items-center gap-2">
                                 <span className="text-[10px] font-bold text-gold uppercase bg-gold/10 px-2.5 py-1 rounded-md border border-gold/30">
                                   Kode: {banner.couponCode}
                                 </span>
-                                <span className="text-[10px] text-gray-300 font-medium group-hover:underline">
-                                  Klik untuk klaim kupon otomatis &rarr;
+                                <span className="text-[10px] text-gray-300 font-medium">
+                                  Klik untuk klaim &rarr;
                                 </span>
                               </div>
                             )}
@@ -358,28 +357,28 @@ export default function Home() {
               );
             })}
 
-            {/* Nav Controls */}
+            {/* Nav Controls - Desktop hover only */}
             <button 
               onClick={(e) => { e.stopPropagation(); handlePrevSlide(); }}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/20 hover:bg-black/50 text-white flex items-center justify-center z-30 transition-all font-bold opacity-0 group-hover:opacity-100"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/20 hover:bg-black/50 text-white flex items-center justify-center z-30 transition-all font-bold opacity-0 group-hover:opacity-100"
             >
               &larr;
             </button>
             <button 
               onClick={(e) => { e.stopPropagation(); handleNextSlide(); }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/20 hover:bg-black/50 text-white flex items-center justify-center z-30 transition-all font-bold opacity-0 group-hover:opacity-100"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/20 hover:bg-black/50 text-white flex items-center justify-center z-30 transition-all font-bold opacity-0 group-hover:opacity-100"
             >
               &rarr;
             </button>
 
-            {/* Slide Indicators */}
-            <div className="absolute bottom-16 right-6 z-30 flex gap-2">
+            {/* Slide Indicators - Bottom center */}
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex gap-1.5 bg-black/20 backdrop-blur-sm px-3 py-1.5 rounded-full">
               {allSlides.map((_, index) => (
                 <button
                   key={index}
                   onClick={(e) => { e.stopPropagation(); setActiveSlide(index); }}
-                  className={`h-2 rounded-full transition-all ${
-                    activeSlide === index ? 'bg-gold w-6 shadow' : 'bg-white/40 w-2'
+                  className={`h-1.5 rounded-full transition-all ${
+                    activeSlide === index ? 'bg-gold w-5' : 'bg-white/50 w-1.5'
                   }`}
                 />
               ))}
@@ -392,47 +391,56 @@ export default function Home() {
         )}
       </section>
 
-      {/* FLOATING WELCOME & WALLET ACCOUNT CARD (Overlapping bottom of banner by -mt-12) */}
-      <section className="relative z-20 max-w-5xl mx-auto -mt-10 sm:-mt-14 px-6 mb-8">
-        <div className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-xl border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6 transition-all hover:shadow-2xl">
-          {member ? (
-            /* Logged-In Member Welcome Card */
-            <>
+      {/* PREMIUM MEMBERSHIP / WELCOME CARD (Overlapping bottom of banner) */}
+      <section className="relative z-20 max-w-5xl mx-auto -mt-8 sm:-mt-12 px-4 sm:px-6 mb-8">
+        {member ? (
+          /* Logged-In Member — Premium Green Card */
+          <div className="bg-gradient-to-br from-primary via-[#1a6b38] to-primaryHover rounded-[1.75rem] p-5 sm:p-7 shadow-2xl shadow-primary/30 border border-white/10 relative overflow-hidden">
+            {/* Batik texture overlay */}
+            <div className="absolute inset-0 opacity-[0.04] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+            {/* Subtle glow */}
+            <div className="absolute -top-20 -right-20 w-60 h-60 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
+            
+            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
               <div className="flex items-center gap-4 text-left">
-                <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center text-2xl shadow-inner border border-primary/20 shrink-0">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-2xl shadow-inner border border-white/10 shrink-0">
                   🥤
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider block">Membership Rengganis</span>
-                  <h3 className="font-serif font-black text-xl text-primaryHover mt-0.5">Rahayu, Kak {member.name}!</h3>
-                  <p className="text-xs text-gray-500 font-light mt-1">Terima kasih atas kecintaan Anda pada kesegaran tradisi kami.</p>
+                  <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Member Rengganis</span>
+                  <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Rahayu, Kak {member.name}!</h3>
+                  <p className="text-[11px] text-white/60 font-light mt-0.5">Terima kasih atas kecintaan Anda pada tradisi kami.</p>
                 </div>
               </div>
               
-              <div className="w-full md:w-auto bg-primary/5 border border-primary/10 rounded-2xl p-4 flex items-center justify-between sm:justify-start gap-6 shrink-0">
+              <div className="w-full md:w-auto bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4 flex items-center justify-between sm:justify-start gap-5 shrink-0">
                 <div className="text-left">
-                  <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">Saldo Rengganis Wallet</span>
-                  <span className="font-serif font-black text-lg text-primary block mt-0.5">Rp {(member.balance || 0).toLocaleString('id-ID')}</span>
+                  <span className="text-[9px] text-white/50 font-bold uppercase tracking-wider block">Rengganis Wallet</span>
+                  <span className="font-serif font-black text-lg text-gold block mt-0.5">Rp {(member.balance || 0).toLocaleString('id-ID')}</span>
                 </div>
-                {/* Instant Top-Up CTA */}
                 <Link href="/riwayat-order">
-                  <button className="bg-primary hover:bg-[#144d2d] active:scale-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow shadow-primary/25 shrink-0">
-                    + Top-Up Saldo 🪙
+                  <button className="bg-gold hover:bg-goldHover active:scale-95 text-primary text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-gold/30 shrink-0">
+                    + Top-Up 🪙
                   </button>
                 </Link>
               </div>
-            </>
-          ) : (
-            /* Guest / Unregistered Welcome Card */
-            <>
+            </div>
+          </div>
+        ) : (
+          /* Guest — Elegant Welcome Card */
+          <div className="bg-white rounded-[1.75rem] p-5 sm:p-7 shadow-xl border border-gray-100 relative overflow-hidden">
+            {/* Decorative accent */}
+            <div className="absolute -top-10 -right-10 w-40 h-40 bg-gold/5 rounded-full blur-2xl pointer-events-none"></div>
+            
+            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
               <div className="flex items-center gap-4 text-left">
-                <div className="w-14 h-14 rounded-full bg-gold/10 flex items-center justify-center text-2xl shadow-inner border border-gold/20 shrink-0">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gold/10 flex items-center justify-center text-2xl shadow-inner border border-gold/15 shrink-0">
                   ✨
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider block">Selamat Datang</span>
-                  <h3 className="font-serif font-black text-xl text-primaryHover mt-0.5">Dawet No.1 Asli Surabaya</h3>
-                  <p className="text-xs text-gray-500 font-light mt-1">Nikmati kemudahan pesan-antar & kumpulkan cashback point melimpah.</p>
+                  <h3 className="font-serif font-black text-lg sm:text-xl text-primaryHover mt-0.5">Dawet No.1 Asli Surabaya</h3>
+                  <p className="text-[11px] text-gray-500 font-light mt-0.5">Pesan-antar mudah & kumpulkan cashback point.</p>
                 </div>
               </div>
               
@@ -443,14 +451,14 @@ export default function Home() {
                   </button>
                 </Link>
                 <Link href="/membership/daftar" className="flex-1 md:flex-none">
-                  <button className="w-full bg-primary hover:bg-[#144d2d] text-white text-xs font-bold px-5 py-3.5 rounded-xl transition-all shadow-md shadow-primary/20">
+                  <button className="w-full bg-primary hover:bg-[#144d2d] text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-primary/20">
                     Daftar Member 🚀
                   </button>
                 </Link>
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* QUICK ORDER OPTIONS SECTION (Ambil Sendiri / Kirim Kurir cards - Fore Style) */}
@@ -461,7 +469,8 @@ export default function Home() {
             onClick={() => {
               const el = document.getElementById('katalog-menu');
               if (el) el.scrollIntoView({ behavior: 'smooth' });
-              showToast('🛍️ Mode "Ambil Sendiri" dipilih! Halaman diarahkan langsung ke menu katalog kami.');
+              setToastMessage('🛍️ Mode "Ambil Sendiri" dipilih! Halaman diarahkan langsung ke menu katalog kami.');
+              setTimeout(() => setToastMessage(null), 4000);
             }}
             className="bg-white rounded-3xl p-6 border-2 border-gold/20 hover:border-gold/60 cursor-pointer shadow-md transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4 overflow-hidden relative"
           >
@@ -486,7 +495,8 @@ export default function Home() {
             onClick={() => {
               const el = document.getElementById('katalog-menu');
               if (el) el.scrollIntoView({ behavior: 'smooth' });
-              showToast('🛵 Mode "Kirim Kurir" dipilih! Silakan pilih menu Rengganis kesukaan Anda.');
+              setToastMessage('🛵 Mode "Kirim Kurir" dipilih! Silakan pilih menu Rengganis kesukaan Anda.');
+              setTimeout(() => setToastMessage(null), 4000);
             }}
             className="bg-white rounded-3xl p-6 border-2 border-primary/20 hover:border-primary/60 cursor-pointer shadow-md transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4 overflow-hidden relative"
           >
