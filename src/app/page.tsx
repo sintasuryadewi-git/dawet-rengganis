@@ -323,7 +323,7 @@ export default function Home() {
       </nav>
 
       {/* CLEAN EDGE-TO-EDGE HERO BANNER SLIDER (No overlay - pure image) */}
-      <section className="relative w-full aspect-[1024/675] md:aspect-[2.4/1] min-h-[220px] max-h-[520px] overflow-hidden bg-white group">
+      <section className="relative w-full aspect-[1924/809] max-h-[520px] overflow-hidden bg-white group">
         {/* Carousel Slider Core */}
         {allSlides.length > 0 ? (
           <div className="w-full h-full relative">
@@ -350,7 +350,7 @@ export default function Home() {
                         src={banner.imageUrl} 
                         alt="Dawet Rengganis" 
                         fill 
-                        className="object-fill"
+                        className="object-cover"
                         priority
                         unoptimized
                       />
@@ -361,7 +361,7 @@ export default function Home() {
                         src={banner.imageUrl} 
                         alt={banner.title} 
                         fill 
-                        className="object-fill transition-transform duration-700"
+                        className="object-cover transition-transform duration-700"
                         unoptimized
                       />
                       
