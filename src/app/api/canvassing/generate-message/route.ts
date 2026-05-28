@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { leadId, campaignType } = body;
+    const { leadId, campaignType, customBrief } = body;
 
     if (!leadId || !campaignType) {
       return NextResponse.json(
@@ -115,6 +115,10 @@ Jika Kakak tertarik, kami dengan senang hati mengirimkan proposal resmi serta pa
 Boleh kami minta alamat pengiriman testernya, Kak? Terima kasih! 🙏✨`;
     }
 
+    if (customBrief) {
+      generatedText += `\n\n*(Catatan Kustom Admin: ${customBrief})*`;
+    }
+
     // Connect to Gemini API here if process.env.GEMINI_API_KEY is configured
     if (process.env.GEMINI_API_KEY) {
       try {
@@ -136,8 +140,8 @@ Here is the lead information:
 - Name: ${lead.name}
 - Category: ${categoryNames[lead.category] || lead.category}
 - City: ${lead.city}
-- Notes about lead: ${lead.notes || 'None'}
 - Campaign target type: ${campaignType}
+${customBrief ? `- IMPORTANT CUSTOM BRIEF / EXTRA INSTRUCTIONS FROM ADMIN: ${customBrief}\n(You must strictly incorporate this custom brief into the sales copywriting!)` : ''}
 
 Brand information:
 - Brand name: Dawet Rengganis

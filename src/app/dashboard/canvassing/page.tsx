@@ -25,6 +25,7 @@ export default function CanvassingDashboard() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [customBrief, setCustomBrief] = useState('');
 
   // Fetch leads
   const fetchLeads = async () => {
@@ -59,6 +60,7 @@ export default function CanvassingDashboard() {
         setCampaignType('default_outreach');
       }
       setGeneratedMessage('');
+      setCustomBrief('');
     }
   }, [selectedLead]);
 
@@ -94,7 +96,7 @@ export default function CanvassingDashboard() {
       const res = await fetch('/api/canvassing/generate-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ leadId: selectedLead.id, campaignType })
+        body: JSON.stringify({ leadId: selectedLead.id, campaignType, customBrief })
       });
       const data = await res.json();
       if (data.success) {
@@ -189,6 +191,25 @@ export default function CanvassingDashboard() {
     }
 
     triggerToast('WhatsApp Web berhasil dibuka. Status prospek diubah menjadi Hubungi.');
+  };
+
+  // Send Instagram DM
+  const sendInstagramDM = async () => {
+    if (!selectedLead || !selectedLead.instagram) return;
+    
+    // Copy the generated message to clipboard
+    navigator.clipboard.writeText(generatedMessage || 'Halo!');
+
+    // Open Instagram profile
+    const igUrl = `https://instagram.com/${selectedLead.instagram}`;
+    window.open(igUrl, '_blank');
+
+    // Update status to contacted asynchronously in the background
+    if (selectedLead.status === 'new') {
+      handleUpdateStatus(selectedLead.id, 'contacted').catch(err => console.error(err));
+    }
+
+    triggerToast('Pesan disalin! Silakan klik tombol Message di profil Instagram prospek dan tempel (paste) pesannya.');
   };
 
   // Calculations for stats
@@ -564,6 +585,17 @@ export default function CanvassingDashboard() {
                       </select>
                     </div>
 
+                    <div>
+                      <label className="text-[10px] font-semibold text-gray-500 block mb-1">Brief Tambahan untuk AI (Instruksi Kustom)</label>
+                      <textarea
+                        rows={2}
+                        value={customBrief}
+                        onChange={(e) => setCustomBrief(e.target.value)}
+                        placeholder="Contoh: Beri diskon khusus 15%, sebutkan nama Owner Ibu Sinta, atau tekankan tanpa pengawet..."
+                        className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-gold resize-none"
+                      />
+                    </div>
+
                     {generating ? (
                       <div className="bg-gray-50 rounded-3xl p-8 border border-dashed border-gray-200 text-center flex flex-col items-center justify-center gap-3">
                         <div className="w-8 h-8 rounded-full border-4 border-gold/20 border-t-gold animate-spin"></div>
@@ -619,6 +651,19 @@ export default function CanvassingDashboard() {
                 >
                   <span>💬</span> Kirim via WhatsApp Web
                 </button>
+                {selectedLead.instagram && (
+                  <button
+                    onClick={sendInstagramDM}
+                    disabled={!generatedMessage}
+                    className={`font-bold py-3.5 px-4 rounded-2xl transition-all shadow-md flex items-center justify-center gap-2 text-xs ${
+                      generatedMessage 
+                        ? 'bg-purple-600 hover:bg-purple-700 text-white cursor-pointer' 
+                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    }`}
+                  >
+                    <span>📸</span> Salin & IG DM
+                  </button>
+                )}
               </div>
 
             </div>
