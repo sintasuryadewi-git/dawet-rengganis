@@ -103,14 +103,28 @@ export default function Home() {
         setProducts(customEvent.detail);
       }
     };
+
+    const handleBrandingSynced = () => {
+      const brand = db.getBranding();
+      if (brand) setBranding(brand);
+    };
+
+    const handleBannersSynced = () => {
+      const banners = db.getPromoBanners();
+      setPromoBanners(banners);
+    };
     
     if (typeof window !== 'undefined') {
       window.addEventListener('rengganis_products_synced', handleProductsSynced);
+      window.addEventListener('rengganis_branding_synced', handleBrandingSynced);
+      window.addEventListener('rengganis_banners_synced', handleBannersSynced);
     }
     
     return () => {
       if (typeof window !== 'undefined') {
         window.removeEventListener('rengganis_products_synced', handleProductsSynced);
+        window.removeEventListener('rengganis_branding_synced', handleBrandingSynced);
+        window.removeEventListener('rengganis_banners_synced', handleBannersSynced);
       }
     };
   }, []);
@@ -429,36 +443,38 @@ export default function Home() {
             </div>
           </div>
         ) : (
-          /* Guest — Elegant Welcome Card */
-          <div className="bg-white rounded-[1.75rem] p-5 sm:p-7 shadow-xl border border-gray-100 relative overflow-hidden">
-            {/* Decorative accent */}
-            <div className="absolute -top-10 -right-10 w-40 h-40 bg-gold/5 rounded-full blur-2xl pointer-events-none"></div>
+          /* Guest — Premium Green Welcome Card */
+          <div className="bg-gradient-to-br from-primary via-[#1a6b38] to-primaryHover rounded-[1.75rem] p-5 sm:p-7 shadow-2xl shadow-primary/30 border border-white/10 relative overflow-hidden">
+            {/* Batik texture overlay */}
+            <div className="absolute inset-0 opacity-[0.04] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+            {/* Subtle glow */}
+            <div className="absolute -top-20 -right-20 w-60 h-60 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
             
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
               <div className="flex items-center gap-4 text-left">
-                {/* Brand Logo in Welcome Card instead of star icon */}
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden relative border border-gold/25 shadow-inner shrink-0 flex items-center justify-center bg-white">
+                {/* Brand Logo Glassmorphism in Welcome Card */}
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden relative border border-white/15 shadow-inner shrink-0 flex items-center justify-center bg-white/15 backdrop-blur-sm">
                   {branding.logoImageUrl ? (
                     <Image src={branding.logoImageUrl} alt="Logo Rengganis" fill className="object-cover" unoptimized />
                   ) : (
-                    <span className="text-primary font-black font-serif text-lg sm:text-xl">{branding.logoLetter}</span>
+                    <span className="text-white font-black font-serif text-lg sm:text-xl">{branding.logoLetter}</span>
                   )}
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider block">Selamat Datang</span>
-                  <h3 className="font-serif font-black text-lg sm:text-xl text-primaryHover mt-0.5">Dawet No.1 Asli Surabaya</h3>
-                  <p className="text-[11px] text-gray-500 font-light mt-0.5">Pesan-antar mudah & kumpulkan cashback point.</p>
+                  <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Selamat Datang</span>
+                  <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Dawet No.1 Asli Surabaya</h3>
+                  <p className="text-[11px] text-white/60 font-light mt-0.5">Pesan-antar mudah & kumpulkan cashback point.</p>
                 </div>
               </div>
               
               <div className="w-full md:w-auto flex gap-2 shrink-0">
                 <Link href="/membership/login" className="flex-1 md:flex-none">
-                  <button className="w-full bg-white hover:bg-gray-50 text-primary border-2 border-primary text-xs font-bold px-5 py-3 rounded-xl transition-all">
+                  <button className="w-full bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/20 text-xs font-bold px-5 py-3 rounded-xl transition-all backdrop-blur-sm">
                     Masuk
                   </button>
                 </Link>
                 <Link href="/membership/daftar" className="flex-1 md:flex-none">
-                  <button className="w-full bg-primary hover:bg-[#144d2d] text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-primary/20">
+                  <button className="w-full bg-gold hover:bg-goldHover active:scale-95 text-primary text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-lg shadow-gold/30">
                     Daftar Member 🚀
                   </button>
                 </Link>

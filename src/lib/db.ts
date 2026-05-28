@@ -322,6 +322,61 @@ const hasSupabase = () => {
   );
 };
 
+// Utility to upload base64 images to Supabase Storage public bucket 'nota-struk'
+export async function uploadToSupabaseStorage(base64OrFile: string, folder: string = 'uploads'): Promise<string> {
+  if (!hasSupabase()) return base64OrFile;
+
+  try {
+    if (base64OrFile.startsWith('http://') || base64OrFile.startsWith('https://')) {
+      return base64OrFile;
+    }
+
+    if (!base64OrFile.startsWith('data:')) {
+      return base64OrFile;
+    }
+
+    const matches = base64OrFile.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-+.]+);base64,(.*)$/);
+    if (!matches || matches.length !== 3) {
+      return base64OrFile;
+    }
+
+    const mimeType = matches[1];
+    const base64Data = matches[2];
+    
+    const byteCharacters = atob(base64Data);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: mimeType });
+
+    const fileExt = mimeType.split('/')[1] || 'png';
+    const fileName = `${folder}/${Date.now()}-${Math.random().toString(36).substring(2, 11)}.${fileExt}`;
+
+    const { data, error } = await supabase.storage
+      .from('nota-struk')
+      .upload(fileName, blob, {
+        contentType: mimeType,
+        cacheControl: '3600',
+        upsert: true
+      });
+
+    if (error) {
+      console.error('[Supabase Storage Upload Error]', error);
+      return base64OrFile;
+    }
+
+    const publicUrl = `${supabaseUrl}/storage/v1/object/public/nota-struk/${fileName}`;
+    console.log('[Supabase Storage Upload Success] Public URL:', publicUrl);
+    return publicUrl;
+  } catch (err) {
+    console.error('[Supabase Storage Upload Exception]', err);
+    return base64OrFile;
+  }
+}
+
+
 // Helper for LocalStorage fallback
 const getStorage = <T>(key: string, defaultValue: T): T => {
   if (typeof window === 'undefined') return defaultValue;
@@ -396,6 +451,12 @@ export const db = {
   },
  
   async updateProduct(updated: Product): Promise<void> {
+    // 1. Upload base64 image if any to Supabase Storage and get public URL
+    if (updated.imageUrl && updated.imageUrl.startsWith('data:')) {
+      const publicUrl = await uploadToSupabaseStorage(updated.imageUrl, 'products');
+      updated.imageUrl = publicUrl;
+    }
+
     // Write instantly to Cache for 0ms local response!
     const products = await this.getProducts();
     const index = products.findIndex(p => p.id === updated.id);
@@ -718,19 +779,160 @@ export const db = {
     if (brand.qrisImageUrl === undefined) {
       brand.qrisImageUrl = DEFAULT_BRANDING.qrisImageUrl;
     }
+    
+    // Background SWR sync for branding
+    if (hasSupabase()) {
+      supabase
+        .from('store_settings')
+        .select('*')
+        .eq('id', 1)
+        .single()
+        .then(({ data, error }) => {
+          if (!error && data) {
+            const mapped: BrandingSettings = {
+              logoText: data.logo_text,
+              logoLetter: data.logo_letter,
+              logoImageUrl: data.logo_image_url || '',
+              address: data.address,
+              hours: data.hours,
+              qrisImageUrl: data.qris_image_url || '',
+              bankAccounts: data.bank_accounts || []
+            };
+            if (JSON.stringify(mapped) !== JSON.stringify(brand)) {
+              setStorage('rengganis_branding', mapped);
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('rengganis_branding_synced'));
+              }
+            }
+          }
+        })
+        .catch(err => console.error('[Supabase store_settings Sync Background Error]', err));
+    }
+    
     return brand;
   },
   
-  saveBranding(settings: BrandingSettings): void {
+  async saveBranding(settings: BrandingSettings): Promise<void> {
+    // 1. Write instantly to Local Cache
     setStorage('rengganis_branding', settings);
+    
+    // 2. Upload any base64 images to Supabase Storage in background & update DB
+    if (hasSupabase()) {
+      let updatedSettings = { ...settings };
+      let changed = false;
+      
+      if (settings.logoImageUrl && settings.logoImageUrl.startsWith('data:')) {
+        const publicUrl = await uploadToSupabaseStorage(settings.logoImageUrl, 'logo');
+        updatedSettings.logoImageUrl = publicUrl;
+        changed = true;
+      }
+      
+      if (settings.qrisImageUrl && settings.qrisImageUrl.startsWith('data:')) {
+        const publicUrl = await uploadToSupabaseStorage(settings.qrisImageUrl, 'qris');
+        updatedSettings.qrisImageUrl = publicUrl;
+        changed = true;
+      }
+      
+      if (changed) {
+        setStorage('rengganis_branding', updatedSettings);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('rengganis_branding_synced'));
+        }
+      }
+      
+      supabase
+        .from('store_settings')
+        .upsert({
+          id: 1,
+          logo_text: updatedSettings.logoText,
+          logo_letter: updatedSettings.logoLetter,
+          logo_image_url: updatedSettings.logoImageUrl || '',
+          address: updatedSettings.address,
+          hours: updatedSettings.hours,
+          qris_image_url: updatedSettings.qrisImageUrl || '',
+          bank_accounts: updatedSettings.bankAccounts || []
+        })
+        .then(({ error }) => {
+          if (error) console.error('[Supabase store_settings Save Error]', error);
+          else console.log('[Supabase store_settings Success] Branding saved.');
+        })
+        .catch(err => console.error('[Supabase store_settings Save Exception]', err));
+    }
   },
   
   getPromoBanners(): PromoBanner[] {
-    return getStorage<PromoBanner[]>('rengganis_banners', DEFAULT_BANNERS);
+    const banners = getStorage<PromoBanner[]>('rengganis_banners', DEFAULT_BANNERS);
+    
+    // Background SWR sync for banners
+    if (hasSupabase()) {
+      supabase
+        .from('promo_banners')
+        .select('*')
+        .order('id', { ascending: true })
+        .then(({ data, error }) => {
+          if (!error && data && data.length > 0) {
+            const mapped: PromoBanner[] = data.map(b => ({
+              id: b.id,
+              title: b.title,
+              subtitle: b.subtitle,
+              imageUrl: b.image_url,
+              tag: b.tag,
+              couponCode: b.coupon_code || ''
+            }));
+            if (JSON.stringify(mapped) !== JSON.stringify(banners)) {
+              setStorage('rengganis_banners', mapped);
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('rengganis_banners_synced'));
+              }
+            }
+          }
+        })
+        .catch(err => console.error('[Supabase Banners Sync Background Error]', err));
+    }
+    
+    return banners;
   },
   
-  savePromoBanners(banners: PromoBanner[]): void {
+  async savePromoBanners(banners: PromoBanner[]): Promise<void> {
     setStorage('rengganis_banners', banners);
+    
+    if (hasSupabase()) {
+      // 1. Upload base64 images in background
+      const uploadedBanners = await Promise.all(
+        banners.map(async (banner) => {
+          if (banner.imageUrl && banner.imageUrl.startsWith('data:')) {
+            const publicUrl = await uploadToSupabaseStorage(banner.imageUrl, 'banners');
+            return { ...banner, imageUrl: publicUrl };
+          }
+          return banner;
+        })
+      );
+      
+      setStorage('rengganis_banners', uploadedBanners);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('rengganis_banners_synced'));
+      }
+      
+      // 2. Clear old banners and insert new ones
+      supabase
+        .from('promo_banners')
+        .delete()
+        .neq('id', 0) // delete all rows
+        .then(async () => {
+          const insertData = uploadedBanners.map(b => ({
+            id: b.id,
+            title: b.title,
+            subtitle: b.subtitle,
+            image_url: b.imageUrl,
+            tag: b.tag,
+            coupon_code: b.couponCode || ''
+          }));
+          const { error } = await supabase.from('promo_banners').insert(insertData);
+          if (error) console.error('[Supabase promo_banners Insert Error]', error);
+          else console.log('[Supabase promo_banners Success] Promo Banners saved.');
+        })
+        .catch(err => console.error('[Supabase promo_banners Save Exception]', err));
+    }
   },
 
   // Active Session Mock (Auth)
