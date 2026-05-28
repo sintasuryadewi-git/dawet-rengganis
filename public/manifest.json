@@ -25,8 +25,14 @@
     {
       "src": "/hero-banner.jpg",
       "type": "image/jpeg",
-      "sizes": "1000x667",
+      "sizes": "1024x675",
       "form_factor": "wide"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "form_factor": "narrow"
     }
   ],
   "icons": [
