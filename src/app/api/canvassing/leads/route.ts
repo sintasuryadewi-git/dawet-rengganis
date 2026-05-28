@@ -48,29 +48,31 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const body = await request.json();
-    const { id, name, category, address, city, phone, instagram, email, status, notes, createdAt } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { success: false, error: 'Lead ID is required' },
-        { status: 400 }
-      );
-    }
-
-    const updatedLead = await db.updateLead({
-      id,
-      name,
-      category,
-      address,
-      city,
-      phone,
-      instagram,
-      email,
-      status,
-      notes,
-      createdAt: createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    });
+    const { id, name, category, address, city, phone, instagram, email, status, notes, phoneVerified, instagramVerified, createdAt } = body;
+ 
+     if (!id) {
+       return NextResponse.json(
+         { success: false, error: 'Lead ID is required' },
+         { status: 400 }
+       );
+     }
+ 
+     const updatedLead = await db.updateLead({
+       id,
+       name,
+       category,
+       address,
+       city,
+       phone,
+       instagram,
+       email,
+       status,
+       notes,
+       phoneVerified,
+       instagramVerified,
+       createdAt: createdAt || new Date().toISOString(),
+       updatedAt: new Date().toISOString()
+     });
 
     return NextResponse.json({ success: true, data: updatedLead });
   } catch (error: any) {

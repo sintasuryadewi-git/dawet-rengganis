@@ -26,6 +26,95 @@ export default function CanvassingDashboard() {
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [customBrief, setCustomBrief] = useState('');
+ 
+  // Contact Verification & Inline Edit States
+  const [isEditingContact, setIsEditingContact] = useState(false);
+  const [editPhone, setEditPhone] = useState('');
+  const [editInstagram, setEditInstagram] = useState('');
+
+  // Populate edit states when lead is selected
+  useEffect(() => {
+    if (selectedLead) {
+      setEditPhone(selectedLead.phone || '');
+      setEditInstagram(selectedLead.instagram || '');
+      setIsEditingContact(false);
+    }
+  }, [selectedLead]);
+
+  // Toggle Phone Verification status
+  const togglePhoneVerification = async () => {
+    if (!selectedLead) return;
+    const newStatus = !selectedLead.phoneVerified;
+    try {
+      const res = await fetch('/api/canvassing/leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...selectedLead, phoneVerified: newStatus })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLeads(prev => prev.map(l => l.id === selectedLead.id ? data.data : l));
+        setSelectedLead(data.data);
+        triggerToast(newStatus ? 'WhatsApp berhasil terverifikasi! ✅' : 'Verifikasi WhatsApp dicabut.');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerToast('Gagal mengubah status verifikasi WhatsApp.');
+    }
+  };
+
+  // Toggle Instagram Verification status
+  const toggleInstagramVerification = async () => {
+    if (!selectedLead) return;
+    const newStatus = !selectedLead.instagramVerified;
+    try {
+      const res = await fetch('/api/canvassing/leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...selectedLead, instagramVerified: newStatus })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLeads(prev => prev.map(l => l.id === selectedLead.id ? data.data : l));
+        setSelectedLead(data.data);
+        triggerToast(newStatus ? 'Instagram berhasil terverifikasi! 📸' : 'Verifikasi Instagram dicabut.');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerToast('Gagal mengubah status verifikasi Instagram.');
+    }
+  };
+
+  // Save Contact updates
+  const handleSaveContactEdit = async () => {
+    if (!selectedLead) return;
+    if (!editPhone.trim()) {
+      triggerToast('Nomor WhatsApp tidak boleh kosong!');
+      return;
+    }
+    
+    try {
+      const res = await fetch('/api/canvassing/leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...selectedLead,
+          phone: editPhone,
+          instagram: editInstagram
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLeads(prev => prev.map(l => l.id === selectedLead.id ? data.data : l));
+        setSelectedLead(data.data);
+        setIsEditingContact(false);
+        triggerToast('Kontak berhasil diperbarui! 💾');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerToast('Gagal menyimpan perubahan kontak.');
+    }
+  };
 
   // Fetch leads
   const fetchLeads = async () => {
@@ -465,12 +554,39 @@ export default function CanvassingDashboard() {
                       }}
                     >
                       <td className="py-4 pl-2 font-bold text-primary group-hover:text-goldHover">
-                        {lead.name}
-                        {lead.notes && (
-                          <span className="block text-[10px] font-normal text-gray-400 line-clamp-1 mt-0.5">
-                            {lead.notes}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{lead.name}</span>
+                          {lead.phoneVerified && (
+                            <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-600 px-1 py-0.2 rounded text-[8px] font-bold border border-emerald-200 uppercase tracking-wider scale-90 origin-left">
+                              WA ✓
+                            </span>
+                          )}
+                          {lead.instagramVerified && (
+                            <span className="inline-flex items-center gap-0.5 bg-purple-50 text-purple-600 px-1 py-0.2 rounded text-[8px] font-bold border border-purple-200 uppercase tracking-wider scale-90 origin-left">
+                              IG ✓
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-normal text-gray-400 mt-1">
+                          <span className="flex items-center gap-0.5">
+                            📞 {lead.phone}
+                            {lead.phoneVerified ? (
+                              <span className="text-emerald-500 font-bold" title="WhatsApp Terverifikasi">✓</span>
+                            ) : (
+                              <span className="text-amber-500 font-bold" title="Belum Terverifikasi">⚠️</span>
+                            )}
                           </span>
-                        )}
+                          {lead.instagram && (
+                            <span className="flex items-center gap-0.5">
+                              📸 @{lead.instagram}
+                              {lead.instagramVerified ? (
+                                <span className="text-purple-500 font-bold" title="Instagram Terverifikasi">✓</span>
+                              ) : (
+                                <span className="text-amber-500 font-bold" title="Belum Terverifikasi">⚠️</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4">
                         <span className="font-semibold text-gray-700">{getCategoryLabel(lead.category)}</span>
@@ -535,14 +651,158 @@ export default function CanvassingDashboard() {
                 
                 {/* Section 1: Profil Prospek */}
                 <div>
-                  <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Profil Prospek</h4>
-                  <div className="bg-gray-50 rounded-2xl p-4 space-y-2 text-xs">
-                    <div className="flex justify-between"><span className="text-gray-400">Kategori:</span> <span className="font-bold text-gray-700">{getCategoryLabel(selectedLead.category)}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-400">Kota Target:</span> <span className="font-bold text-gray-700">{selectedLead.city}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-400">WhatsApp:</span> <span className="font-bold text-primary">{selectedLead.phone}</span></div>
-                    {selectedLead.instagram && <div className="flex justify-between"><span className="text-gray-400">Instagram:</span> <span className="font-medium text-gray-600">@{selectedLead.instagram}</span></div>}
-                    {selectedLead.email && <div className="flex justify-between"><span className="text-gray-400">Email:</span> <span className="font-medium text-gray-600">{selectedLead.email}</span></div>}
-                    {selectedLead.address && <div className="pt-2 border-t border-gray-200/50 mt-1"><span className="text-gray-400 block mb-1">Alamat:</span> <span className="text-gray-600 leading-normal">{selectedLead.address}</span></div>}
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Profil & Verifikasi Kontak</h4>
+                    <button 
+                      onClick={() => {
+                        if (isEditingContact) {
+                          handleSaveContactEdit();
+                        } else {
+                          setIsEditingContact(true);
+                        }
+                      }}
+                      className="text-[10px] font-bold text-gold hover:text-goldHover bg-gold/10 hover:bg-gold/20 px-2.5 py-1 rounded-xl transition-all"
+                    >
+                      {isEditingContact ? '💾 Simpan' : '✏️ Edit Kontak'}
+                    </button>
+                  </div>
+                  
+                  <div className="bg-gray-50 rounded-3xl p-4 space-y-3.5 text-xs border border-gray-200/40">
+                    <div className="flex justify-between items-center"><span className="text-gray-400">Kategori:</span> <span className="font-bold text-gray-700">{getCategoryLabel(selectedLead.category)}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-gray-400">Kota Target:</span> <span className="font-bold text-gray-700">{selectedLead.city}</span></div>
+                    
+                    {/* Phone / WA Field */}
+                    <div className="pt-2 border-t border-gray-100">
+                      {isEditingContact ? (
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-gray-400">WhatsApp / Telepon</label>
+                          <input 
+                            type="text"
+                            value={editPhone}
+                            onChange={(e) => setEditPhone(e.target.value)}
+                            className="w-full bg-white border border-gray-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div>
+                            <span className="text-gray-400 block mb-0.5">WhatsApp / Telepon:</span>
+                            <span className="font-bold text-primary text-sm flex items-center gap-1.5">
+                              📞 {selectedLead.phone}
+                              {selectedLead.phoneVerified ? (
+                                <span className="text-xs bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full font-bold border border-emerald-200 flex items-center gap-0.5">
+                                  ✓ Terverifikasi
+                                </span>
+                              ) : (
+                                <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded-full font-bold border border-amber-200/60 flex items-center gap-0.5">
+                                  ⚠️ Belum Diverifikasi
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            {/* Google Search Helper */}
+                            <a 
+                              href={`https://www.google.com/search?q=${encodeURIComponent(selectedLead.name + ' ' + selectedLead.city + ' nomor telepon whatsapp kontak')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] bg-sky-50 text-sky-600 hover:bg-sky-100 px-2 py-1 rounded-lg border border-sky-200/50 font-bold transition-all flex items-center gap-0.5"
+                              title="Cari nomor kontak resmi instansi ini di Google untuk verifikasi"
+                            >
+                              🔍 Cari di Google
+                            </a>
+                            
+                            {/* Toggle Verification Button */}
+                            <button
+                              onClick={togglePhoneVerification}
+                              className={`text-[10px] font-bold px-2 py-1 rounded-lg border transition-all ${
+                                selectedLead.phoneVerified 
+                                  ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                                  : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                              }`}
+                            >
+                              {selectedLead.phoneVerified ? 'Batalkan Verifikasi' : 'Setel Terverifikasi'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Instagram Field */}
+                    <div className="pt-2 border-t border-gray-100">
+                      {isEditingContact ? (
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-gray-400">Instagram Handle (tanpa @)</label>
+                          <input 
+                            type="text"
+                            value={editInstagram}
+                            onChange={(e) => setEditInstagram(e.target.value)}
+                            placeholder="username"
+                            className="w-full bg-white border border-gray-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div>
+                            <span className="text-gray-400 block mb-0.5">Instagram:</span>
+                            <span className="font-semibold text-gray-700 text-sm flex items-center gap-1.5">
+                              📸 {selectedLead.instagram ? `@${selectedLead.instagram}` : '-'}
+                              {selectedLead.instagram && (
+                                selectedLead.instagramVerified ? (
+                                  <span className="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-bold border border-purple-200 flex items-center gap-0.5">
+                                    ✓ Terverifikasi
+                                  </span>
+                                ) : (
+                                  <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded-full font-bold border border-amber-200/60 flex items-center gap-0.5">
+                                    ⚠️ Belum Diverifikasi
+                                  </span>
+                                )
+                              )}
+                            </span>
+                          </div>
+                          
+                          {selectedLead.instagram && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={toggleInstagramVerification}
+                                className={`text-[10px] font-bold px-2 py-1 rounded-lg border transition-all ${
+                                  selectedLead.instagramVerified 
+                                    ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                                    : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100'
+                                }`}
+                              >
+                                {selectedLead.instagramVerified ? 'Batalkan Verifikasi' : 'Setel Terverifikasi'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {isEditingContact && (
+                      <div className="flex gap-2 justify-end pt-2 border-t border-gray-100">
+                        <button 
+                          onClick={() => {
+                            setIsEditingContact(false);
+                            setEditPhone(selectedLead.phone || '');
+                            setEditInstagram(selectedLead.instagram || '');
+                          }}
+                          className="bg-gray-100 text-gray-600 hover:bg-gray-200 px-3 py-1 rounded-xl font-bold text-[10px] transition-all"
+                        >
+                          Batal
+                        </button>
+                        <button 
+                          onClick={handleSaveContactEdit}
+                          className="bg-gold text-white hover:bg-goldHover px-3 py-1 rounded-xl font-bold text-[10px] transition-all"
+                        >
+                          Simpan
+                        </button>
+                      </div>
+                    )}
+
+                    {selectedLead.email && <div className="flex justify-between items-center pt-2 border-t border-gray-100"><span className="text-gray-400">Email:</span> <span className="font-medium text-gray-600">{selectedLead.email}</span></div>}
+                    {selectedLead.address && <div className="pt-2 border-t border-gray-100"><span className="text-gray-400 block mb-1">Alamat:</span> <span className="text-gray-600 leading-normal">{selectedLead.address}</span></div>}
                   </div>
                 </div>
 

@@ -1296,6 +1296,8 @@ export const db = {
           email: l.email,
           status: l.status,
           notes: l.notes,
+          phoneVerified: l.phone_verified ?? false,
+          instagramVerified: l.instagram_verified ?? false,
           createdAt: l.created_at,
           updatedAt: l.updated_at
         }));
@@ -1341,6 +1343,8 @@ export const db = {
           email: data.email,
           status: data.status,
           notes: data.notes,
+          phoneVerified: data.phone_verified ?? false,
+          instagramVerified: data.instagram_verified ?? false,
           createdAt: data.created_at,
           updatedAt: data.updated_at
         };
@@ -1365,24 +1369,43 @@ export const db = {
     const leadToUpdate = { ...updated, updatedAt: now };
 
     if (hasSupabase()) {
-      const { data, error } = await supabase
+      const payload: any = {
+        name: leadToUpdate.name,
+        category: leadToUpdate.category,
+        address: leadToUpdate.address,
+        city: leadToUpdate.city,
+        phone: leadToUpdate.phone,
+        instagram: leadToUpdate.instagram,
+        email: leadToUpdate.email,
+        status: leadToUpdate.status,
+        notes: leadToUpdate.notes,
+        updated_at: now
+      };
+
+      // Try update with phone_verified & instagram_verified
+      let result = await supabase
         .from('leads')
         .update({
-          name: leadToUpdate.name,
-          category: leadToUpdate.category,
-          address: leadToUpdate.address,
-          city: leadToUpdate.city,
-          phone: leadToUpdate.phone,
-          instagram: leadToUpdate.instagram,
-          email: leadToUpdate.email,
-          status: leadToUpdate.status,
-          notes: leadToUpdate.notes,
-          updated_at: now
+          ...payload,
+          phone_verified: leadToUpdate.phoneVerified,
+          instagram_verified: leadToUpdate.instagramVerified
         })
         .eq('id', leadToUpdate.id)
         .select()
         .single();
-      if (!error && data) {
+
+      if (result.error && (result.error.message.includes('column') || result.error.code === '42703')) {
+        console.warn('[Supabase] leads table missing phone_verified/instagram_verified columns. Retrying standard update...');
+        result = await supabase
+          .from('leads')
+          .update(payload)
+          .eq('id', leadToUpdate.id)
+          .select()
+          .single();
+      }
+
+      if (!result.error && result.data) {
+        const data = result.data;
         return {
           id: data.id,
           name: data.name,
@@ -1394,6 +1417,8 @@ export const db = {
           email: data.email,
           status: data.status,
           notes: data.notes,
+          phoneVerified: data.phone_verified ?? leadToUpdate.phoneVerified ?? false,
+          instagramVerified: data.instagram_verified ?? leadToUpdate.instagramVerified ?? false,
           createdAt: data.created_at,
           updatedAt: data.updated_at
         };
@@ -1488,6 +1513,8 @@ export interface Lead {
   email?: string;
   status: 'new' | 'contacted' | 'interested' | 'deal' | 'rejected';
   notes?: string;
+  phoneVerified?: boolean;
+  instagramVerified?: boolean;
   createdAt: string;
   updatedAt: string;
 }
