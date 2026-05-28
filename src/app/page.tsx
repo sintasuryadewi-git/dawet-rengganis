@@ -350,7 +350,7 @@ export default function Home() {
                         src={banner.imageUrl} 
                         alt="Dawet Rengganis" 
                         fill 
-                        className="object-cover"
+                        className="object-fill"
                         priority
                         unoptimized
                       />
@@ -361,7 +361,7 @@ export default function Home() {
                         src={banner.imageUrl} 
                         alt={banner.title} 
                         fill 
-                        className="object-cover transition-transform duration-700"
+                        className="object-fill transition-transform duration-700"
                         unoptimized
                       />
                       
