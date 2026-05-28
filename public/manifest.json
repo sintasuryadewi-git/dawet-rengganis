@@ -1,0 +1,24 @@
+{
+  "name": "Dawet Rengganis",
+  "short_name": "Rengganis",
+  "description": "Aplikasi Pemesanan Dawet Rengganis Surabaya - Segar, Alami, & Higienis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCFBF7",
+  "theme_color": "#8C6A5C",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ]
+}

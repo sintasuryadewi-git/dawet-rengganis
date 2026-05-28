@@ -26,10 +26,31 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="Rengganis" />
+        <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+        <meta name="theme-color" content="#8C6A5C" />
+      </head>
       <body
         className={`${playfair.variable} ${outfit.variable} font-sans antialiased bg-ivory text-primaryHover min-h-screen`}
       >
         {children}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js')
+                    .then(function(reg) { console.log('Service Worker registered:', reg.scope); })
+                    .catch(function(err) { console.error('Service Worker registration failed:', err); });
+                });
+              }
+            `
+          }}
+        />
       </body>
     </html>
   );
