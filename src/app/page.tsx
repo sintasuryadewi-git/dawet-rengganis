@@ -1,7 +1,7 @@
 'use client';
 import { ProductCard } from '@/components/ProductCard';
 import { useEffect, useState, useRef } from 'react';
-import { db, Product, Member, BrandingSettings, PromoBanner } from '@/lib/db';
+import { db, supabase, Product, Member, BrandingSettings, PromoBanner } from '@/lib/db';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -97,6 +97,37 @@ export default function Home() {
     };
     load();
 
+    // Listen to real Supabase Auth session changes (Email & Google login)
+    const { data: { subscription: authSubscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user) {
+        try {
+          const { data: memberData } = await supabase
+            .from('members')
+            .select('*')
+            .eq('email', session.user.email)
+            .single();
+
+          if (memberData) {
+            const currentMember = {
+              id: memberData.id,
+              name: memberData.name,
+              phone: memberData.phone,
+              email: memberData.email,
+              balance: memberData.balance || 0,
+              createdAt: memberData.created_at
+            };
+            db.setCurrentMember(currentMember);
+            setMember(currentMember);
+          }
+        } catch (err) {
+          console.error('[Supabase Auth Change Sync Error]', err);
+        }
+      } else {
+        db.setCurrentMember(null);
+        setMember(null);
+      }
+    });
+
     const handleProductsSynced = (e: Event) => {
       const customEvent = e as CustomEvent<Product[]>;
       if (customEvent.detail) {
@@ -121,6 +152,7 @@ export default function Home() {
     }
     
     return () => {
+      authSubscription.unsubscribe();
       if (typeof window !== 'undefined') {
         window.removeEventListener('rengganis_products_synced', handleProductsSynced);
         window.removeEventListener('rengganis_branding_synced', handleBrandingSynced);
