@@ -180,7 +180,7 @@ export default function CanvassingDashboard() {
       formattedPhone = '62' + formattedPhone.substring(1);
     }
 
-    const waUrl = `https://web.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(generatedMessage || 'Halo!')}`;
+    const waUrl = `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(generatedMessage || 'Halo!')}`;
     
     // Open WhatsApp Web tab synchronously to bypass browser pop-up blocker
     window.open(waUrl, '_blank');
