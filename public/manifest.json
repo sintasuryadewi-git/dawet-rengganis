@@ -7,6 +7,15 @@
   "background_color": "#FCFBF7",
   "theme_color": "#8C6A5C",
   "orientation": "portrait-primary",
+  "id": "/?source=pwa",
+  "screenshots": [
+    {
+      "src": "/hero-banner.jpg",
+      "type": "image/jpeg",
+      "sizes": "1000x667",
+      "form_factor": "wide"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
