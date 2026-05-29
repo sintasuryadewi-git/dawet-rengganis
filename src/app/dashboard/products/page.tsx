@@ -74,71 +74,86 @@ export default function ManageProducts() {
     setProducts(await db.getProducts());
   };
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsSubmitting(true);
 
-    if (!name || !price || !description || !imageUrl) {
-      setError('Semua kolom data produk wajib diisi.');
-      return;
-    }
-
-    const priceNum = parseInt(price);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      setError('Harga produk harus berupa angka positif.');
-      return;
-    }
-
-    let discountPriceNum: number | undefined = undefined;
-    if (promoType === 'discount') {
-      discountPriceNum = parseInt(discountPrice);
-      if (isNaN(discountPriceNum) || discountPriceNum <= 0 || discountPriceNum >= priceNum) {
-        setError('Harga diskon harus berupa angka positif yang lebih murah dari harga normal.');
+    try {
+      if (!name || !price || !description || !imageUrl) {
+        setError('Semua kolom data produk wajib diisi.');
+        setIsSubmitting(false);
         return;
       }
-    }
 
-    let buyQtyNum: number | undefined = undefined;
-    let getFreeQtyNum: number | undefined = undefined;
-    if (promoType === 'buy_get') {
-      buyQtyNum = parseInt(buyQty);
-      getFreeQtyNum = parseInt(getFreeQty);
-      if (isNaN(buyQtyNum) || buyQtyNum <= 0 || isNaN(getFreeQtyNum) || getFreeQtyNum <= 0) {
-        setError('Jumlah pembelian dan jumlah gratis harus berupa angka positif.');
+      const priceNum = parseInt(price);
+      if (isNaN(priceNum) || priceNum <= 0) {
+        setError('Harga produk harus berupa angka positif.');
+        setIsSubmitting(false);
         return;
       }
+
+      let discountPriceNum: number | undefined = undefined;
+      if (promoType === 'discount') {
+        discountPriceNum = parseInt(discountPrice);
+        if (isNaN(discountPriceNum) || discountPriceNum <= 0 || discountPriceNum >= priceNum) {
+          setError('Harga diskon harus berupa angka positif yang lebih murah dari harga normal.');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      let buyQtyNum: number | undefined = undefined;
+      let getFreeQtyNum: number | undefined = undefined;
+      if (promoType === 'buy_get') {
+        buyQtyNum = parseInt(buyQty);
+        getFreeQtyNum = parseInt(getFreeQty);
+        if (isNaN(buyQtyNum) || buyQtyNum <= 0 || isNaN(getFreeQtyNum) || getFreeQtyNum <= 0) {
+          setError('Jumlah pembelian dan jumlah gratis harus berupa angka positif.');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      const stockNum = parseInt(stock);
+      if (isNaN(stockNum) || stockNum < 0) {
+        setError('Stok harian produk harus berupa angka non-negatif.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      const slug = name.toLowerCase()
+        .replace(/[^a-z0-9 ]/g, '')
+        .replace(/\s+/g, '-');
+
+      const updatedProduct: Product = {
+        id: editingId || 'p-' + Math.random().toString(36).substr(2, 9),
+        name,
+        tagline: tagline || undefined,
+        price: priceNum,
+        description,
+        imageUrl,
+        isAvailable,
+        slug,
+        promoType,
+        discountPrice: discountPriceNum,
+        buyQty: buyQtyNum,
+        getFreeQty: getFreeQtyNum,
+        stock: stockNum
+      };
+
+      await db.updateProduct(updatedProduct);
+      await loadProducts();
+      resetForm();
+      showToast(editingId ? 'Produk berhasil diubah!' : 'Produk baru berhasil ditambahkan!');
+    } catch (err: any) {
+      console.error('[Product Save Error]', err);
+      setError(err?.message || 'Terjadi kesalahan sistem saat menyimpan produk. Silakan coba lagi.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const stockNum = parseInt(stock);
-    if (isNaN(stockNum) || stockNum < 0) {
-      setError('Stok harian produk harus berupa angka non-negatif.');
-      return;
-    }
-
-    const slug = name.toLowerCase()
-      .replace(/[^a-z0-9 ]/g, '')
-      .replace(/\s+/g, '-');
-
-    const updatedProduct: Product = {
-      id: editingId || 'p-' + Math.random().toString(36).substr(2, 9),
-      name,
-      tagline: tagline || undefined,
-      price: priceNum,
-      description,
-      imageUrl,
-      isAvailable,
-      slug,
-      promoType,
-      discountPrice: discountPriceNum,
-      buyQty: buyQtyNum,
-      getFreeQty: getFreeQtyNum,
-      stock: stockNum
-    };
-
-    await db.updateProduct(updatedProduct);
-    await loadProducts();
-    resetForm();
-    showToast(editingId ? 'Produk berhasil diubah!' : 'Produk baru berhasil ditambahkan!');
   };
 
   const handleEdit = (product: Product) => {
@@ -431,14 +446,14 @@ export default function ManageProducts() {
                 </label>
               </div>
 
-              <div className="flex gap-2 pt-2">
+               <div className="flex gap-2 pt-2">
                 {editingId && (
-                  <Button type="button" variant="outline" className="w-1/3" onClick={resetForm}>
+                  <Button type="button" variant="outline" className="w-1/3" onClick={resetForm} disabled={isSubmitting}>
                     Batal
                   </Button>
                 )}
-                <Button type="submit" variant="primary" className={editingId ? 'w-2/3' : 'w-full'}>
-                  {editingId ? 'Simpan' : 'Tambahkan'}
+                <Button type="submit" variant="primary" className={editingId ? 'w-2/3' : 'w-full'} disabled={isSubmitting}>
+                  {isSubmitting ? 'Menyimpan...' : (editingId ? 'Simpan' : 'Tambahkan')}
                 </Button>
               </div>
             </form>
