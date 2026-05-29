@@ -764,20 +764,99 @@ export const db = {
   },
 
   async updateOrder(updated: Order): Promise<void> {
+    let oldPaymentStatus: Order['paymentStatus'] | undefined;
+    
+    // Find old status to check transition
+    if (hasSupabase()) {
+      try {
+        const { data } = await supabase
+          .from('orders')
+          .select('payment_status')
+          .eq('id', updated.id)
+          .single();
+        if (data) {
+          oldPaymentStatus = data.payment_status;
+        }
+      } catch (err) {
+        console.error('[Supabase Get Old Order Error]', err);
+      }
+    }
+    
+    const orders = await this.getOrders();
+    const index = orders.findIndex(o => o.id === updated.id);
+    if (index !== -1) {
+      if (!oldPaymentStatus) {
+        oldPaymentStatus = orders[index].paymentStatus;
+      }
+      orders[index] = updated;
+      await this.saveOrders(orders);
+    }
+
     if (hasSupabase()) {
       await supabase
          .from('orders')
          .update({
-           order_status: updated.orderStatus,
-           payment_status: updated.paymentStatus
+            order_status: updated.orderStatus,
+            payment_status: updated.paymentStatus
          })
          .eq('id', updated.id);
     }
-    const orders = await this.getOrders();
-    const index = orders.findIndex(o => o.id === updated.id);
-    if (index !== -1) {
-      orders[index] = updated;
-      await this.saveOrders(orders);
+
+    // Trigger commission activation on transition to 'paid'
+    if (oldPaymentStatus !== 'paid' && updated.paymentStatus === 'paid') {
+      await this.activatePendingCommission(updated.id);
+    }
+  },
+
+  async activatePendingCommission(orderId: string): Promise<void> {
+    if (hasSupabase()) {
+      // Find pending commission
+      const { data: comm } = await supabase
+        .from('affiliate_commissions')
+        .select('*')
+        .eq('order_id', orderId)
+        .eq('status', 'pending')
+        .single();
+        
+      if (comm) {
+        // Mark commission as paid
+        await supabase
+          .from('affiliate_commissions')
+          .update({ status: 'paid' })
+          .eq('id', comm.id);
+          
+        // Add to affiliate wallet
+        const { data: aff } = await supabase
+          .from('affiliates')
+          .select('wallet_balance')
+          .eq('id', comm.affiliate_id)
+          .single();
+          
+        if (aff) {
+          const newBalance = Number(aff.wallet_balance) + Number(comm.amount);
+          await supabase
+            .from('affiliates')
+            .update({ wallet_balance: newBalance })
+            .eq('id', comm.affiliate_id);
+        }
+      }
+    } else {
+      const commissions = getStorage<any[]>('rengganis_affiliate_commissions', []);
+      const commIdx = commissions.findIndex(c => c.order_id === orderId && c.status === 'pending');
+      if (commIdx !== -1) {
+        commissions[commIdx].status = 'paid';
+        setStorage('rengganis_affiliate_commissions', commissions);
+        
+        const amount = commissions[commIdx].amount;
+        const affiliateId = commissions[commIdx].affiliate_id;
+        
+        const affiliates = getStorage<any[]>('rengganis_affiliates', []);
+        const affIdx = affiliates.findIndex(a => a.id === affiliateId);
+        if (affIdx !== -1) {
+          affiliates[affIdx].wallet_balance = (affiliates[affIdx].wallet_balance || 0) + amount;
+          setStorage('rengganis_affiliates', affiliates);
+        }
+      }
     }
   },
 
@@ -1503,6 +1582,336 @@ export const db = {
     logs.push(newLog);
     setStorage('rengganis_canvassing_logs', logs);
     return newLog;
+  },
+
+  // ==========================================
+  // AFFILIATE MANAGEMENT DATABASE METHODS
+  // ==========================================
+
+  async getAffiliateByCode(code: string): Promise<any | null> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliates')
+        .select('*')
+        .eq('code', code.toUpperCase())
+        .eq('status', 'active')
+        .single();
+      if (!error && data) return data;
+    }
+    const list = getStorage<any[]>('rengganis_affiliates', []);
+    return list.find(a => a.code === code.toUpperCase() && a.status === 'active') || null;
+  },
+
+  async getAffiliateByCoupon(couponCode: string): Promise<any | null> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliates')
+        .select('*')
+        .eq('coupon_code', couponCode.toUpperCase())
+        .eq('status', 'active')
+        .single();
+      if (!error && data) return data;
+    }
+    const list = getStorage<any[]>('rengganis_affiliates', []);
+    return list.find(a => a.coupon_code === couponCode.toUpperCase() && a.status === 'active') || null;
+  },
+
+  async getAllAffiliates(): Promise<any[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliates')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && data) return data;
+    }
+    return getStorage<any[]>('rengganis_affiliates', []);
+  },
+
+  async registerAffiliate(name: string, phone: string, email: string, memberId?: string): Promise<any> {
+    const code = name.split(' ')[0].toUpperCase() + Math.floor(100 + Math.random() * 900);
+    const couponCode = 'DAWET' + name.split(' ')[0].toUpperCase();
+    const newAff = {
+      id: 'aff-' + Math.random().toString(36).substr(2, 9),
+      member_id: memberId || null,
+      name,
+      phone,
+      email,
+      code,
+      coupon_code: couponCode,
+      status: 'active',
+      wallet_balance: 0.00,
+      created_at: new Date().toISOString()
+    };
+
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliates')
+        .insert({
+          member_id: memberId || null,
+          name,
+          phone,
+          email,
+          code,
+          coupon_code: couponCode,
+          status: 'active',
+          wallet_balance: 0.00
+        })
+        .select()
+        .single();
+      if (!error && data) return data;
+    }
+
+    const list = getStorage<any[]>('rengganis_affiliates', []);
+    list.push(newAff);
+    setStorage('rengganis_affiliates', list);
+    return newAff;
+  },
+
+  async getAffiliateAnalytics(affiliateId: string): Promise<any[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliate_analytics')
+        .select('*')
+        .eq('affiliate_id', affiliateId);
+      if (!error && data) return data;
+    }
+    const list = getStorage<any[]>('rengganis_affiliate_analytics', []);
+    const filtered = list.filter(a => a.affiliate_id === affiliateId);
+    if (filtered.length > 0) return filtered;
+    
+    // Default channels seeding
+    const defaultChannels = [
+      { id: 'an-1', affiliate_id: affiliateId, channel: 'whatsapp', clicks: 0, impressions: 0, conversions: 0 },
+      { id: 'an-2', affiliate_id: affiliateId, channel: 'instagram', clicks: 0, impressions: 0, conversions: 0 },
+      { id: 'an-3', affiliate_id: affiliateId, channel: 'tiktok', clicks: 0, impressions: 0, conversions: 0 },
+      { id: 'an-4', affiliate_id: affiliateId, channel: 'other', clicks: 0, impressions: 0, conversions: 0 }
+    ];
+    return defaultChannels;
+  },
+
+  async trackAffiliateClick(code: string, channel: string): Promise<void> {
+    const affiliate = await this.getAffiliateByCode(code);
+    if (!affiliate) return;
+
+    if (hasSupabase()) {
+      // Upsert click count into Supabase Storage Analytics table
+      const { data } = await supabase
+        .from('affiliate_analytics')
+        .select('*')
+        .eq('affiliate_id', affiliate.id)
+        .eq('channel', channel)
+        .single();
+
+      if (data) {
+        await supabase
+          .from('affiliate_analytics')
+          .update({ clicks: data.clicks + 1, updated_at: new Date().toISOString() })
+          .eq('id', data.id);
+      } else {
+        await supabase
+          .from('affiliate_analytics')
+          .insert({ affiliate_id: affiliate.id, channel, clicks: 1, impressions: 0, conversions: 0 });
+      }
+    } else {
+      const list = getStorage<any[]>('rengganis_affiliate_analytics', []);
+      const index = list.findIndex(a => a.affiliate_id === affiliate.id && a.channel === channel);
+      if (index !== -1) {
+        list[index].clicks += 1;
+      } else {
+        list.push({ id: 'an-' + Math.random().toString(36).substr(2, 9), affiliate_id: affiliate.id, channel, clicks: 1, impressions: 0, conversions: 0 });
+      }
+      setStorage('rengganis_affiliate_analytics', list);
+    }
+  },
+
+  async recordAffiliateCommission(affiliateId: string, orderId: string, amount: number, status: 'pending' | 'paid' = 'pending', channel: string = 'other'): Promise<void> {
+    if (hasSupabase()) {
+      await supabase.from('affiliate_commissions').insert({
+        affiliate_id: affiliateId,
+        order_id: orderId,
+        amount,
+        status
+      });
+
+      if (status === 'paid') {
+        // Update wallet balance in affiliates profile table
+        const { data: aff } = await supabase
+          .from('affiliates')
+          .select('wallet_balance')
+          .eq('id', affiliateId)
+          .single();
+        
+        if (aff) {
+          const newBalance = Number(aff.wallet_balance) + amount;
+          await supabase
+            .from('affiliates')
+            .update({ wallet_balance: newBalance })
+            .eq('id', affiliateId);
+        }
+      }
+
+      // Update conversions count in affiliate_analytics
+      const { data } = await supabase
+        .from('affiliate_analytics')
+        .select('*')
+        .eq('affiliate_id', affiliateId)
+        .eq('channel', channel)
+        .single();
+
+      if (data) {
+        await supabase
+          .from('affiliate_analytics')
+          .update({ conversions: data.conversions + 1, updated_at: new Date().toISOString() })
+          .eq('id', data.id);
+      } else {
+        await supabase
+          .from('affiliate_analytics')
+          .insert({ affiliate_id: affiliateId, channel, clicks: 0, impressions: 0, conversions: 1 });
+      }
+    } else {
+      if (status === 'paid') {
+        const list = getStorage<any[]>('rengganis_affiliates', []);
+        const idx = list.findIndex(a => a.id === affiliateId);
+        if (idx !== -1) {
+          list[idx].wallet_balance = (list[idx].wallet_balance || 0) + amount;
+          setStorage('rengganis_affiliates', list);
+        }
+      }
+
+      const commissions = getStorage<any[]>('rengganis_affiliate_commissions', []);
+      commissions.push({
+        id: 'comm-' + Math.random().toString(36).substr(2, 9),
+        affiliate_id: affiliateId,
+        order_id: orderId,
+        amount,
+        status,
+        channel,
+        created_at: new Date().toISOString()
+      });
+      setStorage('rengganis_affiliate_commissions', commissions);
+
+      const analytics = getStorage<any[]>('rengganis_affiliate_analytics', []);
+      const idx = analytics.findIndex(a => a.affiliate_id === affiliateId && a.channel === channel);
+      if (idx !== -1) {
+        analytics[idx].conversions += 1;
+      } else {
+        analytics.push({ id: 'an-' + Math.random().toString(36).substr(2, 9), affiliate_id: affiliateId, channel, clicks: 0, impressions: 0, conversions: 1 });
+      }
+      setStorage('rengganis_affiliate_analytics', analytics);
+    }
+  },
+
+  async getAffiliateWithdrawals(affiliateId: string): Promise<any[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliate_withdrawals')
+        .select('*')
+        .eq('affiliate_id', affiliateId)
+        .order('created_at', { ascending: false });
+      if (!error && data) return data;
+    }
+    const list = getStorage<any[]>('rengganis_affiliate_withdrawals', []);
+    return list.filter(w => w.affiliate_id === affiliateId);
+  },
+
+  async requestAffiliateWithdrawal(affiliateId: string, amount: number, method: string, details: string): Promise<any> {
+    const newRequest = {
+      id: 'wdr-' + Math.random().toString(36).substr(2, 9),
+      affiliate_id: affiliateId,
+      amount,
+      payment_method: method,
+      account_details: details,
+      status: 'pending',
+      created_at: new Date().toISOString()
+    };
+
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliate_withdrawals')
+        .insert({
+          affiliate_id: affiliateId,
+          amount,
+          payment_method: method,
+          account_details: details,
+          status: 'pending'
+        })
+        .select()
+        .single();
+      if (!error && data) return data;
+    }
+
+    const list = getStorage<any[]>('rengganis_affiliate_withdrawals', []);
+    list.push(newRequest);
+    setStorage('rengganis_affiliate_withdrawals', list);
+    return newRequest;
+  },
+
+  async getAllWithdrawals(): Promise<any[]> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliate_withdrawals')
+        .select('*, affiliates(name, phone, email)')
+        .order('created_at', { ascending: false });
+      if (!error && data) return data;
+    }
+    const list = getStorage<any[]>('rengganis_affiliate_withdrawals', []);
+    const affiliates = getStorage<any[]>('rengganis_affiliates', []);
+    return list.map(w => {
+      const aff = affiliates.find(a => a.id === w.affiliate_id) || { name: 'Unknown', phone: '-', email: '-' };
+      return {
+        ...w,
+        affiliates: aff
+      };
+    });
+  },
+
+  async updateWithdrawalStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
+    if (hasSupabase()) {
+      const { data: wdr } = await supabase
+        .from('affiliate_withdrawals')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (wdr && wdr.status === 'pending') {
+        await supabase
+          .from('affiliate_withdrawals')
+          .update({ status })
+          .eq('id', id);
+
+        if (status === 'approved') {
+          // Deduct from wallet balance
+          const { data: aff } = await supabase
+            .from('affiliates')
+            .select('wallet_balance')
+            .eq('id', wdr.affiliate_id)
+            .single();
+          if (aff) {
+            const newBal = Math.max(0, Number(aff.wallet_balance) - Number(wdr.amount));
+            await supabase
+              .from('affiliates')
+              .update({ wallet_balance: newBal })
+              .eq('id', wdr.affiliate_id);
+          }
+        }
+      }
+    } else {
+      const list = getStorage<any[]>('rengganis_affiliate_withdrawals', []);
+      const idx = list.findIndex(w => w.id === id);
+      if (idx !== -1 && list[idx].status === 'pending') {
+        list[idx].status = status;
+        setStorage('rengganis_affiliate_withdrawals', list);
+
+        if (status === 'approved') {
+          const affiliates = getStorage<any[]>('rengganis_affiliates', []);
+          const affIdx = affiliates.findIndex(a => a.id === list[idx].affiliate_id);
+          if (affIdx !== -1) {
+            affiliates[affIdx].wallet_balance = Math.max(0, (affiliates[affIdx].wallet_balance || 0) - list[idx].amount);
+            setStorage('rengganis_affiliates', affiliates);
+          }
+        }
+      }
+    }
   }
 };
 

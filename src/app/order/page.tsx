@@ -273,6 +273,34 @@ export default function OrderForm() {
     const netShipping = Math.max(0, shippingCost - shipDisc);
     const totalAmount = Math.max(0, subtotal - couponDisc + netShipping);
 
+    // Check affiliate referral at checkout
+    let affiliate = null;
+    let channel = 'other';
+    
+    // 1. Check coupon code first
+    if (appliedCoupon) {
+      affiliate = await db.getAffiliateByCoupon(appliedCoupon.code);
+      channel = 'coupon';
+    }
+    
+    // 2. Check referral cookie if no coupon affiliate was found
+    if (!affiliate) {
+      const getCookie = (name: string): string | null => {
+        if (typeof document === 'undefined') return null;
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop()?.split(';').shift() || null;
+        return null;
+      };
+      
+      const affCode = getCookie('rengganis_aff_code');
+      const affChan = getCookie('rengganis_aff_chan') || 'other';
+      if (affCode) {
+        affiliate = await db.getAffiliateByCode(affCode);
+        channel = affChan;
+      }
+    }
+
     // Wallet payment path
     if (paymentMethod === 'wallet') {
       if (!member) { alert('Anda harus login sebagai member untuk membayar dengan Saldo Wallet.'); setIsSubmitting(false); return; }
@@ -303,6 +331,13 @@ export default function OrderForm() {
         })
       });
 
+      // Record affiliate commission paid instantly if referred
+      if (affiliate) {
+        const totalCups = cart.reduce((sum, item) => sum + item.quantity, 0);
+        const commissionAmount = totalCups * 1500;
+        await db.recordAffiliateCommission(affiliate.id, createdOrder.id, commissionAmount, 'paid', channel);
+      }
+
       localStorage.removeItem('rengganis_active_cart');
       localStorage.removeItem('rengganis_pending_order');
       localStorage.removeItem('rengganis_active_coupon');
@@ -329,6 +364,13 @@ export default function OrderForm() {
         };
       })
     });
+
+    // Record pending affiliate commission if referred
+    if (affiliate) {
+      const totalCups = cart.reduce((sum, item) => sum + item.quantity, 0);
+      const commissionAmount = totalCups * 1500;
+      await db.recordAffiliateCommission(affiliate.id, createdOrder.id, commissionAmount, 'pending', channel);
+    }
 
     localStorage.removeItem('rengganis_active_cart');
     localStorage.removeItem('rengganis_pending_order');
