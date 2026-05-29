@@ -311,7 +311,6 @@ const DEFAULT_MEMBERS: Member[] = [
 
 // Instantly check credentials to determine if Supabase should be active
 const hasSupabase = () => {
-  if (typeof window === 'undefined') return false; // Server-side optimization
   return (
     process.env.NEXT_PUBLIC_SUPABASE_URL !== undefined &&
     process.env.NEXT_PUBLIC_SUPABASE_URL !== '' &&
