@@ -94,6 +94,22 @@ export default function Home() {
         ]);
         setProducts(allProducts);
         setPromoBanners(allBanners);
+
+        // Force dynamic client-side hydration sync to overwrite any static Vercel build-time fallbacks
+        if (typeof window !== 'undefined') {
+          setTimeout(async () => {
+            try {
+              const [freshProducts, freshBanners] = await Promise.all([
+                db.getProducts(),
+                db.getPromoBanners()
+              ]);
+              setProducts(freshProducts);
+              setPromoBanners(freshBanners);
+            } catch (syncErr) {
+              console.error('[Hydration Client Sync Error]', syncErr);
+            }
+          }, 300);
+        }
       } catch (err) {
         console.error(err);
       } finally {
