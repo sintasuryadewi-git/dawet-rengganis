@@ -460,6 +460,11 @@ export const db = {
     }
     await this.saveProducts(products);
 
+    // Dispatch custom event so the UI updates instantly
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rengganis_products_synced', { detail: products }));
+    }
+
     // Save permanently to Supabase Database in background
     if (hasSupabase()) {
       // Map local p1-p10 IDs to exact seeded UUIDs in Supabase, else validate UUID format
