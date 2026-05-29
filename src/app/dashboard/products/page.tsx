@@ -220,7 +220,7 @@ export default function ManageProducts() {
               {products.map((product) => (
                 <div key={product.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center gap-4">
                   <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 border shrink-0">
-                    <Image src={product.imageUrl} alt={product.name} fill className="object-cover" />
+                    <Image src={product.imageUrl} alt={product.name} fill className="object-cover" unoptimized />
                   </div>
 
                   <div className="flex-1">
