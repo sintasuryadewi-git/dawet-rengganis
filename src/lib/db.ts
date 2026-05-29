@@ -412,21 +412,27 @@ export const db = {
           .order('created_at', { ascending: true });
         
         if (!error && data && data.length > 0) {
-          const mapped: Product[] = data.map(p => ({
-            id: p.id,
-            name: p.name,
-            description: p.description,
-            tagline: p.tagline,
-            price: p.price,
-            imageUrl: p.image_url,
-            isAvailable: p.is_available,
-            slug: p.slug,
-            discountPrice: p.discount_price,
-            promoType: p.promo_type,
-            buyQty: p.buy_qty,
-            getFreeQty: p.get_free_qty,
-            stock: p.stock
-          }));
+          const mapped: Product[] = data.map(p => {
+            // Find a suitable fallback URL based on slug from DEFAULT_PRODUCTS
+            const fallbackItem = DEFAULT_PRODUCTS.find(dp => dp.slug === p.slug);
+            const fallbackUrl = fallbackItem?.imageUrl || 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80';
+            
+            return {
+              id: p.id,
+              name: p.name,
+              description: p.description,
+              tagline: p.tagline,
+              price: p.price,
+              imageUrl: p.image_url || fallbackUrl,
+              isAvailable: p.is_available,
+              slug: p.slug,
+              discountPrice: p.discount_price,
+              promoType: p.promo_type,
+              buyQty: p.buy_qty,
+              getFreeQty: p.get_free_qty,
+              stock: p.stock
+            };
+          });
           
           setStorage('rengganis_products_v2', mapped);
           return mapped;
