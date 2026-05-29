@@ -450,6 +450,24 @@ export const db = {
       updated.imageUrl = publicUrl;
     }
 
+    // Determine the exact ID to use (align local p1-p10 to Supabase UUID)
+    let finalId = updated.id;
+    const isValidUUID = (str: string) => {
+      const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      return regex.test(str);
+    };
+
+    if (updated.id.startsWith('p') && !updated.id.includes('-')) {
+      const numStr = updated.id.replace('p', '');
+      const num = parseInt(numStr);
+      if (!isNaN(num) && num >= 1 && num <= 10) {
+        finalId = `a0000000-0000-0000-0000-0000000000${num.toString().padStart(2, '0')}`;
+      }
+    }
+
+    // Apply the aligned ID to our updated product object
+    updated.id = finalId;
+
     // Write instantly to Cache for 0ms local response!
     const products = await this.getProducts();
     const index = products.findIndex(p => p.id === updated.id);
@@ -467,29 +485,10 @@ export const db = {
 
     // Save permanently to Supabase Database in background
     if (hasSupabase()) {
-      // Map local p1-p10 IDs to exact seeded UUIDs in Supabase, else validate UUID format
-      let supabaseId: string | undefined = updated.id;
-      const isValidUUID = (str: string) => {
-        const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        return regex.test(str);
-      };
-
-      if (updated.id.startsWith('p') && !updated.id.includes('-')) {
-        const numStr = updated.id.replace('p', '');
-        const num = parseInt(numStr);
-        if (!isNaN(num) && num >= 1 && num <= 10) {
-          supabaseId = `a0000000-0000-0000-0000-0000000000${num.toString().padStart(2, '0')}`;
-        } else {
-          supabaseId = undefined;
-        }
-      } else if (!isValidUUID(updated.id)) {
-        supabaseId = undefined; // Let Postgres generate UUID
-      }
-
       supabase
         .from('products')
         .upsert({
-          id: supabaseId,
+          id: updated.id,
           name: updated.name,
           description: updated.description,
           tagline: updated.tagline,
