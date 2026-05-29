@@ -83,9 +83,9 @@ export default function BrandingSettingsCMS() {
     setAdminUsername(creds.username);
   }, []);
 
-  const loadData = () => {
+  const loadData = async () => {
     const brand = db.getBranding();
-    const bans = db.getPromoBanners();
+    const bans = await db.getPromoBanners();
     setBranding({
       logoText: brand.logoText || 'Dawet Rengganis',
       logoLetter: brand.logoLetter || 'R',

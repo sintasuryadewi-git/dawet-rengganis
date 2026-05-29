@@ -10,20 +10,24 @@ CREATE TABLE IF NOT EXISTS store_settings (
   hours VARCHAR(100) NOT NULL DEFAULT '08.00 - 21.00',
   qris_image_url TEXT DEFAULT '',
   bank_accounts JSONB DEFAULT '[]'::jsonb,
+  admin_username VARCHAR(100) DEFAULT 'admin',
+  admin_password VARCHAR(100) DEFAULT 'admin',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   CONSTRAINT single_row CHECK (id = 1)
 );
 
 -- Seed default branding settings
-INSERT INTO store_settings (id, logo_text, logo_letter, address, hours, bank_accounts)
+INSERT INTO store_settings (id, logo_text, logo_letter, address, hours, bank_accounts, admin_username, admin_password)
 VALUES (
   1, 
   'Dawet Rengganis', 
   'R', 
   'Jl Bratang Gede No.30, Surabaya', 
   '08.00 - 21.00',
-  '[{"id": "b1", "bankName": "BCA (Bank Central Asia)", "accountNumber": "1234-567-89", "accountHolder": "Rengganis Dawet Surabaya"}]'::jsonb
+  '[{"id": "b1", "bankName": "BCA (Bank Central Asia)", "accountNumber": "1234-567-89", "accountHolder": "Rengganis Dawet Surabaya"}]'::jsonb,
+  'admin',
+  'admin'
 )
 ON CONFLICT (id) DO NOTHING;
 

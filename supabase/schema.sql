@@ -80,12 +80,7 @@ INSERT INTO products (id, name, description, price, image_url, is_available, slu
 ('a0000000-0000-0000-0000-000000000008', 'Dawet Rengganis Creme Brulee (Large)', 'Ukuran besar sensasi creme brulee mewah. Kenikmatan karamel bakar renyah di atas kuah santan gurih khas Rengganis dalam porsi jumbo.', 20000, 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80', true, 'dawet-rengganis-creme-brulee-large'),
 ('a0000000-0000-0000-0000-000000000009', 'Dawet Rengganis Taro (Reguler)', 'Bulir dawet tradisional premium berpadu dengan kelembutan rasa taro (talas) yang creamy, legit, dan harum aromatik.', 15000, 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80', true, 'dawet-rengganis-taro-reguler'),
 ('a0000000-0000-0000-0000-000000000010', 'Dawet Rengganis Taro (Large)', 'Kenikmatan taro creamy lembut porsi jumbo. Menawarkan kepuasan rasa dawet modern dengan sentuhan tradisi Nusantara yang kental.', 20000, 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80', true, 'dawet-rengganis-taro-large')
-ON CONFLICT (slug) DO UPDATE SET
-  name = EXCLUDED.name,
-  description = EXCLUDED.description,
-  price = EXCLUDED.price,
-  image_url = EXCLUDED.image_url,
-  is_available = EXCLUDED.is_available;
+ON CONFLICT (slug) DO NOTHING;
 
 -- 2. Insert 3 Shipping Zones
 INSERT INTO shipping_zones (id, name, description, cost) VALUES

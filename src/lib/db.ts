@@ -400,45 +400,39 @@ const setStorage = <T>(key: string, value: T): void => {
 export const db = {
   // Products
   async getProducts(): Promise<Product[]> {
-    const cached = getStorage<Product[]>('rengganis_products_v2', DEFAULT_PRODUCTS);
-    
     if (hasSupabase()) {
-      // Async background fetch to prevent homepage blocking lag (SWR strategy)!
-      supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: true })
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const mapped: Product[] = data.map(p => ({
-              id: p.id,
-              name: p.name,
-              description: p.description,
-              tagline: p.tagline,
-              price: p.price,
-              imageUrl: p.image_url,
-              isAvailable: p.is_available,
-              slug: p.slug,
-              discountPrice: p.discount_price,
-              promoType: p.promo_type,
-              buyQty: p.buy_qty,
-              getFreeQty: p.get_free_qty,
-              stock: p.stock
-            }));
-            
-            // Only update and trigger event if cache has changed
-            if (JSON.stringify(mapped) !== JSON.stringify(cached)) {
-              setStorage('rengganis_products_v2', mapped);
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('rengganis_products_synced', { detail: mapped }));
-              }
-            }
-          }
-        })
-        .catch(err => console.error('[Supabase Sync Background Error]', err));
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: true });
+        
+        if (!error && data && data.length > 0) {
+          const mapped: Product[] = data.map(p => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            tagline: p.tagline,
+            price: p.price,
+            imageUrl: p.image_url,
+            isAvailable: p.is_available,
+            slug: p.slug,
+            discountPrice: p.discount_price,
+            promoType: p.promo_type,
+            buyQty: p.buy_qty,
+            getFreeQty: p.get_free_qty,
+            stock: p.stock
+          }));
+          
+          setStorage('rengganis_products_v2', mapped);
+          return mapped;
+        }
+      } catch (err) {
+        console.error('[Supabase Sync Error]', err);
+      }
     }
     
-    return cached;
+    return getStorage<Product[]>('rengganis_products_v2', DEFAULT_PRODUCTS);
   },
   
   async saveProducts(products: Product[]): Promise<void> {
@@ -919,37 +913,33 @@ export const db = {
     }
   },
   
-  getPromoBanners(): PromoBanner[] {
-    const banners = getStorage<PromoBanner[]>('rengganis_banners', DEFAULT_BANNERS);
-    
-    // Background SWR sync for banners
+  async getPromoBanners(): Promise<PromoBanner[]> {
     if (hasSupabase()) {
-      supabase
-        .from('promo_banners')
-        .select('*')
-        .order('id', { ascending: true })
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const mapped: PromoBanner[] = data.map(b => ({
-              id: b.id,
-              title: b.title,
-              subtitle: b.subtitle,
-              imageUrl: b.image_url,
-              tag: b.tag,
-              couponCode: b.coupon_code || ''
-            }));
-            if (JSON.stringify(mapped) !== JSON.stringify(banners)) {
-              setStorage('rengganis_banners', mapped);
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new Event('rengganis_banners_synced'));
-              }
-            }
-          }
-        })
-        .catch(err => console.error('[Supabase Banners Sync Background Error]', err));
+      try {
+        const { data, error } = await supabase
+          .from('promo_banners')
+          .select('*')
+          .order('id', { ascending: true });
+        
+        if (!error && data && data.length > 0) {
+          const mapped: PromoBanner[] = data.map(b => ({
+            id: b.id,
+            title: b.title,
+            subtitle: b.subtitle,
+            imageUrl: b.image_url,
+            tag: b.tag,
+            couponCode: b.coupon_code || ''
+          }));
+          
+          setStorage('rengganis_banners', mapped);
+          return mapped;
+        }
+      } catch (err) {
+        console.error('[Supabase Banners Sync Error]', err);
+      }
     }
     
-    return banners;
+    return getStorage<PromoBanner[]>('rengganis_banners', DEFAULT_BANNERS);
   },
   
   async savePromoBanners(banners: PromoBanner[]): Promise<void> {

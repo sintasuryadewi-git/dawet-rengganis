@@ -27,6 +27,7 @@ export default function Home() {
   
   // Toast & Coupon states
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [homeLoading, setHomeLoading] = useState(true);
 
   // Slider State
   const [activeSlide, setActiveSlide] = useState(0);
@@ -84,13 +85,20 @@ export default function Home() {
 
   useEffect(() => {
     const load = async () => {
-      // Direct load to guarantee instantaneous performance
-      const [allProducts, allBanners] = await Promise.all([
-        db.getProducts(),
-        db.getPromoBanners()
-      ]);
-      setProducts(allProducts);
-      setPromoBanners(allBanners);
+      try {
+        setHomeLoading(true);
+        // Direct load to guarantee instantaneous performance
+        const [allProducts, allBanners] = await Promise.all([
+          db.getProducts(),
+          db.getPromoBanners()
+        ]);
+        setProducts(allProducts);
+        setPromoBanners(allBanners);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setHomeLoading(false);
+      }
       setMember(db.getCurrentMember());
       const brand = db.getBranding();
       if (brand) setBranding(brand);
@@ -146,8 +154,8 @@ export default function Home() {
       if (brand) setBranding(brand);
     };
 
-    const handleBannersSynced = () => {
-      const banners = db.getPromoBanners();
+    const handleBannersSynced = async () => {
+      const banners = await db.getPromoBanners();
       setPromoBanners(banners);
     };
     
@@ -325,7 +333,14 @@ export default function Home() {
       {/* CLEAN EDGE-TO-EDGE HERO BANNER SLIDER (No overlay - pure image) */}
       <section className="relative w-full aspect-[1924/809] max-h-[520px] overflow-hidden bg-white group">
         {/* Carousel Slider Core */}
-        {allSlides.length > 0 ? (
+        {homeLoading ? (
+          <div className="w-full h-full bg-gray-100 animate-pulse flex items-center justify-center">
+            <div className="text-center">
+              <div className="w-10 h-10 border-4 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+              <span className="text-gray-400 text-xs font-serif italic">Menyiapkan racikan dawet segar... 🍃</span>
+            </div>
+          </div>
+        ) : allSlides.length > 0 ? (
           <div className="w-full h-full relative">
             {allSlides.map((banner, index) => {
               const isMaster = banner.id === 'master-hero';
@@ -586,7 +601,24 @@ export default function Home() {
             </div>
             
             <div className="grid grid-cols-1 gap-4">
-              {products.filter(p => p.isAvailable).map((product) => {
+              {homeLoading ? (
+                // Premium Shimmering Skeleton cards while Supabase loads
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="bg-white rounded-[32px] p-5 border border-gray-100 shadow-sm flex gap-4 animate-pulse">
+                    <div className="w-24 h-24 bg-gray-100 rounded-3xl shrink-0"></div>
+                    <div className="flex-1 space-y-3 py-1">
+                      <div className="h-4 bg-gray-100 rounded-md w-1/3"></div>
+                      <div className="h-3 bg-gray-100 rounded-md w-3/4"></div>
+                      <div className="h-3 bg-gray-100 rounded-md w-1/2"></div>
+                      <div className="flex justify-between items-center pt-2">
+                        <div className="h-5 bg-gray-100 rounded-md w-1/5"></div>
+                        <div className="h-9 bg-gray-100 rounded-2xl w-28"></div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                products.filter(p => p.isAvailable).map((product) => {
                 const foundItem = activeCart.find(item => item.product.id === product.id);
                 const activeQty = foundItem ? foundItem.quantity : 0;
                 
@@ -637,7 +669,8 @@ export default function Home() {
                     onUpdateQuantity={handleUpdateQty}
                   />
                 );
-              })}
+              })
+            )}
             </div>
           </div>
 
