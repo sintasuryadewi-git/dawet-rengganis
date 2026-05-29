@@ -363,7 +363,7 @@ export async function uploadToSupabaseStorage(base64OrFile: string, folder: stri
 
     if (error) {
       console.error('[Supabase Storage Upload Error]', error);
-      return base64OrFile;
+      throw new Error(`Gagal mengunggah foto ke Supabase: ${error.message}`);
     }
 
     const publicUrl = `${supabaseUrl}/storage/v1/object/public/nota-struk/${fileName}`;
