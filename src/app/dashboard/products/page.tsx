@@ -415,7 +415,7 @@ export default function ManageProducts() {
                         const file = e.target.files?.[0];
                         if (file) {
                           try {
-                            const compressed = await compressImage(file, 1200, 1200, 0.85);
+                            const compressed = await compressImage(file, 600, 600, 0.65);
                             setImageUrl(compressed);
                           } catch (err) {
                             console.error('Gagal mengompresi gambar', err);

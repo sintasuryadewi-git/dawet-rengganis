@@ -369,9 +369,9 @@ export async function uploadToSupabaseStorage(base64OrFile: string, folder: stri
     const publicUrl = `${supabaseUrl}/storage/v1/object/public/nota-struk/${fileName}`;
     console.log('[Supabase Storage Upload Success] Public URL:', publicUrl);
     return publicUrl;
-  } catch (err) {
+  } catch (err: any) {
     console.error('[Supabase Storage Upload Exception]', err);
-    return base64OrFile;
+    throw new Error(err?.message || 'Terjadi kesalahan saat mengunggah foto ke Supabase Storage.');
   }
 }
 
@@ -379,21 +379,26 @@ export async function uploadToSupabaseStorage(base64OrFile: string, folder: stri
 // Helper for LocalStorage fallback
 const getStorage = <T>(key: string, defaultValue: T): T => {
   if (typeof window === 'undefined') return defaultValue;
-  const stored = localStorage.getItem(key);
-  if (!stored) {
-    localStorage.setItem(key, JSON.stringify(defaultValue));
-    return defaultValue;
-  }
   try {
+    const stored = localStorage.getItem(key);
+    if (!stored) {
+      localStorage.setItem(key, JSON.stringify(defaultValue));
+      return defaultValue;
+    }
     return JSON.parse(stored) as T;
   } catch (e) {
+    console.warn('[LocalStorage Read Error]', e);
     return defaultValue;
   }
 };
 
 const setStorage = <T>(key: string, value: T): void => {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.error('[LocalStorage Write Error - Quota Exceeded]', e);
+  }
 };
 
 export const db = {
