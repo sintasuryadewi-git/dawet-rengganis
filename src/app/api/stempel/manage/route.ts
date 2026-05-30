@@ -92,6 +92,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, card: updatedCard });
     }
 
+    // 4. RESET ANALYTICS
+    if (action === 'reset_analytics') {
+      await db.clearAnalyticsData();
+      return NextResponse.json({ success: true });
+    }
+
     return NextResponse.json({ success: false, error: 'Aksi POST tidak dikenal.' }, { status: 400 });
   } catch (err: any) {
     console.error('[Stamp Manage POST Error]', err);

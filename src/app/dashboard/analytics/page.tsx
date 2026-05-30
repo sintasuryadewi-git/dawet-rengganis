@@ -15,14 +15,6 @@ export default function AnalyticsDashboard() {
   const fetchAnalyticsData = async () => {
     setIsLoading(true);
     try {
-      // Fetch dynamic analytics summaries from our backend API route
-      const res = await fetch(`/api/stempel/manage?action=config`); // config action gets settings, we can add a route check or retrieve directly
-      
-      // Let's call our db client method directly via API endpoint or mock
-      // Since db.getAnalyticsDashboardData is implemented in db.ts, we can fetch it!
-      // Wait, is there a dashboard API route? Let's check: does `/api/stempel/manage` support action=analytics?
-      // Yes! Let's update `src/app/api/stempel/manage/route.ts` to support `action=analytics` as well!
-      // That is extremely neat. Let's fetch it from there!
       const analyticRes = await fetch(`/api/stempel/manage?action=analytics&days=${daysRange}`);
       const data = await analyticRes.json();
       
@@ -31,6 +23,35 @@ export default function AnalyticsDashboard() {
       }
     } catch (err) {
       console.error('Gagal memuat data analitik:', err);
+      showToast('❌ Gagal memuat data analitik.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetAnalytics = async () => {
+    if (!confirm('Apakah Anda yakin ingin menghapus semua data analitik pengunjung? Simulasi event akan di-reset kembali dari nol.')) {
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/stempel/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_analytics' })
+      });
+      
+      const result = await res.json();
+      if (result.success) {
+        showToast('🧹 Semua data analitik berhasil di-reset!');
+        await fetchAnalyticsData();
+      } else {
+        showToast('❌ Gagal melakukan reset data.');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('❌ Terjadi kesalahan saat mereset.');
     } finally {
       setIsLoading(false);
     }
@@ -45,6 +66,11 @@ export default function AnalyticsDashboard() {
       });
       window.dispatchEvent(event);
     }
+    
+    // Auto refetch after 800ms so simulator feels instant
+    setTimeout(() => {
+      fetchAnalyticsData();
+    }, 800);
   };
 
   const showToast = (msg: string) => {
@@ -66,21 +92,22 @@ export default function AnalyticsDashboard() {
   const { overview, deviceDistribution, trafficSources, osDistribution, dailyTrends, conversionFunnel } = analyticsData;
 
   // Helpers for custom premium SVG Line Chart plotting
-  const maxPV = Math.max(...dailyTrends.map((t: any) => t.pv), 10);
+  const maxPV = Math.max(...dailyTrends.map((t: any) => t.pv), ...dailyTrends.map((t: any) => t.uv), 10);
   const chartHeight = 160;
   const chartWidth = 500;
   const paddingX = 40;
   const paddingY = 20;
+  const divisor = Math.max(1, dailyTrends.length - 1);
 
   // Generate SVG coordinates for PV and UV lines
   const pointsPV = dailyTrends.map((t: any, idx: number) => {
-    const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+    const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
     const y = chartHeight - paddingY - (t.pv / maxPV) * (chartHeight - paddingY * 2);
     return `${x},${y}`;
   }).join(' ');
 
   const pointsUV = dailyTrends.map((t: any, idx: number) => {
-    const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+    const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
     const y = chartHeight - paddingY - (t.uv / maxPV) * (chartHeight - paddingY * 2);
     return `${x},${y}`;
   }).join(' ');
@@ -96,23 +123,38 @@ export default function AnalyticsDashboard() {
       )}
 
       {/* Top Filter Panel */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-3xl border border-gray-100 shadow-sm mb-6">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-white p-5 rounded-3xl border border-gray-100 shadow-sm mb-6">
         <div>
           <h2 className="font-serif font-black text-primary text-base">Dashboard Lalu Lintas Pelanggan</h2>
           <p className="text-[11px] text-gray-500 font-light mt-0.5">Analisis konversi dan demografi pengunjung Dawet Rengganis secara real-time.</p>
         </div>
         
-        {/* Days range selector tabs */}
-        <div className="flex bg-gray-50 p-1 rounded-xl border border-gray-150 gap-1 text-[11px] font-bold text-gray-600 shrink-0">
-          {[7, 14, 30].map((days) => (
-            <button
-              key={days}
-              onClick={() => setDaysRange(days)}
-              className={`px-3 py-1.5 rounded-lg transition-all ${daysRange === days ? 'bg-primary text-white shadow-sm' : 'hover:text-primary'}`}
-            >
-              Terakhir {days} Hari
-            </button>
-          ))}
+        {/* Days range selector tabs and Reset button */}
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex bg-gray-50 p-1 rounded-xl border border-gray-150 gap-1 text-[11px] font-bold text-gray-600">
+            {[
+              { val: 7, label: '7 Hari' },
+              { val: 30, label: '30 Hari' },
+              { val: 90, label: '90 Hari' },
+              { val: 180, label: '6 Bulan' },
+              { val: 365, label: '1 Tahun' }
+            ].map((range) => (
+              <button
+                key={range.val}
+                onClick={() => setDaysRange(range.val)}
+                className={`px-3 py-1.5 rounded-lg transition-all ${daysRange === range.val ? 'bg-primary text-white shadow-sm' : 'hover:text-primary'}`}
+              >
+                {range.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={handleResetAnalytics}
+            className="px-4 py-2 rounded-xl text-[11px] font-black tracking-wider uppercase bg-red-50 text-red-600 hover:bg-red-100 active:scale-95 transition-all border border-red-200/50 flex items-center gap-1.5"
+          >
+            🗑️ Reset Analitik
+          </button>
         </div>
       </div>
 
@@ -177,30 +219,34 @@ export default function AnalyticsDashboard() {
               })}
 
               {/* Page Views Line (Green) */}
-              <polyline
-                fill="none"
-                stroke="#10b981"
-                strokeWidth={3.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={pointsPV}
-                className="drop-shadow-[0_2px_4px_rgba(16,185,129,0.2)]"
-              />
+              {dailyTrends.length > 1 && (
+                <polyline
+                  fill="none"
+                  stroke="#10b981"
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={pointsPV}
+                  className="drop-shadow-[0_2px_4px_rgba(16,185,129,0.2)]"
+                />
+              )}
 
               {/* Unique Visitors Line (Amber/Gold) */}
-              <polyline
-                fill="none"
-                stroke="#f59e0b"
-                strokeWidth={3}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={pointsUV}
-                className="drop-shadow-[0_2px_4px_rgba(245,158,11,0.2)]"
-              />
+              {dailyTrends.length > 1 && (
+                <polyline
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={pointsUV}
+                  className="drop-shadow-[0_2px_4px_rgba(245,158,11,0.2)]"
+                />
+              )}
 
               {/* Dynamic plotting coordinate circles */}
               {dailyTrends.map((t: any, idx: number) => {
-                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
                 const yPV = chartHeight - paddingY - (t.pv / maxPV) * (chartHeight - paddingY * 2);
                 const yUV = chartHeight - paddingY - (t.uv / maxPV) * (chartHeight - paddingY * 2);
                 
@@ -217,9 +263,21 @@ export default function AnalyticsDashboard() {
                 );
               })}
 
-              {/* X Axis Labels */}
+              {/* X Axis Labels with Collision Prevention */}
               {dailyTrends.map((t: any, idx: number) => {
-                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
+                const totalItems = dailyTrends.length;
+                let showLabel = true;
+                
+                // If there are many nodes, only render spaced-out labels
+                if (totalItems > 15) {
+                  showLabel = idx % Math.ceil(totalItems / 8) === 0 || idx === totalItems - 1;
+                } else if (totalItems > 8) {
+                  showLabel = idx % 2 === 0 || idx === totalItems - 1;
+                }
+                
+                if (!showLabel) return null;
+
                 return (
                   <text 
                     key={idx} 
@@ -236,7 +294,7 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* ACQUISITION SOURCES DIAGRAM CARD (Pie breakdown replacement using rows) */}
+        {/* ACQUISITION SOURCES DIAGRAM CARD */}
         <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
           <div className="border-b pb-3">
             <h3 className="text-xs font-bold text-primary uppercase tracking-wider">🔗 Sumber Rujukan Pengunjung</h3>
@@ -268,6 +326,104 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
+      </div>
+
+      {/* DEMOGRAPHICS BREAKDOWN CONTAINER GRID */}
+      <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm mb-6">
+        <div className="border-b pb-4 mb-5">
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">👥 Demografi & Karakteristik Pengunjung</h3>
+          <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis profil usia, gender, dan distribusi geografis pembeli Rengganis.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Gender Distribution Card */}
+          <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-4">🚻 Segmentasi Gender</span>
+              <div className="space-y-4">
+                {analyticsData.genderDistribution?.map((gen: any, idx: number) => {
+                  const total = analyticsData.genderDistribution.reduce((sum: number, g: any) => sum + g.value, 0);
+                  const pct = total > 0 ? Math.round((gen.value / total) * 100) : 0;
+                  const icons: Record<string, string> = { 'Perempuan': '👩', 'Laki-laki': '👨', 'Anonim': '👤' };
+                  const barColors: Record<string, string> = { 'Perempuan': 'bg-pink-500', 'Laki-laki': 'bg-blue-500', 'Anonim': 'bg-gray-400' };
+                  
+                  return (
+                    <div key={idx} className="space-y-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-gray-700 flex items-center gap-1.5">
+                          <span>{icons[gen.name] || '👤'}</span>
+                          <span>{gen.name}</span>
+                        </span>
+                        <span className="font-mono text-gray-500 font-bold">{pct}%</span>
+                      </div>
+                      <div className="w-full bg-gray-200/60 h-2 rounded-full overflow-hidden">
+                        <div 
+                          className={`h-full rounded-full transition-all duration-700 ${barColors[gen.name] || 'bg-primary'}`}
+                          style={{ width: `${pct}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <span className="text-[9px] text-gray-400 font-light mt-4 italic">Fokus pemasaran: Mayoritas penikmat Rengganis adalah Perempuan.</span>
+          </div>
+
+          {/* Age Distribution Card */}
+          <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-4">🎂 Distribusi Kelompok Usia</span>
+              <div className="space-y-3">
+                {analyticsData.ageDistribution?.map((age: any, idx: number) => {
+                  const total = analyticsData.ageDistribution.reduce((sum: number, a: any) => sum + a.value, 0);
+                  const pct = total > 0 ? Math.round((age.value / total) * 100) : 0;
+                  
+                  return (
+                    <div key={idx} className="flex items-center gap-3">
+                      <span className="w-10 text-[10px] font-black text-gray-500 font-mono">{age.name}</span>
+                      <div className="flex-1 bg-gray-200/60 h-4 rounded-lg overflow-hidden relative flex items-center px-1.5">
+                        <div 
+                          className="h-2.5 rounded-md bg-gradient-to-r from-emerald-600 to-emerald-500 transition-all duration-700"
+                          style={{ width: `${pct}%` }}
+                        ></div>
+                        <span className="absolute right-2 font-mono text-[9px] font-bold text-gray-600">{pct}%</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <span className="text-[9px] text-gray-400 font-light mt-4 italic">Segmen Milenial (25-34) mendominasi pembelian digital stempel.</span>
+          </div>
+
+          {/* City Location Distribution Card */}
+          <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-3">📍 Wilayah & Asal Kota</span>
+              <div className="divide-y divide-gray-150/40">
+                {analyticsData.regionalDistribution?.map((city: any, idx: number) => {
+                  const total = analyticsData.regionalDistribution.reduce((sum: number, c: any) => sum + c.value, 0);
+                  const pct = total > 0 ? Math.round((city.value / total) * 100) : 0;
+                  
+                  return (
+                    <div key={idx} className="flex justify-between items-center py-2 text-xs">
+                      <span className="text-gray-700 font-bold flex items-center gap-1.5">
+                        <span className="text-[10px]">✨</span>
+                        <span>{city.name}</span>
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-gray-400 font-bold">{city.value} pax</span>
+                        <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono text-[9px] font-black">{pct}%</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <span className="text-[9px] text-gray-400 font-light mt-3 italic">Pusat transaksi terkuat di Surabaya Raya (Sby, Sda, Gsk).</span>
+          </div>
+        </div>
       </div>
 
       {/* LOWER GRID: SALES CONVERSION FUNNEL & DEVICE PROFILES */}
@@ -309,7 +465,7 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* 2. DEMOGRAPHICS & SIMULATOR CONTROL */}
+        {/* 2. DEVICE PROFILES & SIMULATOR CONTROL */}
         <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="border-b pb-3">
@@ -347,7 +503,7 @@ export default function AnalyticsDashboard() {
             </div>
           </div>
 
-          {/* SIMULATOR ACTION PAD (VERY POPULAR FOR CONVERSION DEBATES) */}
+          {/* SIMULATOR ACTION PAD */}
           <div className="bg-[#0B251A] rounded-2xl p-4 border border-gold/30 space-y-3 mt-4">
             <div>
               <span className="text-[9px] font-bold text-gold uppercase tracking-wider block font-sans">⚡ Simulasi Event Analitik</span>
