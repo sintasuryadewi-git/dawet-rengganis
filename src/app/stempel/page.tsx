@@ -238,16 +238,18 @@ function StempelCardContent() {
       <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-600 via-gold to-emerald-700"></div>
 
       {/* Header Profile Section */}
-      <div className="flex justify-between items-center mb-6 pt-1">
+      <div className="flex justify-between items-start mb-6 pt-1">
         <div>
-          <span className="font-serif italic text-gold text-xs block tracking-wider uppercase font-semibold">Program Loyalitas Digital</span>
-          <h2 className="text-2xl font-serif font-black text-white mt-0.5 tracking-wide flex items-center gap-2">
-            <span>Rengganis Loyalty</span>
-            <span className="text-[11px] font-sans bg-gold/20 text-gold border-2 border-gold/40 px-2 py-0.5 rounded-full font-bold">VIP MEMBER</span>
+          <span className="font-serif italic text-gold text-xs block tracking-wider uppercase font-semibold">✦ Program Loyalitas Digital</span>
+          <h2 className="text-2xl font-serif font-black text-white mt-0.5 tracking-wide">
+            Rengganis Loyalty
           </h2>
+          <div className="mt-2.5">
+            <span className="text-[10px] font-sans bg-gold/20 text-gold border border-gold/45 px-2.5 py-1 rounded-full font-extrabold uppercase tracking-widest shadow-inner">VIP MEMBER</span>
+          </div>
         </div>
         <Link href="/">
-          <span className="text-xs font-bold bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-xl transition-all border border-white/20 shrink-0">&larr; Beranda</span>
+          <span className="text-xs font-bold bg-[#0F2F20] hover:bg-[#143e2b] text-gold border border-gold/30 px-3.5 py-2 rounded-xl transition-all shadow-md shrink-0 block cursor-pointer">&larr; Beranda</span>
         </Link>
       </div>
 
@@ -276,15 +278,15 @@ function StempelCardContent() {
               {/* Inner dark circle containing Rengganis Brand Logo or premium fallback */}
               <div className="w-full h-full rounded-full bg-[#0B251A] overflow-hidden flex flex-col items-center justify-center relative p-3 border-2 border-gold/40">
                 {branding.logoImageUrl ? (
-                  <div className="w-16 h-16 relative mb-1.5 flex items-center justify-center">
+                  <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-gold/40 shadow-md flex items-center justify-center bg-white mb-2 shrink-0">
                     <img 
                       src={branding.logoImageUrl} 
                       alt="Rengganis Brand Logo" 
-                      className="object-contain max-h-full max-w-full select-none"
+                      className="object-cover w-full h-full select-none"
                     />
                   </div>
                 ) : (
-                  <div className="w-14 h-14 rounded-full bg-gold/15 flex items-center justify-center text-gold font-serif font-black shadow-inner mb-1 text-2xl border border-gold/30">
+                  <div className="w-16 h-16 rounded-full bg-gold/15 flex items-center justify-center text-gold font-serif font-black shadow-inner mb-2 text-2xl border border-gold/30 shrink-0">
                     {branding.logoLetter || 'R'}
                   </div>
                 )}

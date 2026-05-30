@@ -358,6 +358,80 @@ export default function ManageStempel() {
               </div>
             )}
           </div>
+
+          {/* NEW SECTION: GENERATE & PRINT BRAND STAMP QR CODE */}
+          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+            <div className="border-b pb-2 flex justify-between items-center">
+              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block">🖨️ Cetak QR Code Loyalitas</h3>
+              <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">Siap Cetak</span>
+            </div>
+            
+            <p className="text-gray-500 text-[11px] font-light leading-relaxed">
+              Cetak QR Code ini untuk ditempel di cup gelas Rengganis atau ditaruh di meja kasir. Pelanggan yang memindai QR Code ini akan diarahkan otomatis untuk mendapatkan stempel.
+            </p>
+
+            {/* QR Code Displays */}
+            <div className="flex flex-col items-center justify-center p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-3">
+              <div className="p-3 bg-white rounded-xl shadow-sm border border-gray-200/50 relative">
+                {/* Dynamically generate QR code referencing client stempel portal using qrserver api */}
+                <img 
+                  src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://dawet-rengganis.vercel.app/stempel?claim=true"
+                  alt="QR Code Loyalitas Rengganis"
+                  className="w-40 h-40 object-contain mx-auto"
+                />
+              </div>
+              <span className="text-[10px] text-gray-400 font-mono font-bold tracking-wider">URL: /stempel?claim=true</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const printWindow = window.open('', '_blank');
+                  if (printWindow) {
+                    printWindow.document.write(`
+                      <html>
+                        <head>
+                          <title>Cetak QR Code Loyalitas Dawet Rengganis</title>
+                          <style>
+                            body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+                            .card { border: 4px solid #0B251A; padding: 30px; border-radius: 20px; text-align: center; max-width: 320px; }
+                            .logo-text { font-family: serif; font-weight: bold; color: #0B251A; font-size: 24px; margin-bottom: 5px; }
+                            .sub-text { font-size: 12px; color: #666; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+                            img { width: 220px; height: 220px; }
+                            .footer-text { margin-top: 20px; font-size: 11px; font-weight: bold; color: #a27b2c; }
+                          </style>
+                        </head>
+                        <body>
+                          <div class="card">
+                            <div class="logo-text">Dawet Rengganis</div>
+                            <div class="sub-text">Scan QR untuk Klaim Stempel</div>
+                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=\${window.location.origin}/stempel?claim=true" />
+                            <div class="footer-text">🏵️ RENGGANIS DIGITAL LOYALTY 🏵️</div>
+                          </div>
+                          <script>
+                            window.onload = function() { window.print(); }
+                          </script>
+                        </body>
+                      </html>
+                    `);
+                    printWindow.document.close();
+                  }
+                }}
+                className="w-full py-2.5 bg-primary hover:bg-primaryHover text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5"
+              >
+                <span>🖨️</span> Cetak / Print
+              </button>
+              <a
+                href="https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=https://dawet-rengganis.vercel.app/stempel?claim=true"
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl border border-gray-200 text-center block"
+              >
+                📥 Download
+              </a>
+            </div>
+          </div>
         </div>
 
       </div>
