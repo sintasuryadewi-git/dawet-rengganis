@@ -42,7 +42,8 @@ export async function GET(request: Request) {
       }
       
       const card = await db.getMemberStamps(found.id);
-      return NextResponse.json({ success: true, member: found, card });
+      const config = await db.getLoyaltyConfig();
+      return NextResponse.json({ success: true, member: found, card, config });
     }
 
     return NextResponse.json({ success: false, error: 'Aksi GET tidak valid.' }, { status: 400 });

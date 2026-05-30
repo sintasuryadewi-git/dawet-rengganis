@@ -10,6 +10,7 @@ export default function ManageStempel() {
   const [searchedMemberProfile, setSearchedMemberProfile] = useState<any | null>(null);
   const [searchError, setSearchError] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
+  const [config, setConfig] = useState<any>({ stamps_required: 25, reward_description: 'Gratis 1 Cup Dawet Reguler' });
   
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoadingQueue, setIsLoadingQueue] = useState(true);
@@ -17,12 +18,25 @@ export default function ManageStempel() {
   // Poll pending stamp requests every 3 seconds
   useEffect(() => {
     loadPendingRequests();
+    fetchConfig();
     const interval = setInterval(() => {
       loadPendingRequests(false);
     }, 3000);
 
     return () => clearInterval(interval);
   }, []);
+
+  const fetchConfig = async () => {
+    try {
+      const res = await fetch('/api/stempel/manage?action=config');
+      const data = await res.json();
+      if (data.success && data.config) {
+        setConfig(data.config);
+      }
+    } catch (err) {
+      console.error('Gagal memuat loyalty config:', err);
+    }
+  };
 
   const loadPendingRequests = async (showLoading = true) => {
     if (showLoading) setIsLoadingQueue(true);
@@ -129,6 +143,9 @@ export default function ManageStempel() {
 
       setSearchedMemberProfile(searchData.member);
       setSearchedMemberCard(searchData.card);
+      if (searchData.config) {
+        setConfig(searchData.config);
+      }
     } catch (err: any) {
       setSearchError('Terjadi kesalahan jaringan saat mencari data member.');
     } finally {
@@ -136,10 +153,10 @@ export default function ManageStempel() {
     }
   };
 
-  // Redeem free cup reward (deduct 10 stamps)
+  // Redeem free cup reward (deduct stamps)
   const handleRedeemReward = async () => {
     if (!searchedMemberProfile) return;
-    const confirmRedeem = confirm(`Apakah Anda yakin ingin menukar 10 stempel milik ${searchedMemberProfile.name} dengan reward "Gratis 1 Cup Dawet Reguler"?`);
+    const confirmRedeem = confirm(`Apakah Anda yakin ingin menukar ${config.stamps_required} stempel milik ${searchedMemberProfile.name} dengan reward "${config.reward_description}"?`);
     if (!confirmRedeem) return;
 
     try {
@@ -154,7 +171,7 @@ export default function ManageStempel() {
 
       const data = await res.json();
       if (data.success) {
-        showToast(`🎉 Reward Berhasil Diklaim! 10 Stempel milik ${searchedMemberProfile.name} telah dipotong.`);
+        showToast(`🎉 Reward Berhasil Diklaim! ${config.stamps_required} Stempel milik ${searchedMemberProfile.name} telah dipotong.`);
         // Reload search details
         handleSearchMember(null, searchedMemberProfile.phone);
       } else {
@@ -312,7 +329,7 @@ export default function ManageStempel() {
                   <div>
                     <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">Stempel Aktif</span>
                     <span className="text-lg font-mono font-bold text-primary block mt-0.5">
-                      {searchedMemberCard.current_stamps || 0} / 10
+                      {searchedMemberCard.current_stamps || 0} / {config.stamps_required}
                     </span>
                   </div>
                   <div>
@@ -324,17 +341,17 @@ export default function ManageStempel() {
                 </div>
 
                 {/* Redeem Trigger Button */}
-                {searchedMemberCard.current_stamps >= 10 ? (
+                {searchedMemberCard.current_stamps >= config.stamps_required ? (
                   <button
                     onClick={handleRedeemReward}
                     className="w-full py-3 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 active:scale-[0.97] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
                   >
-                    🎉 Tukar Reward (Potong 10 Stamp)
+                    🎉 Tukar Reward (Potong {config.stamps_required} Stamp)
                   </button>
                 ) : (
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center">
                     <p className="text-amber-800 text-[10px] font-medium leading-relaxed">
-                      ⚠️ Stempel belum penuh ({searchedMemberCard.current_stamps}/10). Butuh {10 - searchedMemberCard.current_stamps} stempel lagi untuk menukarkan kupon gratis.
+                      ⚠️ Stempel belum penuh ({searchedMemberCard.current_stamps}/{config.stamps_required}). Butuh {config.stamps_required - searchedMemberCard.current_stamps} stempel lagi untuk menukarkan kupon gratis.
                     </p>
                   </div>
                 )}

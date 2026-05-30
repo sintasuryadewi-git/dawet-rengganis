@@ -5,7 +5,7 @@
 -- 1. Table for Loyalty Configuration Settings (Single row config)
 CREATE TABLE IF NOT EXISTS loyalty_configs (
   id INT PRIMARY KEY DEFAULT 1,
-  stamps_required INT NOT NULL DEFAULT 10,
+  stamps_required INT NOT NULL DEFAULT 25,
   reward_description TEXT NOT NULL DEFAULT 'Gratis 1 Cup Dawet Reguler',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS loyalty_configs (
 
 -- Seed initial config if not exists
 INSERT INTO loyalty_configs (id, stamps_required, reward_description, is_active)
-VALUES (1, 10, 'Gratis 1 Cup Dawet Reguler', TRUE)
+VALUES (1, 25, 'Gratis 1 Cup Dawet Reguler', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. Table for Accumulated Member Stamps

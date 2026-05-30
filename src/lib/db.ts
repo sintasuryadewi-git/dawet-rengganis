@@ -1951,7 +1951,7 @@ export const db = {
         .single();
       if (!error && data) return data;
     }
-    return { id: 1, stamps_required: 10, reward_description: 'Gratis 1 Cup Dawet Reguler', is_active: true };
+    return { id: 1, stamps_required: 25, reward_description: 'Gratis 1 Cup Dawet Reguler', is_active: true };
   },
 
   async getMemberStamps(memberId: string): Promise<any> {
@@ -2180,7 +2180,7 @@ export const db = {
 
   async redeemStampReward(memberId: string): Promise<any> {
     const config = await this.getLoyaltyConfig();
-    const stampsReq = config.stamps_required || 10;
+    const stampsReq = config.stamps_required || 25;
     const rewardDesc = config.reward_description || 'Gratis 1 Cup Dawet Reguler';
 
     if (hasSupabase()) {
