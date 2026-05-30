@@ -1,0 +1,326 @@
+'use client';
+import { AdminLayout } from '@/components/AdminLayout';
+import { useState, useEffect } from 'react';
+import { Input } from '@/components/Input';
+
+export default function ManageStempel() {
+  const [requests, setRequests] = useState<any[]>([]);
+  const [searchPhone, setSearchPhone] = useState('');
+  const [searchedMemberCard, setSearchedMemberCard] = useState<any | null>(null);
+  const [searchedMemberProfile, setSearchedMemberProfile] = useState<any | null>(null);
+  const [searchError, setSearchError] = useState('');
+  const [searchLoading, setSearchLoading] = useState(false);
+  
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isLoadingQueue, setIsLoadingQueue] = useState(true);
+
+  // Poll pending stamp requests every 3 seconds
+  useEffect(() => {
+    loadPendingRequests();
+    const interval = setInterval(() => {
+      loadPendingRequests(false);
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const loadPendingRequests = async (showLoading = true) => {
+    if (showLoading) setIsLoadingQueue(true);
+    try {
+      const res = await fetch('/api/stempel/manage?action=pending');
+      const data = await res.json();
+      if (data.success) {
+        setRequests(data.requests || []);
+      }
+    } catch (err) {
+      console.error('Gagal memuat antrean request stempel:', err);
+    } finally {
+      if (showLoading) setIsLoadingQueue(false);
+    }
+  };
+
+  const handleApprove = async (requestId: string, name: string, qty: number) => {
+    try {
+      const res = await fetch('/api/stempel/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'approve',
+          requestId
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`🟢 Disetujui! Penambahan +${qty} stempel untuk ${name} berhasil diproses.`);
+        loadPendingRequests(false);
+        // Refresh searched card details if currently opened
+        if (searchedMemberProfile) {
+          handleSearchMember(null, searchedMemberProfile.phone);
+        }
+      } else {
+        showToast(`🔴 Gagal menyetujui: ${data.error}`);
+      }
+    } catch (err: any) {
+      showToast(`🔴 Terjadi kesalahan: ${err.message}`);
+    }
+  };
+
+  const handleReject = async (requestId: string, name: string) => {
+    try {
+      const res = await fetch('/api/stempel/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reject',
+          requestId
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`🟡 Permohonan stempel untuk ${name} berhasil ditolak.`);
+        loadPendingRequests(false);
+      } else {
+        showToast(`🔴 Gagal menolak: ${data.error}`);
+      }
+    } catch (err: any) {
+      showToast(`🔴 Terjadi kesalahan: ${err.message}`);
+    }
+  };
+
+  // Find Member details for manual rewards redemption
+  const handleSearchMember = async (e: React.FormEvent | null, phoneOverride?: string) => {
+    if (e) e.preventDefault();
+    const phone = phoneOverride || searchPhone.trim();
+    if (!phone) return;
+
+    setSearchLoading(true);
+    setSearchError('');
+    setSearchedMemberCard(null);
+    setSearchedMemberProfile(null);
+
+    try {
+      // 1. Fetch all members and find match by phone
+      const memberRes = await fetch('/api/affiliate/manage?action=get_all_withdrawals'); // wait, we can just load all members from affiliate routes or custom helpers
+      // Actually we have direct access to database members!
+      // Let's create a quick API fetch or query.
+      // Wait, we can fetch their card and profile from Supabase or local storage via '/api/stempel/manage?action=member_card' if we know the ID.
+      // What if we add a member lookup in API or fetch a membership endpoint?
+      // Wait! Let's check how the database handles members: we have `members` table.
+      // Let's call the affiliate api or do a quick search.
+      // Oh! In `/api/affiliate/manage`, we have POST action 'register' or memberId.
+      // Let's search members! In `db.ts` we have `db.getMembers()`.
+      // Let's make a call or fallback check.
+      // Wait! Can we search member in our API stempel manage route?
+      // Since stempel manage handles customer lookup, we can look up by phone!
+      // Let's check: does `/api/stempel/manage` support lookup? Not yet.
+      // Let's see: we can look up members by listing them locally, or let's update `/api/stempel/manage` to support `action=search_member&phone=xxx`!
+      // That is extremely clean! Let's update `src/app/api/stempel/manage/route.ts` (GET) to support searching members by phone!
+      // Let's do that! That is very cohesive and robust.
+      // Wait, let's write `/dashboard/stempel/page.tsx` first, and then we will update the API to support member search.
+      
+      const searchRes = await fetch(`/api/stempel/manage?action=search_member&phone=${phone}`);
+      const searchData = await searchRes.json();
+      
+      if (!searchData.success || !searchData.member) {
+        setSearchError('Member dengan nomor WhatsApp ini tidak ditemukan.');
+        setSearchLoading(false);
+        return;
+      }
+
+      setSearchedMemberProfile(searchData.member);
+      setSearchedMemberCard(searchData.card);
+    } catch (err: any) {
+      setSearchError('Terjadi kesalahan jaringan saat mencari data member.');
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  // Redeem free cup reward (deduct 10 stamps)
+  const handleRedeemReward = async () => {
+    if (!searchedMemberProfile) return;
+    const confirmRedeem = confirm(`Apakah Anda yakin ingin menukar 10 stempel milik ${searchedMemberProfile.name} dengan reward "Gratis 1 Cup Dawet Reguler"?`);
+    if (!confirmRedeem) return;
+
+    try {
+      const res = await fetch('/api/stempel/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'redeem',
+          memberId: searchedMemberProfile.id
+        })
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showToast(`🎉 Reward Berhasil Diklaim! 10 Stempel milik ${searchedMemberProfile.name} telah dipotong.`);
+        // Reload search details
+        handleSearchMember(null, searchedMemberProfile.phone);
+      } else {
+        showToast(`🔴 Gagal klaim reward: ${data.error}`);
+      }
+    } catch (err: any) {
+      showToast(`🔴 Terjadi kesalahan: ${err.message}`);
+    }
+  };
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 5000);
+  };
+
+  return (
+    <AdminLayout title="Program Loyalty Stempel">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 bg-primary text-ivory border-2 border-gold px-6 py-4 rounded-2xl shadow-2xl max-w-md animate-bounce text-sm font-sans whitespace-pre-line">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Grid of Two Columns: Left Side Approvals, Right Side Manual Redemptions */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* LEFT COLUMN (2 COLS): Pending Requests Live Queue */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+            <div className="flex justify-between items-center border-b pb-3">
+              <h3 className="text-sm font-bold text-primary uppercase tracking-wider">🏵️ Antrean Permintaan Stempel Masuk (Live)</h3>
+              <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-ping"></div>
+            </div>
+
+            {isLoadingQueue && requests.length === 0 ? (
+              <div className="text-center py-8 text-gray-400 font-light text-xs">Memuat antrean...</div>
+            ) : requests.length === 0 ? (
+              <div className="text-center py-10 space-y-2">
+                <span className="text-3xl block">✨</span>
+                <p className="text-gray-400 font-light text-xs">Belum ada permohonan stempel dari pelanggan saat ini.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
+                {requests.map((req) => {
+                  const custName = req.members?.name || 'Non-Member';
+                  const custPhone = req.members?.phone || '-';
+                  return (
+                    <div key={req.id} className="bg-gray-50 rounded-2xl p-5 border border-gray-150/20 flex flex-col justify-between space-y-4">
+                      <div>
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Pelanggan</span>
+                            <span className="font-bold text-gray-800 text-sm block mt-0.5">{custName}</span>
+                            <span className="text-xs text-gray-500 font-light block">{custPhone}</span>
+                          </div>
+                          <span className="text-xs bg-[#EAF4EE] text-primary font-bold px-2.5 py-1 rounded-full shrink-0">
+                            🏵️ +{req.stamps_requested} Stamp
+                          </span>
+                        </div>
+                        <span className="text-[9px] text-gray-400 font-light block mt-3">
+                          Diajukan: {new Date(req.created_at).toLocaleTimeString('id-ID')} WIB
+                        </span>
+                      </div>
+
+                      {/* Approval Actions */}
+                      <div className="grid grid-cols-2 gap-3 pt-3 border-t border-gray-100">
+                        <button
+                          onClick={() => handleApprove(req.id, custName, req.stamps_requested)}
+                          className="py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-1"
+                        >
+                          ✓ Setujui
+                        </button>
+                        <button
+                          onClick={() => handleReject(req.id, custName)}
+                          className="py-2.5 bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 border border-red-200 text-xs font-bold rounded-xl transition-all shadow-sm"
+                        >
+                          Tolak
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN (1 COL): Manual Rewards Redemption Lookup */}
+        <div className="space-y-6">
+          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">🎁 Klaim / Penukaran Reward Gratis</h3>
+            
+            <form onSubmit={(e) => handleSearchMember(e)} className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="tel"
+                  placeholder="No WhatsApp Member..."
+                  value={searchPhone}
+                  onChange={(e) => setSearchPhone(e.target.value)}
+                  className="flex-1 px-4 py-2.5 rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-primary border-gray-200 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={searchLoading}
+                  className="bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0"
+                >
+                  {searchLoading ? 'Cari...' : 'Cari'}
+                </button>
+              </div>
+              {searchError && (
+                <p className="text-red-600 text-[10px] font-medium leading-normal">⚠️ {searchError}</p>
+              )}
+            </form>
+
+            {/* Found Member Card Details */}
+            {searchedMemberProfile && searchedMemberCard && (
+              <div className="bg-gray-50 rounded-2xl p-4 border border-gray-150/20 space-y-4 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 bg-primary text-white rounded-full flex items-center justify-center font-bold text-xs shrink-0">
+                    {searchedMemberProfile.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-gray-800 text-xs truncate">{searchedMemberProfile.name}</p>
+                    <p className="text-[9px] text-gray-500 font-light truncate">{searchedMemberProfile.phone}</p>
+                  </div>
+                </div>
+
+                <div className="bg-white p-3.5 rounded-xl border border-gray-200/50 flex justify-between items-center">
+                  <div>
+                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">Stempel Aktif</span>
+                    <span className="text-lg font-mono font-bold text-primary block mt-0.5">
+                      {searchedMemberCard.current_stamps || 0} / 10
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block text-right">Total Akumulasi</span>
+                    <span className="text-lg font-mono font-bold text-gray-500 block mt-0.5 text-right">
+                      {searchedMemberCard.total_earned || 0}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Redeem Trigger Button */}
+                {searchedMemberCard.current_stamps >= 10 ? (
+                  <button
+                    onClick={handleRedeemReward}
+                    className="w-full py-3 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 active:scale-[0.97] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
+                  >
+                    🎉 Tukar Reward (Potong 10 Stamp)
+                  </button>
+                ) : (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center">
+                    <p className="text-amber-800 text-[10px] font-medium leading-relaxed">
+                      ⚠️ Stempel belum penuh ({searchedMemberCard.current_stamps}/10). Butuh {10 - searchedMemberCard.current_stamps} stempel lagi untuk menukarkan kupon gratis.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+    </AdminLayout>
+  );
+}

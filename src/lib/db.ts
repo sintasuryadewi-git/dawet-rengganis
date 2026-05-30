@@ -581,7 +581,19 @@ export const db = {
         })
         .select()
         .single();
-      if (!error && data) return data;
+      if (!error && data) {
+        // We give them 1 free stamp on registration (Welcome Gift)!
+        try {
+          await supabase.from('member_stamps').insert({
+            member_id: data.id,
+            current_stamps: 1,
+            total_earned: 1
+          });
+        } catch (e) {
+          console.error('[Supabase Seeding Welcome Gift Stamp Error]', e);
+        }
+        return data;
+      }
     }
 
     const members = await this.getMembers();
@@ -595,6 +607,18 @@ export const db = {
     };
     members.push(newMember);
     setStorage('rengganis_members', members);
+
+    // Also seed Welcome Gift locally
+    const stamps = getStorage<any[]>('rengganis_member_stamps', []);
+    stamps.push({
+      id: 'stmp-' + Math.random().toString(36).substr(2, 9),
+      member_id: newId,
+      current_stamps: 1,
+      total_earned: 1,
+      updated_at: new Date().toISOString()
+    });
+    setStorage('rengganis_member_stamps', stamps);
+
     return newMember;
   },
 
@@ -1912,6 +1936,262 @@ export const db = {
         }
       }
     }
+  },
+
+  // ==========================================
+  // STEMPEL DIGITAL LOYALTY DATABASE METHODS
+  // ==========================================
+
+  async getLoyaltyConfig(): Promise<any> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('loyalty_configs')
+        .select('*')
+        .eq('id', 1)
+        .single();
+      if (!error && data) return data;
+    }
+    return { id: 1, stamps_required: 10, reward_description: 'Gratis 1 Cup Dawet Reguler', is_active: true };
+  },
+
+  async getMemberStamps(memberId: string): Promise<any> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('member_stamps')
+        .select('*')
+        .eq('member_id', memberId)
+        .single();
+      
+      if (!error && data) return data;
+
+      // Seed if not exists (fallback welcome gift logic inside lookup as well)
+      const { data: seeded, error: seedErr } = await supabase
+        .from('member_stamps')
+        .insert({
+          member_id: memberId,
+          current_stamps: 1,
+          total_earned: 1
+        })
+        .select()
+        .single();
+      if (!seedErr && seeded) return seeded;
+    }
+
+    const list = getStorage<any[]>('rengganis_member_stamps', []);
+    let card = list.find(s => s.member_id === memberId);
+    if (!card) {
+      card = {
+        id: 'stmp-' + Math.random().toString(36).substr(2, 9),
+        member_id: memberId,
+        current_stamps: 1,
+        total_earned: 1,
+        updated_at: new Date().toISOString()
+      };
+      list.push(card);
+      setStorage('rengganis_member_stamps', list);
+    }
+    return card;
+  },
+
+  async createStampRequest(memberId: string, stampsRequested: number = 1): Promise<any> {
+    if (hasSupabase()) {
+      // Check for pending request
+      const { data: pending } = await supabase
+        .from('stamp_requests')
+        .select('*')
+        .eq('member_id', memberId)
+        .eq('status', 'pending')
+        .limit(1);
+      
+      if (pending && pending.length > 0) {
+        throw new Error('Anda masih memiliki pengajuan stempel tertunda (pending). Silakan minta kasir untuk menyetujui terlebih dahulu.');
+      }
+
+      const { data, error } = await supabase
+        .from('stamp_requests')
+        .insert({
+          member_id: memberId,
+          stamps_requested: stampsRequested,
+          status: 'pending'
+        })
+        .select()
+        .single();
+      
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    // Local fallback
+    const list = getStorage<any[]>('rengganis_stamp_requests', []);
+    const pending = list.find(r => r.member_id === memberId && r.status === 'pending');
+    if (pending) {
+      throw new Error('Anda masih memiliki pengajuan stempel tertunda (pending). Silakan minta kasir untuk menyetujui terlebih dahulu.');
+    }
+
+    const newRequest = {
+      id: 'req-' + Math.random().toString(36).substr(2, 9),
+      member_id: memberId,
+      stamps_requested: stampsRequested,
+      status: 'pending',
+      created_at: new Date().toISOString()
+    };
+    list.push(newRequest);
+    setStorage('rengganis_stamp_requests', list);
+    return newRequest;
+  },
+
+  async getPendingStampRequests(): Promise<any[]> {
+    if (hasSupabase()) {
+      // Fetch pending requests joining member details
+      const { data, error } = await supabase
+        .from('stamp_requests')
+        .select('*, members(name, phone)')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: true });
+      if (!error && data) return data;
+    }
+
+    const list = getStorage<any[]>('rengganis_stamp_requests', []);
+    const pending = list.filter(r => r.status === 'pending');
+    const members = getStorage<any[]>('rengganis_members', []);
+    return pending.map(r => {
+      const memb = members.find(m => m.id === r.member_id) || { name: 'Non-Member', phone: '-' };
+      return {
+        ...r,
+        members: memb
+      };
+    });
+  },
+
+  async approveStampRequest(requestId: string): Promise<void> {
+    if (hasSupabase()) {
+      const { data: req } = await supabase
+        .from('stamp_requests')
+        .select('*')
+        .eq('id', requestId)
+        .single();
+
+      if (req && req.status === 'pending') {
+        // Approve request
+        await supabase
+          .from('stamp_requests')
+          .update({
+            status: 'approved',
+            processed_at: new Date().toISOString()
+          })
+          .eq('id', requestId);
+
+        // Fetch current stamps card
+        const card = await this.getMemberStamps(req.member_id);
+        if (card) {
+          const newStamps = Number(card.current_stamps) + Number(req.stamps_requested);
+          const newTotal = Number(card.total_earned) + Number(req.stamps_requested);
+          
+          await supabase
+            .from('member_stamps')
+            .update({
+              current_stamps: newStamps,
+              total_earned: newTotal,
+              updated_at: new Date().toISOString()
+            })
+            .eq('member_id', req.member_id);
+        }
+      }
+    } else {
+      const list = getStorage<any[]>('rengganis_stamp_requests', []);
+      const idx = list.findIndex(r => r.id === requestId);
+      if (idx !== -1 && list[idx].status === 'pending') {
+        list[idx].status = 'approved';
+        list[idx].processed_at = new Date().toISOString();
+        setStorage('rengganis_stamp_requests', list);
+
+        const cardList = getStorage<any[]>('rengganis_member_stamps', []);
+        const cardIdx = cardList.findIndex(c => c.member_id === list[idx].member_id);
+        if (cardIdx !== -1) {
+          cardList[cardIdx].current_stamps = (cardList[cardIdx].current_stamps || 0) + Number(list[idx].stamps_requested);
+          cardList[cardIdx].total_earned = (cardList[cardIdx].total_earned || 0) + Number(list[idx].stamps_requested);
+          cardList[cardIdx].updated_at = new Date().toISOString();
+          setStorage('rengganis_member_stamps', cardList);
+        }
+      }
+    }
+  },
+
+  async rejectStampRequest(requestId: string): Promise<void> {
+    if (hasSupabase()) {
+      await supabase
+        .from('stamp_requests')
+        .update({
+          status: 'rejected',
+          processed_at: new Date().toISOString()
+        })
+        .eq('id', requestId);
+    } else {
+      const list = getStorage<any[]>('rengganis_stamp_requests', []);
+      const idx = list.findIndex(r => r.id === requestId);
+      if (idx !== -1 && list[idx].status === 'pending') {
+        list[idx].status = 'rejected';
+        list[idx].processed_at = new Date().toISOString();
+        setStorage('rengganis_stamp_requests', list);
+      }
+    }
+  },
+
+  async redeemStampReward(memberId: string): Promise<any> {
+    const config = await this.getLoyaltyConfig();
+    const stampsReq = config.stamps_required || 10;
+    const rewardDesc = config.reward_description || 'Gratis 1 Cup Dawet Reguler';
+
+    if (hasSupabase()) {
+      const card = await this.getMemberStamps(memberId);
+      if (!card || Number(card.current_stamps) < stampsReq) {
+        throw new Error(`Stempel belum mencukupi untuk melakukan penukaran reward (Butuh ${stampsReq} stempel).`);
+      }
+
+      // Deduct stamps
+      const newStamps = Number(card.current_stamps) - stampsReq;
+      const { data: updatedCard } = await supabase
+        .from('member_stamps')
+        .update({
+          current_stamps: newStamps,
+          updated_at: new Date().toISOString()
+        })
+        .eq('member_id', memberId)
+        .select()
+        .single();
+
+      // Record redemption
+      await supabase
+        .from('stamp_redemptions')
+        .insert({
+          member_id: memberId,
+          reward_description: rewardDesc
+        });
+      
+      return updatedCard;
+    }
+
+    // Local fallback
+    const cardList = getStorage<any[]>('rengganis_member_stamps', []);
+    const cardIdx = cardList.findIndex(c => c.member_id === memberId);
+    if (cardIdx === -1 || cardList[cardIdx].current_stamps < stampsReq) {
+      throw new Error(`Stempel belum mencukupi untuk melakukan penukaran reward (Butuh ${stampsReq} stempel).`);
+    }
+
+    cardList[cardIdx].current_stamps -= stampsReq;
+    cardList[cardIdx].updated_at = new Date().toISOString();
+    setStorage('rengganis_member_stamps', cardList);
+
+    const redemptions = getStorage<any[]>('rengganis_stamp_redemptions', []);
+    redemptions.push({
+      id: 'rdm-' + Math.random().toString(36).substr(2, 9),
+      member_id: memberId,
+      reward_description: rewardDesc,
+      redeemed_at: new Date().toISOString()
+    });
+    setStorage('rengganis_stamp_redemptions', redemptions);
+
+    return cardList[cardIdx];
   }
 };
 

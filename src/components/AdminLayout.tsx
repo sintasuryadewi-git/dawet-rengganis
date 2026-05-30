@@ -42,6 +42,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
     { name: 'AI Canvassing', path: '/dashboard/canvassing', icon: '🎯' },
     { name: 'Daftar Pesanan', path: '/dashboard/orders', icon: '🛍️' },
     { name: 'Kelola Afiliasi', path: '/dashboard/affiliate', icon: '💸' },
+    { name: 'Loyalty Stempel', path: '/dashboard/stempel', icon: '🏵️' },
     { name: 'Database Member', path: '/dashboard/members', icon: '👥' },
     { name: 'Katalog Produk', path: '/dashboard/products', icon: '🥤' },
     { name: 'Manajemen Promo', path: '/dashboard/promo', icon: '🎟️' },
