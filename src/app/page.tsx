@@ -522,7 +522,7 @@ export default function Home() {
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Selamat Datang</span>
-                  <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Dawet No.1 Asli Surabaya</h3>
+                  <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Dawet Beras Asli Suroboyo</h3>
                   <p className="text-[11px] text-white/60 font-light mt-0.5">Pesan-antar mudah & kumpulkan cashback point.</p>
                 </div>
               </div>
