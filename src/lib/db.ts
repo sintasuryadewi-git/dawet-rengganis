@@ -1993,9 +1993,35 @@ export const db = {
     return card;
   },
 
-  async createStampRequest(memberId: string, stampsRequested: number = 1): Promise<any> {
+  async createStampRequest(memberId: string, stampsRequested: number = 1, qrCodeId?: string): Promise<any> {
     if (hasSupabase()) {
-      // Check for pending request
+      // 1. If unique QR Code is provided, check if it's already verified (approved)
+      if (qrCodeId) {
+        const { data: usedQr } = await supabase
+          .from('stamp_requests')
+          .select('*')
+          .eq('qr_code_id', qrCodeId)
+          .eq('status', 'approved')
+          .limit(1);
+          
+        if (usedQr && usedQr.length > 0) {
+          throw new Error('Kupon QR Code ini sudah pernah diklaim dan diverifikasi kasir!');
+        }
+
+        // Also check if there is an active pending request for the same QR code
+        const { data: pendingQr } = await supabase
+          .from('stamp_requests')
+          .select('*')
+          .eq('qr_code_id', qrCodeId)
+          .eq('status', 'pending')
+          .limit(1);
+          
+        if (pendingQr && pendingQr.length > 0) {
+          throw new Error('QR Code ini sedang dalam proses verifikasi persetujuan oleh kasir.');
+        }
+      }
+
+      // 2. Check for pending request for this member
       const { data: pending } = await supabase
         .from('stamp_requests')
         .select('*')
@@ -2012,7 +2038,8 @@ export const db = {
         .insert({
           member_id: memberId,
           stamps_requested: stampsRequested,
-          status: 'pending'
+          status: 'pending',
+          qr_code_id: qrCodeId || null
         })
         .select()
         .single();
@@ -2023,6 +2050,19 @@ export const db = {
 
     // Local fallback
     const list = getStorage<any[]>('rengganis_stamp_requests', []);
+    
+    if (qrCodeId) {
+      const usedQr = list.find(r => r.qr_code_id === qrCodeId && r.status === 'approved');
+      if (usedQr) {
+        throw new Error('Kupon QR Code ini sudah pernah diklaim dan diverifikasi kasir!');
+      }
+
+      const pendingQr = list.find(r => r.qr_code_id === qrCodeId && r.status === 'pending');
+      if (pendingQr) {
+        throw new Error('QR Code ini sedang dalam proses verifikasi persetujuan oleh kasir.');
+      }
+    }
+
     const pending = list.find(r => r.member_id === memberId && r.status === 'pending');
     if (pending) {
       throw new Error('Anda masih memiliki pengajuan stempel tertunda (pending). Silakan minta kasir untuk menyetujui terlebih dahulu.');
@@ -2033,6 +2073,7 @@ export const db = {
       member_id: memberId,
       stamps_requested: stampsRequested,
       status: 'pending',
+      qr_code_id: qrCodeId || null,
       created_at: new Date().toISOString()
     };
     list.push(newRequest);

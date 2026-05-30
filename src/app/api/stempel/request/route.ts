@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { memberId, stampsRequested } = body;
+    const { memberId, stampsRequested, qrCodeId } = body;
 
     if (!memberId) {
       return NextResponse.json({ success: false, error: 'ID Member wajib disertakan.' }, { status: 400 });
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     }
 
     // Call database create request (which includes rate-limiting checks internally)
-    const newRequest = await db.createStampRequest(memberId, qty);
+    const newRequest = await db.createStampRequest(memberId, qty, qrCodeId);
     return NextResponse.json({ success: true, request: newRequest });
   } catch (err: any) {
     console.error('[Stamp Request API Error]', err);

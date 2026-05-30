@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS stamp_requests (
   member_id UUID REFERENCES members(id) ON DELETE CASCADE NOT NULL,
   stamps_requested INT NOT NULL DEFAULT 1 CHECK (stamps_requested > 0),
   status VARCHAR(20) NOT NULL DEFAULT 'pending', -- 'pending', 'approved', 'rejected'
+  qr_code_id VARCHAR(100),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   processed_at TIMESTAMP WITH TIME ZONE
 );

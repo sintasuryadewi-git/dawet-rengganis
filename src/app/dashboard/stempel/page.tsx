@@ -205,7 +205,12 @@ export default function ManageStempel() {
                   const custName = req.members?.name || 'Non-Member';
                   const custPhone = req.members?.phone || '-';
                   return (
-                    <div key={req.id} className="bg-gray-50 rounded-2xl p-5 border border-gray-150/20 flex flex-col justify-between space-y-4">
+                    <div key={req.id} className="bg-gray-50 rounded-2xl p-5 border border-gray-150/20 flex flex-col justify-between space-y-4 relative overflow-hidden">
+                      {/* Premium Red Unverified Accent Ribbon */}
+                      <div className="absolute top-0 right-0 bg-red-600 text-white font-sans text-[7px] font-bold px-2 py-0.5 uppercase tracking-widest rounded-bl-lg">
+                        Unverified
+                      </div>
+
                       <div>
                         <div className="flex justify-between items-start">
                           <div>
@@ -217,6 +222,24 @@ export default function ManageStempel() {
                             🏵️ +{req.stamps_requested} Stamp
                           </span>
                         </div>
+
+                        {/* QR Code / Source tracking details */}
+                        <div className="mt-3 p-2 bg-white rounded-xl border border-gray-150 text-[10px] text-gray-500 font-light space-y-1">
+                          <p>
+                            <strong>Status:</strong> <span className="text-red-650 font-bold">Pending (Unverified)</span>
+                          </p>
+                          <p>
+                            <strong>Sumber:</strong>{' '}
+                            {req.qr_code_id ? (
+                              <span className="text-emerald-700 font-bold font-mono bg-emerald-50 px-1 py-0.5 rounded border border-emerald-100">
+                                Scan QR Gelas ({req.qr_code_id})
+                              </span>
+                            ) : (
+                              <span className="text-gray-600 font-medium">Ajukan Manual di Desk Outlet</span>
+                            )}
+                          </p>
+                        </div>
+
                         <span className="text-[9px] text-gray-400 font-light block mt-3">
                           Diajukan: {new Date(req.created_at).toLocaleTimeString('id-ID')} WIB
                         </span>
