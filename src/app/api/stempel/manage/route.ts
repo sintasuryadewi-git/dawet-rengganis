@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getGA4DashboardData } from '@/lib/googleAnalytics';
 
 export async function GET(request: Request) {
   try {
@@ -49,8 +50,26 @@ export async function GET(request: Request) {
     // 5. ADMIN: GET VISITOR ANALYTICS DASHBOARD DATA
     if (action === 'analytics') {
       const days = Number(searchParams.get('days') || '7');
-      const data = await db.getAnalyticsDashboardData(days);
-      return NextResponse.json({ success: true, analytics: data });
+      const localData = await db.getAnalyticsDashboardData(days);
+      
+      try {
+        const ga4Data = await getGA4DashboardData(days);
+        if (ga4Data) {
+          const mergedData = {
+            ...ga4Data,
+            conversionFunnel: localData.conversionFunnel,
+            overview: {
+              ...ga4Data.overview,
+              conversionRate: localData.overview.conversionRate
+            }
+          };
+          return NextResponse.json({ success: true, analytics: mergedData, source: 'google_analytics' });
+        }
+      } catch (gaError) {
+        console.error('[GA4 API route fallback]', gaError);
+      }
+      
+      return NextResponse.json({ success: true, analytics: localData, source: 'local_database' });
     }
 
     return NextResponse.json({ success: false, error: 'Aksi GET tidak valid.' }, { status: 400 });
