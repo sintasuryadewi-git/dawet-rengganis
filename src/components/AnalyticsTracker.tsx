@@ -58,6 +58,37 @@ function TrackerCore() {
       return 'Referral';
     };
 
+    // Google Analytics (gtag.js) Integration
+    const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+    if (gaMeasurementId && typeof window !== 'undefined') {
+      if (!(window as any).gtag) {
+        const scriptId = 'google-analytics-gtag';
+        if (!document.getElementById(scriptId)) {
+          const script = document.createElement('script');
+          script.id = scriptId;
+          script.async = true;
+          script.src = `https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`;
+          document.head.appendChild(script);
+
+          const inlineScript = document.createElement('script');
+          inlineScript.innerHTML = `
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            window.gtag = gtag;
+            gtag('js', new Date());
+            gtag('config', '${gaMeasurementId}', {
+              page_path: window.location.pathname,
+            });
+          `;
+          document.head.appendChild(inlineScript);
+        }
+      } else {
+        (window as any).gtag('config', gaMeasurementId, {
+          page_path: pathname + (searchParams.toString() ? '?' + searchParams.toString() : ''),
+        });
+      }
+    }
+
     // Helper: Initialize tracking session
     const initializeTracking = async () => {
       try {
@@ -140,6 +171,16 @@ function TrackerCore() {
       
       if (sessionId && eventType) {
         try {
+          // Log to official Google Analytics gtag.js if enabled
+          const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+          if (gaId && typeof window !== 'undefined' && (window as any).gtag) {
+            (window as any).gtag('event', eventType, {
+              value: eventData?.amount || 0,
+              currency: 'IDR',
+              ...eventData
+            });
+          }
+
           await fetch('/api/analytics/track', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
