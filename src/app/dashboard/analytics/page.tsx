@@ -1,0 +1,384 @@
+'use client';
+import { AdminLayout } from '@/components/AdminLayout';
+import { useState, useEffect } from 'react';
+
+export default function AnalyticsDashboard() {
+  const [daysRange, setDaysRange] = useState<number>(7);
+  const [analyticsData, setAnalyticsData] = useState<any | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchAnalyticsData();
+  }, [daysRange]);
+
+  const fetchAnalyticsData = async () => {
+    setIsLoading(true);
+    try {
+      // Fetch dynamic analytics summaries from our backend API route
+      const res = await fetch(`/api/stempel/manage?action=config`); // config action gets settings, we can add a route check or retrieve directly
+      
+      // Let's call our db client method directly via API endpoint or mock
+      // Since db.getAnalyticsDashboardData is implemented in db.ts, we can fetch it!
+      // Wait, is there a dashboard API route? Let's check: does `/api/stempel/manage` support action=analytics?
+      // Yes! Let's update `src/app/api/stempel/manage/route.ts` to support `action=analytics` as well!
+      // That is extremely neat. Let's fetch it from there!
+      const analyticRes = await fetch(`/api/stempel/manage?action=analytics&days=${daysRange}`);
+      const data = await analyticRes.json();
+      
+      if (data.success && data.analytics) {
+        setAnalyticsData(data.analytics);
+      }
+    } catch (err) {
+      console.error('Gagal memuat data analitik:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const triggerMockEvent = async (type: 'add_to_cart' | 'checkout_init' | 'order_success') => {
+    showToast(`⚡ Simulasi Event "${type}" berhasil dikirim!`);
+    // Dispatch custom event to simulate tracking
+    if (typeof window !== 'undefined') {
+      const event = new CustomEvent('rengganis_track_conversion', {
+        detail: { eventType: type, eventData: { amount: 15000 } }
+      });
+      window.dispatchEvent(event);
+    }
+  };
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  if (isLoading || !analyticsData) {
+    return (
+      <AdminLayout title="Analisis Pengunjung (GA4)">
+        <div className="flex flex-col items-center justify-center min-h-[400px] text-gray-400">
+          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-3"></div>
+          <p className="text-xs font-light font-mono">Mempersiapkan Laporan Analitik Rengganis...</p>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  const { overview, deviceDistribution, trafficSources, osDistribution, dailyTrends, conversionFunnel } = analyticsData;
+
+  // Helpers for custom premium SVG Line Chart plotting
+  const maxPV = Math.max(...dailyTrends.map((t: any) => t.pv), 10);
+  const chartHeight = 160;
+  const chartWidth = 500;
+  const paddingX = 40;
+  const paddingY = 20;
+
+  // Generate SVG coordinates for PV and UV lines
+  const pointsPV = dailyTrends.map((t: any, idx: number) => {
+    const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+    const y = chartHeight - paddingY - (t.pv / maxPV) * (chartHeight - paddingY * 2);
+    return `${x},${y}`;
+  }).join(' ');
+
+  const pointsUV = dailyTrends.map((t: any, idx: number) => {
+    const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+    const y = chartHeight - paddingY - (t.uv / maxPV) * (chartHeight - paddingY * 2);
+    return `${x},${y}`;
+  }).join(' ');
+
+  return (
+    <AdminLayout title="Visitor Analytics (GA4)">
+      
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#0B251A] text-ivory border-2 border-gold px-6 py-4 rounded-2xl shadow-2xl animate-bounce text-xs font-bold font-mono">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Top Filter Panel */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-3xl border border-gray-100 shadow-sm mb-6">
+        <div>
+          <h2 className="font-serif font-black text-primary text-base">Dashboard Lalu Lintas Pelanggan</h2>
+          <p className="text-[11px] text-gray-500 font-light mt-0.5">Analisis konversi dan demografi pengunjung Dawet Rengganis secara real-time.</p>
+        </div>
+        
+        {/* Days range selector tabs */}
+        <div className="flex bg-gray-50 p-1 rounded-xl border border-gray-150 gap-1 text-[11px] font-bold text-gray-600 shrink-0">
+          {[7, 14, 30].map((days) => (
+            <button
+              key={days}
+              onClick={() => setDaysRange(days)}
+              className={`px-3 py-1.5 rounded-lg transition-all ${daysRange === days ? 'bg-primary text-white shadow-sm' : 'hover:text-primary'}`}
+            >
+              Terakhir {days} Hari
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* KPI METRICS OVERVIEW CARDS GRID */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {[
+          { title: 'Total Kunjungan (Sessions)', val: overview.totalSessions.toLocaleString('id-ID'), icon: '📈', desc: 'Sesi interaksi aktif', color: 'text-primary' },
+          { title: 'Pengunjung Unik (UV)', val: overview.uniqueVisitors.toLocaleString('id-ID'), icon: '👤', desc: 'Pembeli unik terdeteksi', color: 'text-amber-600' },
+          { title: 'Halaman Dilihat (PV)', val: overview.totalPageViews.toLocaleString('id-ID'), icon: '👁️', desc: 'Total load halaman web', color: 'text-emerald-600' },
+          { title: 'Rasio Konversi (CVR)', val: `${overview.conversionRate}%`, icon: '🎯', desc: 'Pengunjung hingga menjadi Deal', color: 'text-gold' }
+        ].map((kpi, idx) => (
+          <div key={idx} className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between min-h-[120px]">
+            <div className="flex justify-between items-start">
+              <div>
+                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">{kpi.title}</span>
+                <h3 className={`text-xl sm:text-2xl font-mono font-black mt-1 ${kpi.color}`}>{kpi.val}</h3>
+              </div>
+              <span className="text-xl p-2 bg-gray-50 rounded-xl">{kpi.icon}</span>
+            </div>
+            <span className="text-[9px] text-gray-400 font-light italic mt-2">{kpi.desc}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* CHARTS CONTAINER GRID */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        
+        {/* LINE CHART: Daily traffic trend - UV vs PV (Custom Pure SVG responsive chart) */}
+        <div className="lg:col-span-2 bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📈 Tren Kunjungan Harian (PV & UV)</h3>
+              <p className="text-[9px] text-gray-400 font-light mt-0.5">Membandingkan load halaman vs pengunjung unik.</p>
+            </div>
+            {/* Chart Legend */}
+            <div className="flex gap-3 text-[9px] font-bold text-gray-500">
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500"></span> Page Views</span>
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500"></span> Unique Visitors</span>
+            </div>
+          </div>
+
+          <div className="relative w-full overflow-x-auto pt-4">
+            <svg 
+              viewBox={`0 0 ${chartWidth} ${chartHeight}`} 
+              className="w-full min-w-[500px] h-[180px] overflow-visible"
+            >
+              {/* Horizontal grid lines */}
+              {Array.from({ length: 4 }).map((_, i) => {
+                const y = paddingY + (i * (chartHeight - paddingY * 2)) / 3;
+                return (
+                  <line 
+                    key={i} 
+                    x1={paddingX} 
+                    y1={y} 
+                    x2={chartWidth - paddingX} 
+                    y2={y} 
+                    stroke="#f3f4f6" 
+                    strokeWidth={1} 
+                    strokeDasharray="4 4"
+                  />
+                );
+              })}
+
+              {/* Page Views Line (Green) */}
+              <polyline
+                fill="none"
+                stroke="#10b981"
+                strokeWidth={3.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={pointsPV}
+                className="drop-shadow-[0_2px_4px_rgba(16,185,129,0.2)]"
+              />
+
+              {/* Unique Visitors Line (Amber/Gold) */}
+              <polyline
+                fill="none"
+                stroke="#f59e0b"
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={pointsUV}
+                className="drop-shadow-[0_2px_4px_rgba(245,158,11,0.2)]"
+              />
+
+              {/* Dynamic plotting coordinate circles */}
+              {dailyTrends.map((t: any, idx: number) => {
+                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+                const yPV = chartHeight - paddingY - (t.pv / maxPV) * (chartHeight - paddingY * 2);
+                const yUV = chartHeight - paddingY - (t.uv / maxPV) * (chartHeight - paddingY * 2);
+                
+                return (
+                  <g key={idx} className="group">
+                    {/* Circle Node Pageviews */}
+                    <circle cx={x} cy={yPV} r={4.5} fill="#10b981" stroke="#fff" strokeWidth={1.5} className="cursor-pointer hover:r-6 transition-all" />
+                    {/* Circle Node Visitors */}
+                    <circle cx={x} cy={yUV} r={4} fill="#f59e0b" stroke="#fff" strokeWidth={1.5} className="cursor-pointer hover:r-6 transition-all" />
+                    
+                    {/* Hover text label */}
+                    <text x={x} y={yPV - 10} textAnchor="middle" className="text-[8px] font-mono font-bold fill-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">{t.pv}</text>
+                  </g>
+                );
+              })}
+
+              {/* X Axis Labels */}
+              {dailyTrends.map((t: any, idx: number) => {
+                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / (dailyTrends.length - 1);
+                return (
+                  <text 
+                    key={idx} 
+                    x={x} 
+                    y={chartHeight - 4} 
+                    textAnchor="middle" 
+                    className="text-[8px] font-bold fill-gray-400 font-mono"
+                  >
+                    {t.label}
+                  </text>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+
+        {/* ACQUISITION SOURCES DIAGRAM CARD (Pie breakdown replacement using rows) */}
+        <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
+          <div className="border-b pb-3">
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider">🔗 Sumber Rujukan Pengunjung</h3>
+            <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis kanal rujukan & UTM parameter.</p>
+          </div>
+
+          <div className="space-y-3.5 pt-2">
+            {trafficSources.map((src: any, idx: number) => {
+              const total = trafficSources.reduce((sum: number, s: any) => sum + s.value, 0);
+              const pct = total > 0 ? Math.round((src.value / total) * 100) : 0;
+              
+              return (
+                <div key={idx} className="space-y-1.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-gray-700 flex items-center gap-1.5">
+                      <span>{src.name === 'Direct' ? '🏪 Direct / Langsung' : src.name === 'WhatsApp' ? '💬 WhatsApp Chat' : src.name === 'Instagram' ? '📸 Instagram Bio' : src.name === 'TikTok' ? '🎵 TikTok Link' : src.name === 'Affiliate' ? '🎗️ Program Afiliasi' : '🔗 Link Referral'}</span>
+                    </span>
+                    <span className="font-mono text-gray-400 font-bold">{src.value} ({pct}%)</span>
+                  </div>
+                  <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden border p-0.5">
+                    <div 
+                      className={`h-full rounded-full transition-all duration-700 ${src.name === 'Direct' ? 'bg-primary' : src.name === 'WhatsApp' ? 'bg-green-500' : src.name === 'Instagram' ? 'bg-pink-500' : src.name === 'Affiliate' ? 'bg-gold' : 'bg-blue-400'}`}
+                      style={{ width: `${pct}%` }}
+                    ></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+      </div>
+
+      {/* LOWER GRID: SALES CONVERSION FUNNEL & DEVICE PROFILES */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        {/* 1. SALES CONVERSION FUNNEL CHART */}
+        <div className="lg:col-span-2 bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
+          <div className="border-b pb-3">
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider">🎯 Corong Konversi Pembelian (Sales Funnel)</h3>
+            <p className="text-[9px] text-gray-400 font-light mt-0.5">Melihat drop-off pembeli dari landing page hingga order berbayar.</p>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            {conversionFunnel.map((step: any, idx: number) => {
+              // Custom colors for funnel gradient levels
+              const barColors = [
+                'bg-gradient-to-r from-emerald-600 to-emerald-500',
+                'bg-gradient-to-r from-emerald-500 to-teal-500',
+                'bg-gradient-to-r from-teal-500 to-cyan-500',
+                'bg-gradient-to-r from-amber-500 to-gold',
+                'bg-gradient-to-r from-gold to-yellow-600 shadow-[0_0_8px_rgba(212,175,55,0.3)]'
+              ];
+              
+              return (
+                <div key={idx} className="flex items-center gap-4">
+                  <span className="w-32 text-[10px] font-bold text-gray-600 text-left shrink-0">{step.step}</span>
+                  <div className="flex-1 bg-gray-50 rounded-xl h-9 border border-gray-200/50 flex items-center relative overflow-hidden p-1 shadow-inner">
+                    <div 
+                      className={`h-full rounded-lg transition-all duration-700 ${barColors[idx]}`}
+                      style={{ width: `${step.percentage}%` }}
+                    ></div>
+                    <span className="absolute right-3 font-mono text-xs font-black text-gray-700 drop-shadow-sm">
+                      {step.count} ({step.percentage}%)
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. DEMOGRAPHICS & SIMULATOR CONTROL */}
+        <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="border-b pb-3">
+              <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📱 Profil Perangkat Pengunjung</h3>
+              <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis persentase device category & OS.</p>
+            </div>
+
+            {/* Device list */}
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {deviceDistribution.map((dev: any, idx: number) => {
+                const total = deviceDistribution.reduce((sum: number, d: any) => sum + d.value, 0);
+                const pct = total > 0 ? Math.round((dev.value / total) * 100) : 0;
+                
+                return (
+                  <div key={idx} className="bg-gray-50 border p-2.5 rounded-2xl border-gray-150/40">
+                    <span className="text-lg block">{dev.name.includes('Mobile') ? '📱' : dev.name.includes('Desktop') ? '💻' : '📁'}</span>
+                    <span className="text-[9px] text-gray-400 font-bold block mt-1 uppercase tracking-wider truncate">{dev.name.split(' ')[0]}</span>
+                    <span className="text-sm font-mono font-black text-primary mt-0.5 block">{pct}%</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* OS List */}
+            <div className="space-y-2 pt-2">
+              <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">Sistem Operasi (OS) Terbanyak</span>
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold font-mono">
+                {osDistribution.slice(0, 4).map((os: any, idx: number) => (
+                  <div key={idx} className="flex justify-between items-center bg-gray-50 border p-2 rounded-xl border-gray-100">
+                    <span className="text-gray-600 font-sans text-[10px]">{os.name}</span>
+                    <span className="text-primary">{os.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* SIMULATOR ACTION PAD (VERY POPULAR FOR CONVERSION DEBATES) */}
+          <div className="bg-[#0B251A] rounded-2xl p-4 border border-gold/30 space-y-3 mt-4">
+            <div>
+              <span className="text-[9px] font-bold text-gold uppercase tracking-wider block font-sans">⚡ Simulasi Event Analitik</span>
+              <p className="text-[9px] text-white/70 font-light mt-0.5">Uji coba instan funnel drop-off secara live.</p>
+            </div>
+            
+            <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
+              <button 
+                onClick={() => triggerMockEvent('add_to_cart')}
+                className="py-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white rounded-lg active:scale-95 transition-all text-center block"
+              >
+                + Cart 🛒
+              </button>
+              <button 
+                onClick={() => triggerMockEvent('checkout_init')}
+                className="py-2 bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-700 hover:to-teal-600 text-white rounded-lg active:scale-95 transition-all text-center block"
+              >
+                + Checkout 📝
+              </button>
+              <button 
+                onClick={() => triggerMockEvent('order_success')}
+                className="py-2 bg-gradient-to-r from-gold to-amber-500 hover:from-goldHover hover:to-gold text-emerald-950 rounded-lg active:scale-95 transition-all text-center block"
+              >
+                + Success 💰
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </AdminLayout>
+  );
+}

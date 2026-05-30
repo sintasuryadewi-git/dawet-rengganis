@@ -46,6 +46,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, member: found, card, config });
     }
 
+    // 5. ADMIN: GET VISITOR ANALYTICS DASHBOARD DATA
+    if (action === 'analytics') {
+      const days = Number(searchParams.get('days') || '7');
+      const data = await db.getAnalyticsDashboardData(days);
+      return NextResponse.json({ success: true, analytics: data });
+    }
+
     return NextResponse.json({ success: false, error: 'Aksi GET tidak valid.' }, { status: 400 });
   } catch (err: any) {
     console.error('[Stamp Manage GET Error]', err);

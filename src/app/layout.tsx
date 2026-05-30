@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Playfair_Display, Outfit } from "next/font/google";
 import "./globals.css";
 
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
+
 const playfair = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-playfair",
@@ -37,6 +39,7 @@ export default function RootLayout({
       <body
         className={`${playfair.variable} ${outfit.variable} font-sans antialiased bg-ivory text-primaryHover min-h-screen`}
       >
+        <AnalyticsTracker />
         {children}
         <script
           dangerouslySetInnerHTML={{
