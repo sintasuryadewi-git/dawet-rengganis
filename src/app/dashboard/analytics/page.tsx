@@ -30,7 +30,7 @@ export default function AnalyticsDashboard() {
   };
 
   const handleResetAnalytics = async () => {
-    if (!confirm('Apakah Anda yakin ingin menghapus semua data analitik pengunjung? Simulasi event akan di-reset kembali dari nol.')) {
+    if (!confirm('Apakah Anda yakin ingin menghapus semua data simulasi funnel? Ini hanya akan menghapus data di Cart, Checkout, dan Success.')) {
       return;
     }
     
@@ -44,7 +44,7 @@ export default function AnalyticsDashboard() {
       
       const result = await res.json();
       if (result.success) {
-        showToast('🧹 Semua data analitik berhasil di-reset!');
+        showToast('🧹 Data funnel simulasi berhasil di-reset!');
         await fetchAnalyticsData();
       } else {
         showToast('❌ Gagal melakukan reset data.');
@@ -91,10 +91,10 @@ export default function AnalyticsDashboard() {
 
   const { overview, deviceDistribution, trafficSources, osDistribution, dailyTrends, conversionFunnel } = analyticsData;
 
-  // Helpers for custom premium SVG Line Chart plotting
+  // Helpers for custom premium SVG Line Chart plotting - optimized for wide full-row layout
   const maxPV = Math.max(...dailyTrends.map((t: any) => t.pv), ...dailyTrends.map((t: any) => t.uv), 10);
   const chartHeight = 160;
-  const chartWidth = 500;
+  const chartWidth = 720; // Expanded chart width for full-row layout
   const paddingX = 40;
   const paddingY = 20;
   const divisor = Math.max(1, dailyTrends.length - 1);
@@ -153,7 +153,7 @@ export default function AnalyticsDashboard() {
             onClick={handleResetAnalytics}
             className="px-4 py-2 rounded-xl text-[11px] font-black tracking-wider uppercase bg-red-50 text-red-600 hover:bg-red-100 active:scale-95 transition-all border border-red-200/50 flex items-center gap-1.5"
           >
-            🗑️ Reset Analitik
+            🗑️ Reset Corong Funnel
           </button>
         </div>
       </div>
@@ -179,126 +179,125 @@ export default function AnalyticsDashboard() {
         ))}
       </div>
 
-      {/* CHARTS CONTAINER GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        
-        {/* LINE CHART: Daily traffic trend - UV vs PV (Custom Pure SVG responsive chart) */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📈 Tren Kunjungan Harian (PV & UV)</h3>
-              <p className="text-[9px] text-gray-400 font-light mt-0.5">Membandingkan load halaman vs pengunjung unik.</p>
-            </div>
-            {/* Chart Legend */}
-            <div className="flex gap-3 text-[9px] font-bold text-gray-500">
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500"></span> Page Views</span>
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500"></span> Unique Visitors</span>
-            </div>
+      {/* 1. TREN KUNJUNGAN HARIAN (PV & UV) - FULL WIDTH CARD */}
+      <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm mb-6 space-y-4">
+        <div className="flex justify-between items-center border-b pb-3">
+          <div>
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📈 Tren Kunjungan Harian (PV & UV) - Nasional</h3>
+            <p className="text-[9px] text-gray-400 font-light mt-0.5">Statistik perbandingan load halaman website (Page Views) vs pengunjung unik (Unique Visitors) secara real-time.</p>
           </div>
-
-          <div className="relative w-full overflow-x-auto pt-4">
-            <svg 
-              viewBox={`0 0 ${chartWidth} ${chartHeight}`} 
-              className="w-full min-w-[500px] h-[180px] overflow-visible"
-            >
-              {/* Horizontal grid lines */}
-              {Array.from({ length: 4 }).map((_, i) => {
-                const y = paddingY + (i * (chartHeight - paddingY * 2)) / 3;
-                return (
-                  <line 
-                    key={i} 
-                    x1={paddingX} 
-                    y1={y} 
-                    x2={chartWidth - paddingX} 
-                    y2={y} 
-                    stroke="#f3f4f6" 
-                    strokeWidth={1} 
-                    strokeDasharray="4 4"
-                  />
-                );
-              })}
-
-              {/* Page Views Line (Green) */}
-              {dailyTrends.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="#10b981"
-                  strokeWidth={3.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={pointsPV}
-                  className="drop-shadow-[0_2px_4px_rgba(16,185,129,0.2)]"
-                />
-              )}
-
-              {/* Unique Visitors Line (Amber/Gold) */}
-              {dailyTrends.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="#f59e0b"
-                  strokeWidth={3}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={pointsUV}
-                  className="drop-shadow-[0_2px_4px_rgba(245,158,11,0.2)]"
-                />
-              )}
-
-              {/* Dynamic plotting coordinate circles */}
-              {dailyTrends.map((t: any, idx: number) => {
-                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
-                const yPV = chartHeight - paddingY - (t.pv / maxPV) * (chartHeight - paddingY * 2);
-                const yUV = chartHeight - paddingY - (t.uv / maxPV) * (chartHeight - paddingY * 2);
-                
-                return (
-                  <g key={idx} className="group">
-                    {/* Circle Node Pageviews */}
-                    <circle cx={x} cy={yPV} r={4.5} fill="#10b981" stroke="#fff" strokeWidth={1.5} className="cursor-pointer hover:r-6 transition-all" />
-                    {/* Circle Node Visitors */}
-                    <circle cx={x} cy={yUV} r={4} fill="#f59e0b" stroke="#fff" strokeWidth={1.5} className="cursor-pointer hover:r-6 transition-all" />
-                    
-                    {/* Hover text label */}
-                    <text x={x} y={yPV - 10} textAnchor="middle" className="text-[8px] font-mono font-bold fill-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">{t.pv}</text>
-                  </g>
-                );
-              })}
-
-              {/* X Axis Labels with Collision Prevention */}
-              {dailyTrends.map((t: any, idx: number) => {
-                const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
-                const totalItems = dailyTrends.length;
-                let showLabel = true;
-                
-                // If there are many nodes, only render spaced-out labels
-                if (totalItems > 15) {
-                  showLabel = idx % Math.ceil(totalItems / 8) === 0 || idx === totalItems - 1;
-                } else if (totalItems > 8) {
-                  showLabel = idx % 2 === 0 || idx === totalItems - 1;
-                }
-                
-                if (!showLabel) return null;
-
-                return (
-                  <text 
-                    key={idx} 
-                    x={x} 
-                    y={chartHeight - 4} 
-                    textAnchor="middle" 
-                    className="text-[8px] font-bold fill-gray-400 font-mono"
-                  >
-                    {t.label}
-                  </text>
-                );
-              })}
-            </svg>
+          {/* Chart Legend */}
+          <div className="flex gap-3 text-[9px] font-bold text-gray-500">
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500"></span> Page Views</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500"></span> Unique Visitors</span>
           </div>
         </div>
 
-        {/* ACQUISITION SOURCES DIAGRAM CARD */}
+        <div className="relative w-full overflow-x-auto pt-4">
+          <svg 
+            viewBox={`0 0 ${chartWidth} ${chartHeight}`} 
+            className="w-full min-w-[650px] h-[190px] overflow-visible"
+          >
+            {/* Horizontal grid lines */}
+            {Array.from({ length: 4 }).map((_, i) => {
+              const y = paddingY + (i * (chartHeight - paddingY * 2)) / 3;
+              return (
+                <line 
+                  key={i} 
+                  x1={paddingX} 
+                  y1={y} 
+                  x2={chartWidth - paddingX} 
+                  y2={y} 
+                  stroke="#f3f4f6" 
+                  strokeWidth={1} 
+                  strokeDasharray="4 4"
+                />
+              );
+            })}
+
+            {/* Page Views Line (Green) */}
+            {dailyTrends.length > 1 && (
+              <polyline
+                fill="none"
+                stroke="#10b981"
+                strokeWidth={3.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={pointsPV}
+                className="drop-shadow-[0_2px_4px_rgba(16,185,129,0.2)]"
+              />
+            )}
+
+            {/* Unique Visitors Line (Amber/Gold) */}
+            {dailyTrends.length > 1 && (
+              <polyline
+                fill="none"
+                stroke="#f59e0b"
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={pointsUV}
+                className="drop-shadow-[0_2px_4px_rgba(245,158,11,0.2)]"
+              />
+            )}
+
+            {/* Dynamic plotting coordinate circles */}
+            {dailyTrends.map((t: any, idx: number) => {
+              const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
+              const yPV = chartHeight - paddingY - (t.pv / maxPV) * (chartHeight - paddingY * 2);
+              const yUV = chartHeight - paddingY - (t.uv / maxPV) * (chartHeight - paddingY * 2);
+              
+              return (
+                <g key={idx} className="group">
+                  {/* Circle Node Pageviews */}
+                  <circle cx={x} cy={yPV} r={4.5} fill="#10b981" stroke="#fff" strokeWidth={1.5} className="cursor-pointer hover:r-6 transition-all" />
+                  {/* Circle Node Visitors */}
+                  <circle cx={x} cy={yUV} r={4} fill="#f59e0b" stroke="#fff" strokeWidth={1.5} className="cursor-pointer hover:r-6 transition-all" />
+                  
+                  {/* Hover text label */}
+                  <text x={x} y={yPV - 10} textAnchor="middle" className="text-[8px] font-mono font-bold fill-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">{t.pv}</text>
+                </g>
+              );
+            })}
+
+            {/* X Axis Labels with Collision Prevention */}
+            {dailyTrends.map((t: any, idx: number) => {
+              const x = paddingX + (idx * (chartWidth - paddingX * 2)) / divisor;
+              const totalItems = dailyTrends.length;
+              let showLabel = true;
+              
+              if (totalItems > 15) {
+                showLabel = idx % Math.ceil(totalItems / 8) === 0 || idx === totalItems - 1;
+              } else if (totalItems > 8) {
+                showLabel = idx % 2 === 0 || idx === totalItems - 1;
+              }
+              
+              if (!showLabel) return null;
+
+              return (
+                <text 
+                  key={idx} 
+                  x={x} 
+                  y={chartHeight - 4} 
+                  textAnchor="middle" 
+                  className="text-[8px] font-bold fill-gray-400 font-mono"
+                >
+                  {t.label}
+                </text>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+
+      {/* 2. SOURCES & SALES CONVERSION FUNNEL - 1:2 SPLIT GRID ROW */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        
+        {/* ACQUISITION SOURCES DIAGRAM CARD (col-span-1) */}
         <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
           <div className="border-b pb-3">
             <h3 className="text-xs font-bold text-primary uppercase tracking-wider">🔗 Sumber Rujukan Pengunjung</h3>
-            <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis kanal rujukan & UTM parameter.</p>
+            <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis asal-usul link referral & rujukan website.</p>
           </div>
 
           <div className="space-y-3.5 pt-2">
@@ -326,119 +325,15 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-      </div>
-
-      {/* DEMOGRAPHICS BREAKDOWN CONTAINER GRID */}
-      <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm mb-6">
-        <div className="border-b pb-4 mb-5">
-          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">👥 Demografi & Karakteristik Pengunjung</h3>
-          <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis profil usia, gender, dan distribusi geografis pembeli Rengganis.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Gender Distribution Card */}
-          <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-4">🚻 Segmentasi Gender</span>
-              <div className="space-y-4">
-                {analyticsData.genderDistribution?.map((gen: any, idx: number) => {
-                  const total = analyticsData.genderDistribution.reduce((sum: number, g: any) => sum + g.value, 0);
-                  const pct = total > 0 ? Math.round((gen.value / total) * 100) : 0;
-                  const icons: Record<string, string> = { 'Perempuan': '👩', 'Laki-laki': '👨', 'Anonim': '👤' };
-                  const barColors: Record<string, string> = { 'Perempuan': 'bg-pink-500', 'Laki-laki': 'bg-blue-500', 'Anonim': 'bg-gray-400' };
-                  
-                  return (
-                    <div key={idx} className="space-y-1.5">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-bold text-gray-700 flex items-center gap-1.5">
-                          <span>{icons[gen.name] || '👤'}</span>
-                          <span>{gen.name}</span>
-                        </span>
-                        <span className="font-mono text-gray-500 font-bold">{pct}%</span>
-                      </div>
-                      <div className="w-full bg-gray-200/60 h-2 rounded-full overflow-hidden">
-                        <div 
-                          className={`h-full rounded-full transition-all duration-700 ${barColors[gen.name] || 'bg-primary'}`}
-                          style={{ width: `${pct}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <span className="text-[9px] text-gray-400 font-light mt-4 italic">Fokus pemasaran: Mayoritas penikmat Rengganis adalah Perempuan.</span>
-          </div>
-
-          {/* Age Distribution Card */}
-          <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-4">🎂 Distribusi Kelompok Usia</span>
-              <div className="space-y-3">
-                {analyticsData.ageDistribution?.map((age: any, idx: number) => {
-                  const total = analyticsData.ageDistribution.reduce((sum: number, a: any) => sum + a.value, 0);
-                  const pct = total > 0 ? Math.round((age.value / total) * 100) : 0;
-                  
-                  return (
-                    <div key={idx} className="flex items-center gap-3">
-                      <span className="w-10 text-[10px] font-black text-gray-500 font-mono">{age.name}</span>
-                      <div className="flex-1 bg-gray-200/60 h-4 rounded-lg overflow-hidden relative flex items-center px-1.5">
-                        <div 
-                          className="h-2.5 rounded-md bg-gradient-to-r from-emerald-600 to-emerald-500 transition-all duration-700"
-                          style={{ width: `${pct}%` }}
-                        ></div>
-                        <span className="absolute right-2 font-mono text-[9px] font-bold text-gray-600">{pct}%</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <span className="text-[9px] text-gray-400 font-light mt-4 italic">Segmen Milenial (25-34) mendominasi pembelian digital stempel.</span>
-          </div>
-
-          {/* City Location Distribution Card */}
-          <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-3">📍 Wilayah & Asal Kota</span>
-              <div className="divide-y divide-gray-150/40">
-                {analyticsData.regionalDistribution?.map((city: any, idx: number) => {
-                  const total = analyticsData.regionalDistribution.reduce((sum: number, c: any) => sum + c.value, 0);
-                  const pct = total > 0 ? Math.round((city.value / total) * 100) : 0;
-                  
-                  return (
-                    <div key={idx} className="flex justify-between items-center py-2 text-xs">
-                      <span className="text-gray-700 font-bold flex items-center gap-1.5">
-                        <span className="text-[10px]">✨</span>
-                        <span>{city.name}</span>
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono text-gray-400 font-bold">{city.value} pax</span>
-                        <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono text-[9px] font-black">{pct}%</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <span className="text-[9px] text-gray-400 font-light mt-3 italic">Pusat transaksi terkuat di Surabaya Raya (Sby, Sda, Gsk).</span>
-          </div>
-        </div>
-      </div>
-
-      {/* LOWER GRID: SALES CONVERSION FUNNEL & DEVICE PROFILES */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        {/* 1. SALES CONVERSION FUNNEL CHART */}
+        {/* SALES CONVERSION FUNNEL CHART (col-span-2) */}
         <div className="lg:col-span-2 bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
           <div className="border-b pb-3">
             <h3 className="text-xs font-bold text-primary uppercase tracking-wider">🎯 Corong Konversi Pembelian (Sales Funnel)</h3>
-            <p className="text-[9px] text-gray-400 font-light mt-0.5">Melihat drop-off pembeli dari landing page hingga order berbayar.</p>
+            <p className="text-[9px] text-gray-400 font-light mt-0.5">Melihat drop-off pembeli dari landing page hingga transaksi berbayar.</p>
           </div>
 
           <div className="space-y-3 pt-2">
             {conversionFunnel.map((step: any, idx: number) => {
-              // Custom colors for funnel gradient levels
               const barColors = [
                 'bg-gradient-to-r from-emerald-600 to-emerald-500',
                 'bg-gradient-to-r from-emerald-500 to-teal-500',
@@ -465,8 +360,84 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* 2. DEVICE PROFILES & SIMULATOR CONTROL */}
-        <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4 flex flex-col justify-between">
+      </div>
+
+      {/* 3. DEMOGRAPHICS & DEVICE PROFILES - 2:1 SPLIT GRID ROW */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        
+        {/* DEMOGRAPHICS BREAKDOWN CARD (col-span-2) */}
+        <div className="lg:col-span-2 bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-4">
+          <div className="border-b pb-3">
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider">👥 Segmentasi Gender & Kelompok Usia</h3>
+            <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis pembagian karakteristik demografi audiens loyalitas Anda.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+            {/* Gender Card */}
+            <div className="bg-gray-50/50 p-4.5 rounded-2xl border border-gray-100 flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-4">🚻 Segmentasi Gender</span>
+                <div className="space-y-4">
+                  {analyticsData.genderDistribution?.map((gen: any, idx: number) => {
+                    const total = analyticsData.genderDistribution.reduce((sum: number, g: any) => sum + g.value, 0);
+                    const pct = total > 0 ? Math.round((gen.value / total) * 100) : 0;
+                    const icons: Record<string, string> = { 'Perempuan': '👩', 'Laki-laki': '👨', 'Anonim': '👤' };
+                    const barColors: Record<string, string> = { 'Perempuan': 'bg-pink-500', 'Laki-laki': 'bg-blue-500', 'Anonim': 'bg-gray-400' };
+                    
+                    return (
+                      <div key={idx} className="space-y-1.5">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="font-bold text-gray-700 flex items-center gap-1.5">
+                            <span>{icons[gen.name] || '👤'}</span>
+                            <span>{gen.name}</span>
+                          </span>
+                          <span className="font-mono text-gray-500 font-bold">{pct}%</span>
+                        </div>
+                        <div className="w-full bg-gray-200/60 h-2 rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full rounded-full transition-all duration-700 ${barColors[gen.name] || 'bg-primary'}`}
+                            style={{ width: `${pct}%` }}
+                          ></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <span className="text-[9px] text-gray-400 font-light mt-4 italic">Fokus pemasaran: Mayoritas penikmat Rengganis adalah Perempuan.</span>
+            </div>
+
+            {/* Age Card */}
+            <div className="bg-gray-50/50 p-4.5 rounded-2xl border border-gray-100 flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block mb-4">🎂 Distribusi Kelompok Usia</span>
+                <div className="space-y-3">
+                  {analyticsData.ageDistribution?.map((age: any, idx: number) => {
+                    const total = analyticsData.ageDistribution.reduce((sum: number, a: any) => sum + a.value, 0);
+                    const pct = total > 0 ? Math.round((age.value / total) * 100) : 0;
+                    
+                    return (
+                      <div key={idx} className="flex items-center gap-3">
+                        <span className="w-10 text-[10px] font-black text-gray-500 font-mono">{age.name}</span>
+                        <div className="flex-1 bg-gray-200/60 h-4 rounded-lg overflow-hidden relative flex items-center px-1.5">
+                          <div 
+                            className="h-2.5 rounded-md bg-gradient-to-r from-emerald-600 to-emerald-500 transition-all duration-700"
+                            style={{ width: `${pct}%` }}
+                          ></div>
+                          <span className="absolute right-2 font-mono text-[9px] font-bold text-gray-600">{pct}%</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <span className="text-[9px] text-gray-400 font-light mt-4 italic">Segmen Milenial (25-34) mendominasi pembelian digital stempel.</span>
+            </div>
+          </div>
+        </div>
+
+        {/* DEVICE PROFILE & SIMULATOR CARD (col-span-1) */}
+        <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between">
           <div className="space-y-4">
             <div className="border-b pb-3">
               <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📱 Profil Perangkat Pengunjung</h3>
@@ -533,6 +504,45 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
+      </div>
+
+      {/* 4. DEDICATED FULL-WIDTH REGIONAL & CITY DISTRIBUTION CARD */}
+      <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm mb-6">
+        <div className="border-b pb-4 mb-5">
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📍 Wilayah & Asal Kota Pengunjung (Nasional)</h3>
+          <p className="text-[9px] text-gray-400 font-light mt-0.5">Analisis cakupan geografis transaksi dan sebaran pembeli Dawet Rengganis di seluruh kota besar di Indonesia secara real-time.</p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+          {analyticsData.regionalDistribution?.map((city: any, idx: number) => {
+            const total = analyticsData.regionalDistribution.reduce((sum: number, c: any) => sum + c.value, 0);
+            const pct = total > 0 ? Math.round((city.value / total) * 100) : 0;
+            
+            return (
+              <div 
+                key={idx} 
+                className="bg-gray-50/70 hover:bg-white hover:shadow-md transition-all duration-300 border p-3.5 rounded-2xl border-gray-150/40 flex flex-col justify-between min-h-[90px] group"
+              >
+                <div className="flex justify-between items-start gap-1">
+                  <span className="text-[11px] font-black text-gray-700 truncate group-hover:text-primary transition-colors">{city.name}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono text-[8px] font-black">{pct}%</span>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <div className="w-full bg-gray-200/50 h-1.5 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-full transition-all duration-700"
+                      style={{ width: `${pct}%` }}
+                    ></div>
+                  </div>
+                  <div className="flex justify-between items-center text-[9px] text-gray-400 font-bold font-mono">
+                    <span>Transaksi</span>
+                    <span>{city.value} pax</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
     </AdminLayout>

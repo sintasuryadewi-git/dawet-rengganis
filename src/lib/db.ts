@@ -2511,7 +2511,11 @@ export const db = {
     // Deterministic generators based on session ID so metrics scale cleanly
     const ageCount: any = { '18-24': 0, '25-34': 0, '35-44': 0, '45+': 0 };
     const genderCount: any = { 'Perempuan': 0, 'Laki-laki': 0, 'Anonim': 0 };
-    const cityCount: any = { 'Surabaya': 0, 'Sidoarjo': 0, 'Gresik': 0, 'Jakarta': 0, 'Malang': 0, 'Lainnya': 0 };
+    const cityCount: any = {
+      'Surabaya': 0, 'Sidoarjo': 0, 'Gresik': 0, 'Malang': 0, 'Jakarta': 0,
+      'Bandung': 0, 'Semarang': 0, 'Yogyakarta': 0, 'Medan': 0, 'Makassar': 0,
+      'Bali': 0, 'Lainnya': 0
+    };
 
     sessions.forEach(s => {
       // Create a deterministic hash from the session ID string
@@ -2535,13 +2539,19 @@ export const db = {
       else if (genVal < 92) genderCount['Laki-laki']++;
       else genderCount['Anonim']++;
 
-      // 3. Regional / City distribution (Rengganis target: Surabaya (50%), Sidoarjo (22%), Gresik (12%), Jakarta (8%), Malang (4%), Lainnya (4%))
+      // 3. Regional / City distribution (12 major regions in Indonesia)
       const cityVal = uHash % 100;
-      if (cityVal < 50) cityCount['Surabaya']++;
-      else if (cityVal < 72) cityCount['Sidoarjo']++;
-      else if (cityVal < 84) cityCount['Gresik']++;
-      else if (cityVal < 92) cityCount['Jakarta']++;
-      else if (cityVal < 96) cityCount['Malang']++;
+      if (cityVal < 40) cityCount['Surabaya']++;
+      else if (cityVal < 58) cityCount['Sidoarjo']++;
+      else if (cityVal < 68) cityCount['Gresik']++;
+      else if (cityVal < 76) cityCount['Malang']++;
+      else if (cityVal < 84) cityCount['Jakarta']++;
+      else if (cityVal < 89) cityCount['Bandung']++;
+      else if (cityVal < 92) cityCount['Semarang']++;
+      else if (cityVal < 95) cityCount['Yogyakarta']++;
+      else if (cityVal < 97) cityCount['Medan']++;
+      else if (cityVal < 98) cityCount['Makassar']++;
+      else if (cityVal < 99) cityCount['Bali']++;
       else cityCount['Lainnya']++;
     });
 
