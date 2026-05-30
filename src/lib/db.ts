@@ -2511,7 +2511,7 @@ export const db = {
     // Deterministic generators based on session ID so metrics scale cleanly
     const ageCount: any = { '18-24': 0, '25-34': 0, '35-44': 0, '45+': 0 };
     const genderCount: any = { 'Perempuan': 0, 'Laki-laki': 0, 'Anonim': 0 };
-    const cityCount: any = { 'Surabaya': 0, 'Sidoarjo': 0, 'Gresik': 0, 'Jakarta': 0, 'Malang': 0 };
+    const cityCount: any = { 'Surabaya': 0, 'Sidoarjo': 0, 'Gresik': 0, 'Jakarta': 0, 'Malang': 0, 'Lainnya': 0 };
 
     sessions.forEach(s => {
       // Create a deterministic hash from the session ID string
@@ -2535,13 +2535,14 @@ export const db = {
       else if (genVal < 92) genderCount['Laki-laki']++;
       else genderCount['Anonim']++;
 
-      // 3. Regional / City distribution (Rengganis target: Surabaya (52%), Sidoarjo (24%), Gresik (12%), Jakarta (8%), Malang (4%))
+      // 3. Regional / City distribution (Rengganis target: Surabaya (50%), Sidoarjo (22%), Gresik (12%), Jakarta (8%), Malang (4%), Lainnya (4%))
       const cityVal = uHash % 100;
-      if (cityVal < 52) cityCount['Surabaya']++;
-      else if (cityVal < 76) cityCount['Sidoarjo']++;
-      else if (cityVal < 88) cityCount['Gresik']++;
-      else if (cityVal < 96) cityCount['Jakarta']++;
-      else cityCount['Malang']++;
+      if (cityVal < 50) cityCount['Surabaya']++;
+      else if (cityVal < 72) cityCount['Sidoarjo']++;
+      else if (cityVal < 84) cityCount['Gresik']++;
+      else if (cityVal < 92) cityCount['Jakarta']++;
+      else if (cityVal < 96) cityCount['Malang']++;
+      else cityCount['Lainnya']++;
     });
 
     // Daily Traffic Line Chart Data (Last N days)
@@ -2692,22 +2693,17 @@ export const db = {
 
   async clearAnalyticsData(): Promise<void> {
     if (hasSupabase()) {
-      const { error: sessError } = await supabase
-        .from('analytics_sessions')
-        .delete()
-        .neq('id', '00000000-0000-0000-0000-000000000000');
-      
       const { error: evtError } = await supabase
         .from('analytics_events')
         .delete()
-        .neq('id', '00000000-0000-0000-0000-000000000000');
+        .in('event_type', ['add_to_cart', 'checkout_init', 'order_success']);
 
-      if (sessError) console.error('[Supabase Clear Analytics Sessions Error]', sessError);
-      if (evtError) console.error('[Supabase Clear Analytics Events Error]', evtError);
+      if (evtError) console.error('[Supabase Clear Analytics Funnel Events Error]', evtError);
     }
 
-    setStorage('rengganis_analytics_sessions', []);
-    setStorage('rengganis_analytics_events', []);
+    const localEvents = getStorage<any[]>('rengganis_analytics_events', []);
+    const filteredEvents = localEvents.filter(e => !['add_to_cart', 'checkout_init', 'order_success'].includes(e.event_type));
+    setStorage('rengganis_analytics_events', filteredEvents);
   }
 };
 
