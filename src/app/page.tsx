@@ -544,6 +544,40 @@ export default function Home() {
         )}
       </section>
 
+      {/* BRAND DIGITAL LOYALTY PROMO BANNER SECTION */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 mb-8">
+        <div className="bg-[#0B251A] rounded-[1.75rem] p-5 sm:p-6 border-2 border-gold/45 relative overflow-hidden shadow-xl shadow-emerald-950/20">
+          {/* Batik design pattern */}
+          <div className="absolute inset-0 opacity-[0.05] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+          {/* Circular Gold Glows */}
+          <div className="absolute top-[-40%] left-[-10%] w-60 h-60 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute bottom-[-30%] right-[-10%] w-60 h-60 bg-gold/5 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
+            <div className="flex flex-col md:flex-row items-center gap-4">
+              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-gold to-amber-500 text-emerald-950 flex items-center justify-center text-2xl shadow-lg border border-white/20 shrink-0 font-serif font-black animate-pulse">
+                🏵️
+              </div>
+              <div className="space-y-1">
+                <span className="text-[10px] font-bold text-gold uppercase tracking-wider block font-sans">✦ RENGGANIS DIGITAL LOYALTY ✦</span>
+                <h4 className="font-serif font-black text-base sm:text-lg text-white leading-snug">
+                  Kumpulkan Stempel, Nikmati Dawet Gratis!
+                </h4>
+                <p className="text-xs text-white/90 font-medium leading-relaxed max-w-xl">
+                  Pindai/scan QR Code di cup gelas Rengganis atau meja kasir untuk mengisi stempel loyalitas Anda. **Kumpulkan 25 stempel dan dapatkan 1 Gelas Dawet Original Gratis!**
+                </p>
+              </div>
+            </div>
+            
+            <Link href="/stempel" className="w-full md:w-auto shrink-0">
+              <span className="w-full md:w-auto py-3 px-6 bg-gradient-to-r from-gold to-amber-500 hover:from-goldHover hover:to-gold active:scale-95 text-emerald-950 font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-gold/25 flex items-center justify-center gap-2 cursor-pointer border border-gold/30">
+                📸 Pindai QR Code & Klaim
+              </span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* QUICK ORDER OPTIONS SECTION (Ambil Sendiri / Kirim Kurir cards - Side by Side) */}
       <section className="max-w-5xl mx-auto px-6 mb-16">
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
