@@ -467,113 +467,113 @@ export default function Home() {
         )}
       </section>
 
-      {/* PREMIUM MEMBERSHIP / WELCOME CARD (Overlapping bottom of banner) */}
+      {/* BRAND MEMBERSHIP & LOYALTY GRID SECTION (Side-by-Side on Desktop, Stacked on Mobile) */}
       <section className="relative z-20 max-w-5xl mx-auto -mt-8 sm:-mt-12 px-4 sm:px-6 mb-8">
-        {member ? (
-          /* Logged-In Member — Premium Green Card */
-          <div className="bg-gradient-to-br from-primary via-[#1a6b38] to-primaryHover rounded-[1.75rem] p-5 sm:p-7 shadow-2xl shadow-primary/30 border border-white/10 relative overflow-hidden">
-            {/* Batik texture overlay */}
-            <div className="absolute inset-0 opacity-[0.04] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
-            {/* Subtle glow */}
-            <div className="absolute -top-20 -right-20 w-60 h-60 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
-            
-            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
-              <div className="flex items-center gap-4 text-left">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-2xl shadow-inner border border-white/10 shrink-0">
-                  🥤
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          {member ? (
+            /* Logged-In Member — Premium Green Card */
+            <div className="bg-gradient-to-br from-primary via-[#1a6b38] to-primaryHover rounded-[1.75rem] p-5 sm:p-7 shadow-2xl shadow-primary/30 border border-white/10 relative overflow-hidden flex flex-col justify-between h-full min-h-[160px]">
+              {/* Batik texture overlay */}
+              <div className="absolute inset-0 opacity-[0.04] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+              {/* Subtle glow */}
+              <div className="absolute -top-20 -right-20 w-60 h-60 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
+              
+              <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-5 h-full">
+                <div className="flex items-center gap-4 text-left">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-2xl shadow-inner border border-white/10 shrink-0">
+                    🥤
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Member Rengganis</span>
+                    <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Rahayu, Kak {member.name}!</h3>
+                    <p className="text-[11px] text-white/60 font-light mt-0.5">Terima kasih atas kecintaan Anda pada tradisi kami.</p>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Member Rengganis</span>
-                  <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Rahayu, Kak {member.name}!</h3>
-                  <p className="text-[11px] text-white/60 font-light mt-0.5">Terima kasih atas kecintaan Anda pada tradisi kami.</p>
+                
+                <div className="w-full sm:w-auto bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4 flex items-center justify-between sm:justify-start gap-5 shrink-0">
+                  <div className="text-left">
+                    <span className="text-[9px] text-white/50 font-bold uppercase tracking-wider block">Rengganis Wallet</span>
+                    <span className="font-serif font-black text-lg text-gold block mt-0.5">Rp {(member.balance || 0).toLocaleString('id-ID')}</span>
+                  </div>
+                  <Link href="/riwayat-order">
+                    <span className="bg-gold hover:bg-goldHover active:scale-95 text-primary text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-gold/30 shrink-0 block cursor-pointer">
+                      + Top-Up 🪙
+                    </span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Guest — Premium Green Welcome Card */
+            <div className="bg-gradient-to-br from-primary via-[#1a6b38] to-primaryHover rounded-[1.75rem] p-5 sm:p-7 shadow-2xl shadow-primary/30 border border-white/10 relative overflow-hidden flex flex-col justify-between h-full min-h-[160px]">
+              {/* Batik texture overlay */}
+              <div className="absolute inset-0 opacity-[0.04] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+              {/* Subtle glow */}
+              <div className="absolute -top-20 -right-20 w-60 h-60 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
+              
+              <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-5 h-full">
+                <div className="flex items-center gap-4 text-left">
+                  {/* Brand Logo Glassmorphism in Welcome Card */}
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden relative border border-white/15 shadow-inner shrink-0 flex items-center justify-center bg-white/15 backdrop-blur-sm">
+                    {branding.logoImageUrl ? (
+                      <Image src={branding.logoImageUrl} alt="Logo Rengganis" fill className="object-cover" unoptimized />
+                    ) : (
+                      <span className="text-white font-black font-serif text-lg sm:text-xl">{branding.logoLetter}</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Selamat Datang</span>
+                    <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Dawet Beras Asli Suroboyo</h3>
+                    <p className="text-[11px] text-white/60 font-light mt-0.5">Pesan-antar mudah & kumpulkan cashback point.</p>
+                  </div>
+                </div>
+                
+                <div className="w-full sm:w-auto flex gap-2 shrink-0">
+                  <Link href="/membership/login" className="flex-1">
+                    <span className="w-full bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/20 text-xs font-bold px-5 py-3 rounded-xl transition-all backdrop-blur-sm text-center block cursor-pointer">
+                      Masuk
+                    </span>
+                  </Link>
+                  <Link href="/membership/daftar" className="flex-1">
+                    <span className="w-full bg-gold hover:bg-goldHover active:scale-95 text-primary text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-lg shadow-gold/30 text-center block cursor-pointer">
+                      Daftar 🚀
+                    </span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* BRAND DIGITAL LOYALTY PROMO BANNER SECTION */}
+          <div className="bg-[#0B251A] rounded-[1.75rem] p-5 sm:p-7 border-2 border-gold/45 relative overflow-hidden shadow-xl shadow-emerald-950/20 flex flex-col justify-between h-full min-h-[160px]">
+            {/* Batik design pattern */}
+            <div className="absolute inset-0 opacity-[0.05] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
+            {/* Circular Gold Glows */}
+            <div className="absolute top-[-40%] left-[-10%] w-60 h-60 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="absolute bottom-[-30%] right-[-10%] w-60 h-60 bg-gold/5 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-5 h-full text-center sm:text-left">
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-gold to-amber-500 text-emerald-950 flex items-center justify-center text-xl sm:text-2xl shadow-lg border border-white/20 shrink-0 font-serif font-black animate-pulse">
+                  🏵️
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] font-bold text-gold uppercase tracking-wider block font-sans">✦ RENGGANIS DIGITAL LOYALTY ✦</span>
+                  <h4 className="font-serif font-black text-sm sm:text-base text-white leading-snug">
+                    Kumpulkan Stempel Rengganis!
+                  </h4>
+                  <p className="text-[11px] text-white/90 font-medium leading-relaxed max-w-sm">
+                    Pindai QR Code di gelas atau kasir. **Setiap kelipatan 25 stempel otomatis gratis 1 Gelas Dawet Original!**
+                  </p>
                 </div>
               </div>
               
-              <div className="w-full md:w-auto bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4 flex items-center justify-between sm:justify-start gap-5 shrink-0">
-                <div className="text-left">
-                  <span className="text-[9px] text-white/50 font-bold uppercase tracking-wider block">Rengganis Wallet</span>
-                  <span className="font-serif font-black text-lg text-gold block mt-0.5">Rp {(member.balance || 0).toLocaleString('id-ID')}</span>
-                </div>
-                <Link href="/riwayat-order">
-                  <button className="bg-gold hover:bg-goldHover active:scale-95 text-primary text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-gold/30 shrink-0">
-                    + Top-Up 🪙
-                  </button>
-                </Link>
-              </div>
+              <Link href="/stempel" className="w-full sm:w-auto shrink-0">
+                <span className="w-full sm:w-auto py-3 px-4 bg-gradient-to-r from-gold to-amber-500 hover:from-goldHover hover:to-gold active:scale-95 text-emerald-950 font-black text-[10px] sm:text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-gold/25 flex items-center justify-center gap-2 cursor-pointer border border-gold/30">
+                  📸 Pindai & Klaim
+                </span>
+              </Link>
             </div>
-          </div>
-        ) : (
-          /* Guest — Premium Green Welcome Card */
-          <div className="bg-gradient-to-br from-primary via-[#1a6b38] to-primaryHover rounded-[1.75rem] p-5 sm:p-7 shadow-2xl shadow-primary/30 border border-white/10 relative overflow-hidden">
-            {/* Batik texture overlay */}
-            <div className="absolute inset-0 opacity-[0.04] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
-            {/* Subtle glow */}
-            <div className="absolute -top-20 -right-20 w-60 h-60 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
-            
-            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
-              <div className="flex items-center gap-4 text-left">
-                {/* Brand Logo Glassmorphism in Welcome Card */}
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden relative border border-white/15 shadow-inner shrink-0 flex items-center justify-center bg-white/15 backdrop-blur-sm">
-                  {branding.logoImageUrl ? (
-                    <Image src={branding.logoImageUrl} alt="Logo Rengganis" fill className="object-cover" unoptimized />
-                  ) : (
-                    <span className="text-white font-black font-serif text-lg sm:text-xl">{branding.logoLetter}</span>
-                  )}
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Selamat Datang</span>
-                  <h3 className="font-serif font-black text-lg sm:text-xl text-white mt-0.5">Dawet Beras Asli Suroboyo</h3>
-                  <p className="text-[11px] text-white/60 font-light mt-0.5">Pesan-antar mudah & kumpulkan cashback point.</p>
-                </div>
-              </div>
-              
-              <div className="w-full md:w-auto flex gap-2 shrink-0">
-                <Link href="/membership/login" className="flex-1 md:flex-none">
-                  <button className="w-full bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/20 text-xs font-bold px-5 py-3 rounded-xl transition-all backdrop-blur-sm">
-                    Masuk
-                  </button>
-                </Link>
-                <Link href="/membership/daftar" className="flex-1 md:flex-none">
-                  <button className="w-full bg-gold hover:bg-goldHover active:scale-95 text-primary text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-lg shadow-gold/30">
-                    Daftar Member 🚀
-                  </button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* BRAND DIGITAL LOYALTY PROMO BANNER SECTION */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 mb-8">
-        <div className="bg-[#0B251A] rounded-[1.75rem] p-5 sm:p-6 border-2 border-gold/45 relative overflow-hidden shadow-xl shadow-emerald-950/20">
-          {/* Batik design pattern */}
-          <div className="absolute inset-0 opacity-[0.05] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
-          {/* Circular Gold Glows */}
-          <div className="absolute top-[-40%] left-[-10%] w-60 h-60 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute bottom-[-30%] right-[-10%] w-60 h-60 bg-gold/5 rounded-full blur-3xl pointer-events-none"></div>
-
-          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
-            <div className="flex flex-col md:flex-row items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-gold to-amber-500 text-emerald-950 flex items-center justify-center text-2xl shadow-lg border border-white/20 shrink-0 font-serif font-black animate-pulse">
-                🏵️
-              </div>
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-gold uppercase tracking-wider block font-sans">✦ RENGGANIS DIGITAL LOYALTY ✦</span>
-                <h4 className="font-serif font-black text-base sm:text-lg text-white leading-snug">
-                  Kumpulkan Stempel, Nikmati Dawet Gratis!
-                </h4>
-                <p className="text-xs text-white/90 font-medium leading-relaxed max-w-xl">
-                  Pindai/scan QR Code di cup gelas Rengganis atau meja kasir untuk mengisi stempel loyalitas Anda. **Kumpulkan 25 stempel dan dapatkan 1 Gelas Dawet Original Gratis!**
-                </p>
-              </div>
-            </div>
-            
-            <Link href="/stempel" className="w-full md:w-auto shrink-0">
-              <span className="w-full md:w-auto py-3 px-6 bg-gradient-to-r from-gold to-amber-500 hover:from-goldHover hover:to-gold active:scale-95 text-emerald-950 font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-gold/25 flex items-center justify-center gap-2 cursor-pointer border border-gold/30">
-                📸 Pindai QR Code & Klaim
-              </span>
-            </Link>
           </div>
         </div>
       </section>

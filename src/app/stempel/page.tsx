@@ -451,90 +451,45 @@ function StempelCardContent() {
               <p className="text-xs text-white/90 font-medium mt-1">Arahkan kamera ke QR Code di cup gelas atau meja kasir.</p>
             </div>
 
-            {/* Mode selection tabs */}
-            <div className="flex bg-emerald-950/65 p-1 rounded-xl border border-emerald-800/40 gap-1 mb-4 text-xs font-bold text-center">
-              <button 
-                onClick={() => {
-                  stopCamera();
-                  setScannerMode('simulate');
-                }}
-                className={`flex-1 py-2 rounded-lg transition-all ${scannerMode === 'simulate' ? 'bg-gold text-emerald-950' : 'text-white/80 hover:text-white'}`}
-              >
-                Simulasi Demo
-              </button>
-              <button 
-                onClick={() => {
-                  setScannerMode('camera');
-                  startCamera();
-                }}
-                className={`flex-1 py-2 rounded-lg transition-all ${scannerMode === 'camera' ? 'bg-gold text-emerald-950' : 'text-white/80 hover:text-white'}`}
-              >
-                Kamera Langsung
-              </button>
-            </div>
-
-            {/* 1. Simulator Content */}
-            {scannerMode === 'simulate' && (
-              <div className="space-y-3 py-2">
-                <p className="text-xs text-white/95 leading-relaxed font-semibold bg-emerald-900/30 p-3 rounded-xl border border-emerald-800/40 text-center">
-                  💡 Gunakan tombol demo di bawah untuk mensimulasikan scan QR code fisik secara langsung tanpa perlu mencetak gelas.
-                </p>
-                <div className="grid grid-cols-1 gap-2.5">
-                  <button 
-                    onClick={() => handleSimulateScan('CUP-MOCK-RENGGANIS-112')}
-                    className="py-3 px-4 bg-gradient-to-br from-gold to-amber-500 hover:from-goldHover hover:to-gold active:scale-95 text-emerald-950 text-xs font-black rounded-xl shadow transition-all border border-gold/30 flex items-center justify-center gap-1.5"
-                  >
-                    <span>🥤</span> Simulasikan Scan QR Cup Gelas (Sukses 1 Stamp)
-                  </button>
-                  <button 
-                    onClick={() => handleSimulateScan('KASIR-RENGGANIS-MEJA-04')}
-                    className="py-3 px-4 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 active:scale-95 text-white text-xs font-black rounded-xl shadow transition-all border border-emerald-400/40 flex items-center justify-center gap-1.5"
-                  >
-                    <span>🏪</span> Simulasikan Scan QR Meja Kasir (Sukses 1 Stamp)
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* 2. Live Camera Stream Content */}
-            {scannerMode === 'camera' && (
-              <div className="space-y-4">
-                <div className="relative aspect-video bg-emerald-950 rounded-2xl overflow-hidden border-2 border-emerald-800/50 flex items-center justify-center shadow-inner">
-                  {cameraActive ? (
-                    <>
-                      <video 
-                        ref={videoRef}
-                        playsInline
-                        muted
-                        className="w-full h-full object-cover"
-                      />
-                      {/* Animated scanning line overlay */}
-                      <div className="absolute left-0 right-0 h-0.5 bg-gold animate-bounce shadow-[0_0_8px_#d4af37]"></div>
-                    </>
-                  ) : (
-                    <div className="p-4 text-center">
-                      {cameraError ? (
-                        <p className="text-red-300 text-xs font-bold leading-normal">⚠️ {cameraError}</p>
-                      ) : (
-                        <p className="text-white/80 text-xs font-medium">Kamera sedang diaktifkan...</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Instant Mock Success button inside camera as backup for developer testing */}
-                {cameraActive && (
-                  <div className="text-center">
-                    <button 
-                      onClick={() => handleSimulateScan('CUP-CAMERA-AUTO-DETECT-55')}
-                      className="py-2.5 px-4 bg-gold/10 hover:bg-gold/20 active:scale-95 text-gold border border-gold/40 text-[11px] font-black rounded-xl transition-all uppercase tracking-wide"
-                    >
-                      ✓ Simulasikan QR Terdeteksi Kamera
-                    </button>
+            <div className="space-y-4">
+              {/* Camera view screen */}
+              <div className="relative aspect-video bg-emerald-950 rounded-2xl overflow-hidden border-2 border-emerald-800/50 flex items-center justify-center shadow-inner">
+                {cameraActive ? (
+                  <>
+                    <video 
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      className="w-full h-full object-cover"
+                    />
+                    {/* Animated scanning line overlay */}
+                    <div className="absolute left-0 right-0 h-0.5 bg-gold animate-bounce shadow-[0_0_8px_#d4af37]"></div>
+                  </>
+                ) : (
+                  <div className="p-4 text-center">
+                    {cameraError ? (
+                      <p className="text-red-300 text-xs font-bold leading-normal">⚠️ {cameraError}</p>
+                    ) : (
+                      <p className="text-white/80 text-xs font-medium">Mengaktifkan kamera HP Anda...</p>
+                    )}
                   </div>
                 )}
               </div>
-            )}
+
+              {/* Single cohesive Simulation Button directly below the camera view */}
+              <div className="text-center">
+                <button 
+                  type="button"
+                  onClick={() => handleSimulateScan('CUP-MOCK-RENGGANIS-999')}
+                  className="w-full py-3 px-4 bg-gradient-to-br from-gold to-amber-500 hover:from-goldHover hover:to-gold active:scale-95 text-emerald-950 text-xs font-black rounded-xl shadow-md transition-all border border-gold/30 flex items-center justify-center gap-1.5"
+                >
+                  ⚡ Simulasikan Pindai Sukses (Demo)
+                </button>
+                <p className="text-[10px] text-white/60 font-light mt-1.5 italic">
+                  *Gunakan tombol di atas untuk uji coba instan tanpa stiker gelas fisik.
+                </p>
+              </div>
+            </div>
 
             <div className="mt-4 pt-4 border-t border-emerald-900/60 text-center">
               <button 
