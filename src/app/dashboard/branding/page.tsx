@@ -53,7 +53,8 @@ export default function BrandingSettingsCMS() {
     address: '',
     hours: '',
     qrisImageUrl: '',
-    bankAccounts: []
+    bankAccounts: [],
+    affiliateBannerUrl: ''
   });
   
   const [banners, setBanners] = useState<PromoBanner[]>([]);
@@ -93,7 +94,8 @@ export default function BrandingSettingsCMS() {
       address: brand.address || '',
       hours: brand.hours || '',
       qrisImageUrl: brand.qrisImageUrl || '',
-      bankAccounts: brand.bankAccounts || []
+      bankAccounts: brand.bankAccounts || [],
+      affiliateBannerUrl: brand.affiliateBannerUrl || ''
     });
     setBanners(bans);
     
@@ -704,6 +706,92 @@ export default function BrandingSettingsCMS() {
           </div>
         </div>
 
+      </div>
+
+      {/* New Section: Affiliate Landing Page Banner settings */}
+      <div className="mt-10 border-t border-gray-100 pt-10">
+        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm max-w-4xl">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4">
+            <div>
+              <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-2.5 inline-block">
+                Kemitraan Afiliasi Banner
+              </span>
+              <h3 className="text-xl font-serif font-bold text-primaryHover mb-1">Setelan Gambar Banner Halaman Afiliasi</h3>
+              <p className="text-xs text-gray-500 font-light">
+                Unggah spanduk promo/banner untuk menghiasi bagian atas halaman pendaftaran afiliasi Anda.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveBranding} className="space-y-6">
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-foreground">File Gambar Banner Afiliasi (Rasio Rekomendasi 1920x640 px)</label>
+              <div className="flex gap-3 items-center">
+                <div className="flex-1">
+                  <Input
+                    placeholder="https://... atau klik Pilih File untuk mengunggah"
+                    value={branding.affiliateBannerUrl || ''}
+                    onChange={(e) => setBranding({ ...branding, affiliateBannerUrl: e.target.value })}
+                  />
+                </div>
+                <div className="relative">
+                  <input
+                    type="file"
+                    id="affiliate-banner-upload"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        try {
+                          // Compress with 1920x640 settings to ensure beautiful looks
+                          const compressed = await compressImage(file, 1920, 640, 0.85);
+                          setBranding({ ...branding, affiliateBannerUrl: compressed });
+                        } catch (err) {
+                          console.error('Gagal mengompresi gambar banner afiliasi', err);
+                        }
+                      }
+                    }}
+                  />
+                  <label
+                    htmlFor="affiliate-banner-upload"
+                    className="bg-primary text-white hover:bg-primaryHover text-xs font-semibold px-4 py-3.5 rounded-xl cursor-pointer transition-all block text-center shadow-sm shrink-0 whitespace-nowrap"
+                  >
+                    Pilih File
+                  </label>
+                </div>
+              </div>
+              <div className="bg-emerald-50 border border-emerald-200/50 rounded-2xl p-4 mt-2">
+                <p className="text-[10px] text-emerald-800 font-medium leading-relaxed">
+                  💡 <strong>Panduan Banner Afiliasi</strong>: Desain banner Anda harus berukuran aspek rasio 3:1 (<strong>Rasio 1920 x 640 piksel</strong>). Kami mengompresi gambar ini secara otomatis demi akses cepat di HP dan PC pasukan affiliate Anda, lalu menyinkronkannya langsung ke cloud storage Supabase agar tersimpan permanen!
+                </p>
+              </div>
+            </div>
+
+            {/* Live Banner Preview */}
+            {branding.affiliateBannerUrl && (
+              <div className="space-y-2 mt-4">
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Pratinjau Live Banner Halaman Afiliasi (Skala Desktop 3:1):</span>
+                <div className="relative w-full aspect-[3/1] rounded-2xl overflow-hidden shadow border border-gray-150 bg-gray-50">
+                  <Image
+                    src={branding.affiliateBannerUrl}
+                    alt="Affiliate Program Live Banner Preview"
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                  <div className="absolute top-2 left-2 bg-black/50 text-[9px] text-white px-2 py-0.5 rounded font-mono">
+                    Rasio Aspek 3:1 (1920x640px)
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <Button type="submit" variant="primary" className="text-xs px-6 py-3">
+              Simpan Banner Afiliasi
+            </Button>
+          </form>
+        </div>
       </div>
 
       {/* New Section: Security & Credentials Settings */}

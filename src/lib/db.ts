@@ -118,6 +118,7 @@ export interface BrandingSettings {
   hours: string;
   qrisImageUrl?: string;      // URL or base64 QRIS image
   bankAccounts?: BankAccount[]; // Multi-bank transfer accounts
+  affiliateBannerUrl?: string; // Banner for affiliate registration page
 }
 
 export interface PromoBanner {
@@ -143,7 +144,8 @@ const DEFAULT_BRANDING: BrandingSettings = {
       accountNumber: '1234-567-89',
       accountHolder: 'Rengganis Dawet Surabaya'
     }
-  ]
+  ],
+  affiliateBannerUrl: ''
 };
 
 const DEFAULT_BANNERS: PromoBanner[] = [
@@ -941,6 +943,9 @@ export const db = {
     if (brand.qrisImageUrl === undefined) {
       brand.qrisImageUrl = DEFAULT_BRANDING.qrisImageUrl;
     }
+    if (brand.affiliateBannerUrl === undefined) {
+      brand.affiliateBannerUrl = DEFAULT_BRANDING.affiliateBannerUrl || '';
+    }
     
     // Background SWR sync for branding
     if (hasSupabase()) {
@@ -958,7 +963,8 @@ export const db = {
               address: data.address,
               hours: data.hours,
               qrisImageUrl: data.qris_image_url || '',
-              bankAccounts: data.bank_accounts || []
+              bankAccounts: data.bank_accounts || [],
+              affiliateBannerUrl: data.affiliate_banner_url || ''
             };
             if (JSON.stringify(mapped) !== JSON.stringify(brand)) {
               setStorage('rengganis_branding', mapped);
@@ -1002,6 +1008,12 @@ export const db = {
         updatedSettings.qrisImageUrl = publicUrl;
         changed = true;
       }
+
+      if (settings.affiliateBannerUrl && settings.affiliateBannerUrl.startsWith('data:')) {
+        const publicUrl = await uploadToSupabaseStorage(settings.affiliateBannerUrl, 'affiliate_banner');
+        updatedSettings.affiliateBannerUrl = publicUrl;
+        changed = true;
+      }
       
       if (changed) {
         setStorage('rengganis_branding', updatedSettings);
@@ -1020,7 +1032,8 @@ export const db = {
           address: updatedSettings.address,
           hours: updatedSettings.hours,
           qris_image_url: updatedSettings.qrisImageUrl || '',
-          bank_accounts: updatedSettings.bankAccounts || []
+          bank_accounts: updatedSettings.bankAccounts || [],
+          affiliate_banner_url: updatedSettings.affiliateBannerUrl || ''
         })
         .then(({ error }) => {
           if (error) console.error('[Supabase store_settings Save Error]', error);
