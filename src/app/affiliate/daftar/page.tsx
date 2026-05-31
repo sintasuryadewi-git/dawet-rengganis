@@ -6,9 +6,20 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { db } from '@/lib/db';
+import { useAffiliateAuth } from '@/lib/hooks/useAffiliateAuth';
+
+function CheckCircleIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+      <polyline points="22 4 12 14.01 9 11.01" />
+    </svg>
+  );
+}
 
 function RegisterAffiliateForm() {
   const router = useRouter();
+  const auth = useAffiliateAuth();
   
   // Registration data states
   const [name, setName] = useState('');
@@ -53,9 +64,18 @@ function RegisterAffiliateForm() {
     };
   }, []);
 
+  // Opsi A: Redirect if already authenticated
+  useEffect(() => {
+    if (auth.status === 'authenticated') {
+      const timer = setTimeout(() => {
+        router.replace(`/affiliate/dashboard?code=${auth.profile.code}`);
+      }, 2500);
+      return () => clearTimeout(timer);
+    }
+  }, [auth.status, auth.status === 'authenticated' ? auth.profile.code : null, router]);
+
   const togglePlatform = (platform: string) => {
     if (selectedPlatforms.includes(platform)) {
-      // Keep at least one platform selected
       if (selectedPlatforms.length > 1) {
         setSelectedPlatforms(selectedPlatforms.filter(p => p !== platform));
       }
@@ -69,7 +89,6 @@ function RegisterAffiliateForm() {
     setError('');
     setIsLoading(true);
 
-    // Validation: Nama, No.WA, and Platform are required
     if (!name.trim()) {
       setError('Nama Lengkap wajib diisi.');
       setIsLoading(false);
@@ -86,7 +105,6 @@ function RegisterAffiliateForm() {
       return;
     }
 
-    // Dynamic Username validations per platform
     for (const platform of selectedPlatforms) {
       const u = platformUsernames[platform]?.trim();
       if (!u) {
@@ -97,7 +115,6 @@ function RegisterAffiliateForm() {
       }
     }
 
-    // Prepare platform and usernames payload
     const selectedPlatformsString = selectedPlatforms.join(', ');
     const usernamesString = selectedPlatforms.map(p => {
       const platLabel = p === 'tiktok' ? 'TikTok' : p === 'instagram' ? 'Instagram' : p === 'shopee' ? 'Shopee' : 'Youtube Shorts';
@@ -113,7 +130,7 @@ function RegisterAffiliateForm() {
           name: name.trim(),
           phone: phone.trim(),
           email: email.trim(),
-          platform: selectedPlatformsString, // Saved as string metadata
+          platform: selectedPlatformsString,
           username: usernamesString
         })
       });
@@ -127,7 +144,6 @@ function RegisterAffiliateForm() {
 
       setRegisteredAffiliate(data.affiliate);
       
-      // Store registered code in localStorage
       if (typeof window !== 'undefined') {
         localStorage.setItem('rengganis_my_affiliate', JSON.stringify(data.affiliate));
       }
@@ -138,10 +154,53 @@ function RegisterAffiliateForm() {
     }
   };
 
+  if (auth.status === 'loading') {
+    return (
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 text-center font-light text-gray-500">
+        <div className="w-12 h-12 border-4 border-[#04342C] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-sm text-gray-500 font-light">Memuat portal pendaftaran...</p>
+      </div>
+    );
+  }
+
+  // If already logged in, render a friendly redirect screen
+  if (auth.status === 'authenticated') {
+    return (
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 text-center">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+          <CheckCircleIcon className="w-8 h-8" />
+        </div>
+        <h1 className="text-xl font-serif font-bold text-[#04342C] mb-2">
+          Halo {auth.profile.name}, Anda sudah terdaftar!
+        </h1>
+        <p className="text-sm text-gray-500 mb-6 font-light">
+          Anda akan dialihkan ke dashboard kemitraan dalam beberapa detik...
+        </p>
+        <Link
+          href={`/affiliate/dashboard?code=${auth.profile.code}`}
+          className="inline-block bg-[#04342C] hover:bg-[#03251F] text-white font-medium px-6 py-2.5 rounded-xl text-sm transition-all"
+        >
+          Buka Dashboard Sekarang →
+        </Link>
+        <p className="text-xs text-gray-400 mt-6 font-light">
+          Bukan Anda?{' '}
+          <button
+            onClick={() => {
+              localStorage.removeItem('rengganis_my_affiliate');
+              window.location.reload();
+            }}
+            className="text-primary hover:underline font-bold bg-transparent border-none"
+          >
+            Daftar dengan akun baru
+          </button>
+        </p>
+      </div>
+    );
+  }
+
   if (registeredAffiliate) {
     return (
-      <div className="max-w-2xl w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden animate-in fade-in duration-300">
-        {/* Decorative top accent */}
+      <div className="max-w-2xl w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-700 via-gold to-emerald-800"></div>
         
         <div className="text-center mb-8">
@@ -155,7 +214,6 @@ function RegisterAffiliateForm() {
           </p>
         </div>
 
-        {/* Affiliate Codes Widget */}
         <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 space-y-4 mb-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-white p-4 rounded-xl border border-gray-150/60 text-center shadow-sm">
@@ -172,7 +230,6 @@ function RegisterAffiliateForm() {
           </p>
         </div>
 
-        {/* Action Buttons with High Engagement Focus */}
         <div className="space-y-4">
           <a
             href="https://chat.whatsapp.com/K7lXv2N6Y5oEaDawetRengganis" 
@@ -210,9 +267,8 @@ function RegisterAffiliateForm() {
   return (
     <div className="max-w-2xl w-full bg-[#FAF8F5] rounded-[2rem] shadow-2xl border border-gray-200/80 relative overflow-hidden flex flex-col font-sans">
       
-      {/* 1. HERO IMAGE BANNER SLOT (1920 x 640 Pixel / Aspect 3:1) */}
+      {/* Aspect 3:1 Banner */}
       <div className="relative w-full aspect-[3/1] bg-[#04342C] overflow-hidden">
-        {/* Render a beautiful placeholder banner */}
         <Image 
           src={bannerUrl} 
           alt="Dawet Rengganis Affiliate Program Banner" 
@@ -223,7 +279,6 @@ function RegisterAffiliateForm() {
         />
       </div>
 
-      {/* 2. BODY CONTENT SECTION - Larger & Ultra Clean Typography */}
       <div className="p-6 md:p-8 space-y-6 text-[#1E293B]">
 
         {/* Urgency Kuota Bar Widget */}
@@ -236,7 +291,6 @@ function RegisterAffiliateForm() {
               Pendaftar awal diutamakan untuk mendapatkan bimbingan intensif dan alat promosi digital eksklusif dari tim Rengganis.
             </p>
           </div>
-          {/* Visual slot pills (5 filled orange, 15 empty green) */}
           <div className="flex gap-1 flex-wrap shrink-0 justify-end max-w-[150px]">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={`f-${i}`} className="w-3.5 h-3.5 rounded-sm bg-[#D4A017] shadow-sm animate-pulse"></div>
@@ -299,7 +353,7 @@ function RegisterAffiliateForm() {
           </div>
         </div>
 
-        {/* Benefits Grid (2x2) */}
+        {/* Benefits Grid */}
         <div className="space-y-3">
           <span className="text-xs text-gray-500 font-bold uppercase tracking-widest block font-serif">Yang kamu dapatkan</span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -334,66 +388,7 @@ function RegisterAffiliateForm() {
           </div>
         </div>
 
-        {/* Tiered Commission Grid (3 Columns) */}
-        <div className="space-y-3">
-          <span className="text-xs text-gray-500 font-bold uppercase tracking-widest block font-serif">Struktur komisi per botol terjual</span>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <div className="bg-white border border-[#ddd8cc] rounded-2xl p-5 text-center shadow-sm flex flex-col justify-between min-h-[130px]">
-              <div>
-                <span className="text-[10px] text-gray-400 font-bold uppercase block">Pemula</span>
-                <span className="text-xs text-gray-500 font-light block mt-1">1 – 50 botol/bulan</span>
-              </div>
-              <div>
-                <span className="text-xl font-bold text-[#04342C] block">Rp 1.000</span>
-                <span className="text-[10px] text-gray-400 font-light block">per botol</span>
-              </div>
-            </div>
-            <div className="bg-white border-2 border-[#D4A017] rounded-2xl p-5 text-center shadow-md relative overflow-hidden flex flex-col justify-between min-h-[145px]">
-              <div className="absolute top-0 left-0 right-0 bg-[#D4A017] text-[8px] text-[#1a0e00] font-bold py-0.5 uppercase tracking-wider">
-                PALING REALISTIS
-              </div>
-              <div className="mt-2.5">
-                <span className="text-[10px] text-goldHover font-bold uppercase block">Aktif</span>
-                <span className="text-xs text-gray-500 font-light block mt-1">51 – 200 botol/bulan</span>
-              </div>
-              <div>
-                <span className="text-2xl font-bold text-[#04342C] block">Rp 1.250</span>
-                <span className="text-[10px] text-gray-400 font-light block">per botol</span>
-              </div>
-            </div>
-            <div className="bg-white border border-[#ddd8cc] rounded-2xl p-5 text-center shadow-sm flex flex-col justify-between min-h-[130px]">
-              <div>
-                <span className="text-[10px] text-gray-400 font-bold uppercase block">Top Seller</span>
-                <span className="text-xs text-gray-500 font-light block mt-1">&gt; 200 botol/bulan</span>
-              </div>
-              <div>
-                <span className="text-xl font-bold text-[#04342C] block">Rp 1.500</span>
-                <span className="text-[10px] text-gray-400 font-light block">per botol</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Brand Trust Icons Cards */}
-        <div className="space-y-3">
-          <span className="text-xs text-gray-500 font-bold uppercase tracking-widest block font-serif">Kenapa percaya Rengganis</span>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-center">
-            <div className="bg-white border border-[#ddd8cc] rounded-2xl p-4 shadow-sm space-y-1">
-              <span className="text-sm font-bold text-[#04342C] block">3+ Tahun Eksis</span>
-              <span className="text-xs text-gray-500 font-light leading-normal block">Brand terpercaya aktif di Gresik & Surabaya</span>
-            </div>
-            <div className="bg-white border border-[#ddd8cc] rounded-2xl p-4 shadow-sm space-y-1">
-              <span className="text-sm font-bold text-[#04342C] block">Online Delivery</span>
-              <span className="text-xs text-gray-500 font-light leading-normal block">Tersedia di GrabFood, ShopeeFood & GoFood</span>
-            </div>
-            <div className="bg-white border border-[#ddd8cc] rounded-2xl p-4 shadow-sm space-y-1">
-              <span className="text-sm font-bold text-[#04342C] block">Bahan Alami Halal</span>
-              <span className="text-xs text-gray-500 font-light leading-normal block">100% pandan suji murni & gula aren asli</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 3. HIGH-CONTRAST DEEP GREEN FORM CARD (#04342C) */}
+        {/* Form Card */}
         <div className="bg-[#04342C] text-white rounded-[2rem] p-6 md:p-8 border border-[#D4A017]/30 shadow-2xl space-y-5">
           <div className="border-b border-white/10 pb-4">
             <h3 className="text-lg md:text-xl font-bold text-[#F5E6C8] font-serif">Daftar Batch 1 — Gratis</h3>
@@ -409,8 +404,6 @@ function RegisterAffiliateForm() {
           )}
 
           <form onSubmit={handleRegister} className="space-y-4">
-            
-            {/* Input Nama Lengkap (Required) */}
             <div className="flex flex-col space-y-1.5">
               <label className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider">
                 Nama Lengkap <span className="text-red-400">*</span>
@@ -426,7 +419,6 @@ function RegisterAffiliateForm() {
               />
             </div>
             
-            {/* Input No WA (Required) */}
             <div className="flex flex-col space-y-1.5">
               <label className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider">
                 Nomor WhatsApp Aktif <span className="text-red-400">*</span>
@@ -442,7 +434,6 @@ function RegisterAffiliateForm() {
               />
             </div>
             
-            {/* Input Email (Optional) */}
             <div className="flex flex-col space-y-1.5">
               <label className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider">
                 Alamat Email <span className="text-white/40 font-light normal-case">(Opsional)</span>
@@ -457,7 +448,6 @@ function RegisterAffiliateForm() {
               />
             </div>
 
-            {/* Platform Selector Grid Buttons - MULTI SELECT & REQUIRED */}
             <div className="flex flex-col space-y-2">
               <label className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider">
                 Platform Utama Anda <span className="text-red-400">*</span> <span className="text-white/40 font-light normal-case">(Bisa pilih lebih dari 1)</span>
@@ -518,7 +508,6 @@ function RegisterAffiliateForm() {
               </div>
             </div>
 
-            {/* Social Username / Link Profil Inputs (Rendered dynamically based on selected platforms) */}
             <div className="space-y-3.5 border-t border-white/10 pt-4">
               <span className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider block">
                 Detail Akun Media Sosial / Platform <span className="text-red-400">*</span>
@@ -539,7 +528,7 @@ function RegisterAffiliateForm() {
                   : 'Contoh: youtube.com/@nama_channel_anda...';
 
                 return (
-                  <div key={platform} className="flex flex-col space-y-1.5 animate-in slide-in-from-top-2 duration-200">
+                  <div key={platform} className="flex flex-col space-y-1.5">
                     <label className="text-xs font-semibold text-[#9FD4BC] flex items-center gap-1.5">
                       <span>{emoji}</span>
                       <span>Username / Link Akun {label}</span>
@@ -591,7 +580,6 @@ function RegisterAffiliateForm() {
           </div>
         </div>
 
-        {/* Back Link */}
         <div className="text-center pt-2">
           <Link href="/">
             <span className="text-xs text-gray-400 hover:text-[#04342C] transition-colors cursor-pointer">&larr; Kembali ke Beranda</span>
@@ -605,7 +593,7 @@ function RegisterAffiliateForm() {
 
 export default function RegisterAffiliatePage() {
   return (
-    <main className="min-h-screen bg-ivory flex items-center justify-center p-4 sm:p-8 relative">
+    <main className="min-h-screen bg-ivory flex items-center justify-center p-4 sm:p-8 relative font-sans">
       <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
       <Suspense fallback={
         <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 text-center font-light text-gray-500">

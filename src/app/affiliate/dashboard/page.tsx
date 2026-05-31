@@ -1,6 +1,6 @@
 'use client';
-import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Link from 'next/link';
@@ -16,22 +16,77 @@ import ViewSelfReportCard from '@/components/affiliate/ViewSelfReportCard';
 import ViewInputModal from '@/components/affiliate/ViewInputModal';
 import ActionCardsRow from '@/components/affiliate/ActionCardsRow';
 
-// TypeScript Types
-import { AffiliateAnalyticsResponse } from '@/components/affiliate/types';
+// Shared hooks & types
+import { useAffiliateAuth } from '@/lib/hooks/useAffiliateAuth';
+import { AffiliateAnalyticsResponse, AffiliateProfile } from '@/components/affiliate/types';
+import { clearAffiliateSession } from '@/lib/affiliate-auth';
 
-function AffiliateDashboardContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+interface EmbeddedLoginPortalProps {
+  affCodeInput: string;
+  setAffCodeInput: (code: string) => void;
+  authError: string;
+  onSubmit: (e: React.FormEvent) => void;
+}
 
-  // Auth states
-  const [affCodeInput, setAffCodeInput] = useState('');
-  const [affiliate, setAffiliate] = useState<any | null>(null);
-  const [authError, setAuthError] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+function EmbeddedLoginPortal({ affCodeInput, setAffCodeInput, authError, onSubmit }: EmbeddedLoginPortalProps) {
+  return (
+    <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 relative">
+      <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#04342C] via-[#F3C477] to-emerald-700" />
 
-  // Core Data Aggregations state
+        <div className="text-center mb-8">
+          <span className="font-serif italic text-[#F3C477] text-base">Portal Kemitraan</span>
+          <h1 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Dashboard Afiliasi</h1>
+          <p className="text-xs text-gray-400 font-light mt-2 leading-relaxed">
+            Masukkan kode referral Anda untuk memantau performa, saldo wallet, target komisi, dan mengambil outreach kit promosi.
+          </p>
+        </div>
+
+        {authError && (
+          <div className="bg-red-50 text-red-700 text-xs p-3.5 rounded-xl mb-5 border border-red-100 font-medium">
+            ⚠️ {authError}
+          </div>
+        )}
+
+        <form onSubmit={onSubmit} className="space-y-4">
+          <Input
+            label="Kode Referral Afiliasi Anda"
+            placeholder="Contoh: BUDI723"
+            required
+            value={affCodeInput}
+            onChange={(e) => setAffCodeInput(e.target.value.toUpperCase())}
+          />
+          <Button fullWidth variant="primary" type="submit">
+            Masuk Dashboard
+          </Button>
+        </form>
+
+        <div className="mt-8 pt-6 border-t border-gray-200 text-center">
+          <p className="text-sm text-gray-600 mb-3">
+            Belum punya kode afiliasi?
+          </p>
+          <Link
+            href="/affiliate/daftar"
+            className="inline-block bg-[#04342C] hover:bg-[#03251F] text-white font-medium px-6 py-2.5 rounded-xl transition shadow-md"
+          >
+            Daftar sekarang &rarr;
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+interface DashboardContentProps {
+  profile: AffiliateProfile;
+  onLogout: () => void;
+}
+
+function DashboardContent({ profile, onLogout }: DashboardContentProps) {
   const [analytics, setAnalytics] = useState<AffiliateAnalyticsResponse | null>(null);
-
+  const [analyticsError, setAnalyticsError] = useState('');
+  
   // Modals state
   const [isWdrModalOpen, setIsWdrModalOpen] = useState(false);
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
@@ -45,83 +100,23 @@ function AffiliateDashboardContent() {
   const [wdrSuccess, setWdrSuccess] = useState(false);
   const [isWdrSubmitting, setIsWdrSubmitting] = useState(false);
 
-  // Authentication & Session loader
-  useEffect(() => {
-    let code = searchParams.get('code') || '';
-
-    if (!code && typeof window !== 'undefined') {
-      const stored = localStorage.getItem('rengganis_my_affiliate');
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          code = parsed.code || '';
-        } catch (e) {
-          // ignore
-        }
-      }
-    }
-
-    if (code) {
-      setAffCodeInput(code.toUpperCase());
-      fetchDashboardData(code.toUpperCase());
-    } else {
-      setIsLoading(false);
-    }
-  }, [searchParams]);
-
-  const fetchDashboardData = async (code: string) => {
-    setIsLoading(true);
-    setAuthError('');
+  const fetchDashboardData = async () => {
     try {
-      // 1. Authenticate & fetch affiliate details
-      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${code}`);
-      const profileData = await profileRes.json();
-
-      if (!profileData.success || !profileData.affiliate) {
-        setAuthError('Kode Referral tidak valid atau akun dinonaktifkan.');
-        setAffiliate(null);
-        setIsLoading(false);
-        return;
+      const res = await fetch(`/api/affiliate/analytics/${profile.code}`);
+      const data = await res.json();
+      if (data.success) {
+        setAnalytics(data);
+      } else {
+        setAnalyticsError(data.error || 'Terjadi kesalahan memuat data analitik.');
       }
-
-      const activeProfile = profileData.affiliate;
-      setAffiliate(activeProfile);
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('rengganis_my_affiliate', JSON.stringify(activeProfile));
-      }
-
-      // 2. Fetch extensive analytics metrics (funnel, goals, channels, balance)
-      const analyticsRes = await fetch(`/api/affiliate/analytics/${code}`);
-      const analyticsData = await analyticsRes.json();
-
-      if (analyticsData.success) {
-        setAnalytics(analyticsData);
-      }
-    } catch (err: any) {
-      setAuthError('Terjadi kesalahan memuat data analitik.');
-    } finally {
-      setIsLoading(false);
+    } catch (err) {
+      setAnalyticsError('Terjadi kesalahan memuat data analitik.');
     }
   };
 
-  const handleManualLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (affCodeInput.trim()) {
-      const trimmedCode = affCodeInput.trim().toUpperCase();
-      router.push(`/affiliate/dashboard?code=${trimmedCode}`);
-      fetchDashboardData(trimmedCode);
-    }
-  };
-
-  const handleLogout = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('rengganis_my_affiliate');
-    }
-    setAffiliate(null);
-    setAnalytics(null);
-    router.push('/affiliate/dashboard');
-  };
+  useEffect(() => {
+    fetchDashboardData();
+  }, [profile.code]);
 
   // Upsert Custom Commission Goal
   const handleSaveGoal = async (targetAmount: number): Promise<boolean> => {
@@ -130,7 +125,7 @@ function AffiliateDashboardContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          code: affiliate.code,
+          code: profile.code,
           targetAmount,
           year: new Date().getFullYear(),
           month: new Date().getMonth() + 1,
@@ -139,8 +134,7 @@ function AffiliateDashboardContent() {
 
       const data = await res.json();
       if (data.success) {
-        // Refresh metrics
-        await fetchDashboardData(affiliate.code);
+        await fetchDashboardData();
         return true;
       }
       return false;
@@ -156,7 +150,7 @@ function AffiliateDashboardContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          code: affiliate.code,
+          code: profile.code,
           channel,
           viewCount: count,
           weekStartDate: startDate,
@@ -165,8 +159,7 @@ function AffiliateDashboardContent() {
 
       const data = await res.json();
       if (data.success) {
-        // Refresh metrics
-        await fetchDashboardData(affiliate.code);
+        await fetchDashboardData();
         return true;
       }
       return false;
@@ -189,7 +182,7 @@ function AffiliateDashboardContent() {
       return;
     }
 
-    const availableBalance = analytics ? analytics.balance.availableWithdrawal : Number(affiliate.wallet_balance) || 0;
+    const availableBalance = analytics ? analytics.balance.availableWithdrawal : 0;
 
     if (amountNum > availableBalance) {
       setWdrError(`Saldo dompet tidak mencukupi (Saldo tersedia: Rp ${availableBalance.toLocaleString('id-ID')}).`);
@@ -210,12 +203,20 @@ function AffiliateDashboardContent() {
     }
 
     try {
+      // Find affiliate internal id
+      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+      const profileData = await profileRes.json();
+      if (!profileData.success || !profileData.affiliate) {
+        setWdrError('Gagal mendeteksi ID affiliate.');
+        return;
+      }
+
       const res = await fetch('/api/affiliate/manage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'withdraw',
-          affiliateId: affiliate.id,
+          affiliateId: profileData.affiliate.id,
           amount: amountNum,
           method: wdrMethod,
           details: wdrDetails,
@@ -232,8 +233,7 @@ function AffiliateDashboardContent() {
       setWdrAmount('');
       setWdrDetails('');
 
-      // Reload dashboard metrics to reflect change
-      await fetchDashboardData(affiliate.code);
+      await fetchDashboardData();
 
       setTimeout(() => {
         setIsWdrModalOpen(false);
@@ -246,8 +246,17 @@ function AffiliateDashboardContent() {
     }
   };
 
-  // Skeleton Loader for premium entry
-  if (isLoading && !affiliate) {
+  if (analyticsError) {
+    return (
+      <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-rose-500 font-light shadow-sm">
+          ⚠️ {analyticsError}
+        </div>
+      </main>
+    );
+  }
+
+  if (!analytics) {
     return (
       <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-gray-500 font-light shadow-sm">
@@ -258,65 +267,16 @@ function AffiliateDashboardContent() {
     );
   }
 
-  // Not Logged In Portal Form
-  if (!affiliate) {
-    return (
-      <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 relative">
-        <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
-        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#04342C] via-[#F3C477] to-emerald-700" />
-
-          <div className="text-center mb-8">
-            <span className="font-serif italic text-[#F3C477] text-base">Portal Kemitraan</span>
-            <h1 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Dashboard Afiliasi</h1>
-            <p className="text-xs text-gray-400 font-light mt-2 leading-relaxed">
-              Masukkan kode referral Anda untuk memantau performa, saldo wallet, target komisi, dan mengambil outreach kit promosi.
-            </p>
-          </div>
-
-          {authError && (
-            <div className="bg-red-50 text-red-700 text-xs p-3.5 rounded-xl mb-5 border border-red-100 font-medium">
-              ⚠️ {authError}
-            </div>
-          )}
-
-          <form onSubmit={handleManualLogin} className="space-y-4">
-            <Input
-              label="Kode Referral Afiliasi Anda"
-              placeholder="Contoh: BUDI723"
-              required
-              value={affCodeInput}
-              onChange={(e) => setAffCodeInput(e.target.value.toUpperCase())}
-            />
-            <Button fullWidth variant="primary" type="submit">
-              Masuk Dashboard
-            </Button>
-          </form>
-
-          <div className="text-center mt-6 text-xs text-gray-400">
-            Belum terdaftar sebagai mitra afiliasi?{' '}
-            <Link href="/affiliate/daftar">
-              <span className="text-primary font-bold hover:underline cursor-pointer">Daftar sekarang &rarr;</span>
-            </Link>
-          </div>
-        </div>
-      </main>
-    );
-  }
-
-  // Loaded Dashboard Screen
   return (
     <main className="min-h-screen bg-[#FDFBF7] p-4 sm:p-6 pb-20 relative font-sans">
       <div className="absolute inset-0 opacity-2 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
 
       <div className="max-w-6xl mx-auto space-y-6 relative">
-        {/* Header strip */}
-        {analytics && (
-          <AffiliateHeaderStrip profile={analytics.affiliate} onLogout={handleLogout} />
-        )}
+        {/* 1. Header — SELALU render */}
+        <AffiliateHeaderStrip profile={analytics.affiliate} onLogout={onLogout} />
 
-        {/* Tactical Copywriting Tips & AI Recommendations Row */}
-        {analytics && analytics.recommendations && analytics.recommendations.length > 0 && (
+        {/* Tactical Recommendations Tips */}
+        {analytics.recommendations && analytics.recommendations.length > 0 && (
           <div className="bg-white border border-[#F3C477]/30 rounded-2xl p-4 shadow-sm flex items-start gap-3 relative overflow-hidden transition-all duration-300 hover:shadow-md">
             <div className="absolute top-0 left-0 bottom-0 w-1 bg-gradient-to-b from-[#F3C477] to-amber-400" />
             <div className="text-lg">💡</div>
@@ -331,64 +291,52 @@ function AffiliateDashboardContent() {
           </div>
         )}
 
-        {/* HERO SECTION: Goal Progress Tracker Card */}
-        {analytics && (
-          <GoalTrackerCard goal={analytics.goal} onEdit={() => setIsGoalModalOpen(true)} />
-        )}
+        {/* 2. Goal Tracker (HERO) — SELALU render */}
+        <GoalTrackerCard goal={analytics.goal} onEdit={() => setIsGoalModalOpen(true)} />
 
-        {/* CORE FUNNELS SECTION: Conversions funnel + Wallet balance block */}
-        {analytics && (
-          <FunnelCard
-            funnel={analytics.funnel}
-            balance={analytics.balance}
-            onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
-          />
-        )}
+        {/* 3. Funnel — SELALU render */}
+        <FunnelCard
+          funnel={analytics.funnel}
+          balance={analytics.balance}
+          onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
+        />
 
-        {/* LINK GENERATION & MEDIA CHANNELS RANKINGS GRID */}
+        {/* 4. Link Generator & Media Channels */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* Smart Link Generator (Spans 2 cols) */}
           <div className="lg:col-span-2 space-y-6">
-            <LinkGenerator affiliateCode={affiliate.code} />
+            <LinkGenerator affiliateCode={profile.code} />
             
             {/* View Self-Reporting Card */}
-            {analytics && (
-              <ViewSelfReportCard
-                history={analytics.selfReportedViews}
-                onOpenModal={() => setIsViewsModalOpen(true)}
-              />
-            )}
+            <ViewSelfReportCard
+              history={analytics.selfReportedViews}
+              onOpenModal={() => setIsViewsModalOpen(true)}
+            />
           </div>
 
           {/* Channels CR Performance rankings list (Spans 3 cols) */}
           <div className="lg:col-span-3">
-            {analytics && (
-              <ChannelPerformanceList channels={analytics.channels} />
-            )}
+            <ChannelPerformanceList channels={analytics.channels} />
           </div>
         </div>
 
-        {/* QUICK SHORTCUTS ACTION CARDS */}
+        {/* 5. Action Cards — SELALU render */}
         <div className="border-t border-gray-150/65 pt-6 mt-6">
-          {analytics && (
-            <ActionCardsRow
-              onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
-              balance={analytics.balance}
-              dealsThisMonth={analytics.funnel.totalDeals}
-            />
-          )}
+          <ActionCardsRow
+            onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
+            balance={analytics.balance}
+            dealsThisMonth={analytics.funnel.totalDeals}
+          />
         </div>
       </div>
 
       {/* MODAL 1: GOAL CONFIGURATION SETUP */}
-      {analytics && (
-        <GoalSetupModal
-          isOpen={isGoalModalOpen}
-          onClose={() => setIsGoalModalOpen(false)}
-          currentLimit={analytics.goal.targetAmount}
-          onSave={handleSaveGoal}
-        />
-      )}
+      <GoalSetupModal
+        isOpen={isGoalModalOpen}
+        onClose={() => setIsGoalModalOpen(false)}
+        currentLimit={analytics.goal.targetAmount}
+        onSave={handleSaveGoal}
+      />
 
       {/* MODAL 2: MANUAL WEEKLY VIEWS LOGGING */}
       <ViewInputModal
@@ -490,12 +438,71 @@ function AffiliateDashboardContent() {
   );
 }
 
+function AffiliateDashboardContent() {
+  const router = useRouter();
+  const auth = useAffiliateAuth();
+  
+  const [affCodeInput, setAffCodeInput] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const handleManualLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    if (affCodeInput.trim()) {
+      const trimmed = affCodeInput.trim().toUpperCase();
+      try {
+        const res = await fetch(`/api/affiliate/manage?action=get_by_code&code=${trimmed}`);
+        const data = await res.json();
+        if (data.success && data.affiliate) {
+          localStorage.setItem('rengganis_my_affiliate', JSON.stringify(data.affiliate));
+          router.push(`/affiliate/dashboard?code=${trimmed}`);
+          window.location.reload();
+        } else {
+          setAuthError('Kode Referral tidak valid atau akun dinonaktifkan.');
+        }
+      } catch (err) {
+        setAuthError('Terjadi kesalahan memverifikasi kode.');
+      }
+    }
+  };
+
+  const handleLogout = () => {
+    clearAffiliateSession();
+    router.push('/affiliate/dashboard');
+    window.location.reload();
+  };
+
+  if (auth.status === 'loading') {
+    return (
+      <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-gray-500 font-light shadow-sm">
+          <div className="w-12 h-12 border-4 border-[#04342C] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-gray-500 font-light">Memuat portal afiliasi Dawet Rengganis...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (auth.status === 'unauthenticated') {
+    return (
+      <EmbeddedLoginPortal
+        affCodeInput={affCodeInput}
+        setAffCodeInput={setAffCodeInput}
+        authError={authError}
+        onSubmit={handleManualLogin}
+      />
+    );
+  }
+
+  return <DashboardContent profile={auth.profile} onLogout={handleLogout} />;
+}
+
 export default function AffiliateDashboardPage() {
   return (
     <Suspense
       fallback={
         <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-gray-500 font-light shadow-sm">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 border text-center text-gray-500 font-light shadow-sm">
             Memuat halaman dashboard...
           </div>
         </main>
