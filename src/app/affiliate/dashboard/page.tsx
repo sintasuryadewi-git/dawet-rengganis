@@ -112,7 +112,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
 
   const fetchDashboardData = async () => {
     try {
-      const res = await fetch(`/api/affiliate/analytics/${profile.code}`);
+      const res = await fetch(`/api/affiliate/analytics/${profile.code}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setAnalytics(data);
