@@ -823,8 +823,7 @@ function AffiliateDashboardContent() {
 
   const handleLogout = () => {
     clearAffiliateSession();
-    router.push('/affiliate/dashboard');
-    window.location.reload();
+    window.location.href = '/affiliate/dashboard';
   };
 
   if (auth.status === 'loading') {
