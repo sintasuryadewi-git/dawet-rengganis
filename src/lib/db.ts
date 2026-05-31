@@ -688,6 +688,8 @@ export const db = {
             xenditPaymentUrl: ord.xendit_payment_url,
             notes: ord.notes,
             createdAt: ord.created_at,
+            affiliateCode: ord.affiliate_code || undefined,
+            affiliateChannel: ord.affiliate_channel || undefined,
             items: itemsData ? itemsData.map(i => ({
               id: i.id,
               productId: i.product_id,
@@ -925,6 +927,8 @@ export const db = {
           xenditPaymentUrl: ord.xendit_payment_url,
           notes: ord.notes,
           createdAt: ord.created_at,
+          affiliateCode: ord.affiliate_code || undefined,
+          affiliateChannel: ord.affiliate_channel || undefined,
           items: itemsData ? itemsData.map(i => ({
             id: i.id,
             productId: i.product_id,

@@ -161,6 +161,9 @@ export default function ManageAffiliates() {
                             {w.account_details}
                           </p>
                         </div>
+                        <div className="mt-2 text-[10px] text-gray-400 font-mono select-all bg-white border border-gray-200 px-2 py-1 rounded">
+                          ID Pencairan: {w.id}
+                        </div>
                         <span className="text-[9px] text-gray-400 font-light block mt-2">Diajukan: {new Date(w.created_at).toLocaleString('id-ID')}</span>
                       </div>
 
@@ -198,6 +201,7 @@ export default function ManageAffiliates() {
                   <thead>
                     <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
                       <th className="p-4">Tanggal Diajukan</th>
+                      <th className="p-4">ID Pencairan</th>
                       <th className="p-4">Nama Mitra</th>
                       <th className="p-4">Metode</th>
                       <th className="p-4">Detail Tujuan</th>
@@ -206,7 +210,7 @@ export default function ManageAffiliates() {
                       <th className="p-4 text-center">Konfirmasi WA</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 text-gray-650">
+                  <tbody className="divide-y divide-gray-100 text-gray-655">
                     {processedWithdrawals.map((w, idx) => {
                       const affName = w.affiliates?.name || 'Unknown';
                       const affPhone = w.affiliates?.phone || '';
@@ -223,6 +227,7 @@ export default function ManageAffiliates() {
                       return (
                         <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
                           <td className="p-4 text-xs font-light text-gray-400">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                          <td className="p-4 text-[10px] font-mono select-all text-gray-500 max-w-[120px] truncate" title={w.id}>{w.id}</td>
                           <td className="p-4 font-bold text-gray-800 text-xs">{affName}</td>
                           <td className="p-4 font-bold text-xs uppercase text-gray-500">{w.payment_method}</td>
                           <td className="p-4 text-xs text-gray-600 max-w-xs truncate">{w.account_details}</td>
@@ -271,6 +276,7 @@ export default function ManageAffiliates() {
                 <thead>
                   <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
                     <th className="p-4">Tanggal Daftar</th>
+                    <th className="p-4">ID Agen</th>
                     <th className="p-4">Nama Lengkap</th>
                     <th className="p-4">Kontak Agen</th>
                     <th className="p-4">Sosial Media & Platform</th>
@@ -284,6 +290,7 @@ export default function ManageAffiliates() {
                   {affiliates.map((aff, idx) => (
                     <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
                       <td className="p-4 text-xs font-light text-gray-400">{new Date(aff.created_at).toLocaleDateString('id-ID')}</td>
+                      <td className="p-4 text-[10px] font-mono select-all text-gray-500 max-w-[120px] truncate" title={aff.id}>{aff.id}</td>
                       <td className="p-4 font-bold text-gray-800">{aff.name}</td>
                       <td className="p-4 text-xs">
                         <div className="font-semibold text-gray-700">{aff.phone}</div>

@@ -199,6 +199,23 @@ export default function ManageOrders() {
                     {order.fulfillmentType === 'delivery' && (
                       <p className="text-[10px] text-gray-500 font-light mt-1.5 leading-relaxed">{order.deliveryAddress}</p>
                     )}
+                    
+                    {/* Affiliate Attribution Info */}
+                    {order.affiliateCode ? (
+                      <div className="pt-2.5 mt-2.5 border-t border-gray-200">
+                        <span className="text-[9px] text-[#144d2d] font-bold uppercase tracking-wider block">🔗 Referensi Afiliasi</span>
+                        <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 mt-0.5 inline-block uppercase">
+                          {order.affiliateCode} ({order.affiliateChannel || 'other'})
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="pt-2.5 mt-2.5 border-t border-gray-200">
+                        <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">🔗 Referensi Afiliasi</span>
+                        <span className="text-[10px] text-gray-400 italic font-light mt-0.5 inline-block">
+                          Organik (Bukan Afiliasi)
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="pt-3 mt-3 border-t border-gray-200 flex justify-between items-end">
                     <span className="text-xs text-gray-400">Total Transaksi:</span>

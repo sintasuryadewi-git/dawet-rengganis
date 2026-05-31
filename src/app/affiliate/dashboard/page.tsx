@@ -400,6 +400,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
                 <thead>
                   <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
                     <th className="p-4">Tanggal Pengajuan</th>
+                    <th className="p-4">ID Pencairan</th>
                     <th className="p-4">Metode</th>
                     <th className="p-4">Tujuan Transfer</th>
                     <th className="p-4 text-right">Jumlah</th>
@@ -409,12 +410,13 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
                 <tbody className="divide-y divide-gray-100 text-gray-605">
                   {!analytics.withdrawals || analytics.withdrawals.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="p-8 text-center text-gray-400 font-light text-xs">Belum ada pengajuan pencairan dana.</td>
+                      <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs">Belum ada pengajuan pencairan dana.</td>
                     </tr>
                   ) : (
                     analytics.withdrawals.map((w, idx) => (
                       <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
                         <td className="p-4 text-xs font-light text-gray-500">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                        <td className="p-4 text-[10px] font-mono select-all text-gray-500 max-w-[120px] truncate" title={w.id}>{w.id}</td>
                         <td className="p-4 font-bold text-xs uppercase text-gray-700">{w.payment_method}</td>
                         <td className="p-4 text-xs text-gray-650 font-medium max-w-xs truncate">{w.account_details}</td>
                         <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
@@ -443,6 +445,12 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
               <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">👤 Profil Afiliasi Anda</h3>
               
               <div className="space-y-3.5 text-xs text-gray-650">
+                <div>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">ID Mitra Afiliasi (Database ID)</span>
+                  <span className="font-mono text-[10px] text-gray-700 bg-gray-50 px-2 py-1 rounded border inline-block mt-0.5 select-all font-bold tracking-tight">
+                    {profile.id || '-'}
+                  </span>
+                </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Nomor WhatsApp</span>
                   <span className="font-bold text-gray-800 text-sm block mt-0.5">{profile.phone || '-'}</span>

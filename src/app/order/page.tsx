@@ -52,6 +52,10 @@ export default function OrderForm() {
   const [showPaymentSheet, setShowPaymentSheet] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Products List & Accordion Widget States
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
+
   useEffect(() => {
     const loadData = async () => {
       const activeZones = await db.getZones();
@@ -103,6 +107,16 @@ export default function OrderForm() {
         }
       }
     }
+
+    const loadProductsData = async () => {
+      try {
+        const products = await db.getProducts();
+        setAllProducts(products.filter(p => p.isAvailable));
+      } catch (err) {
+        console.error('Gagal memuat daftar produk tambahan:', err);
+      }
+    };
+    loadProductsData();
   }, []);
 
   const handleAutoApplyCoupon = async (code: string, currentCart: CartItem[]) => {
@@ -202,6 +216,67 @@ export default function OrderForm() {
     }
     window.dispatchEvent(new Event('rengganis_cart_updated'));
 
+    // Revalidate coupon
+    if (appliedCoupon && appliedCoupon.minPurchase) {
+      const newSubtotal = updatedCart.reduce((sum, item) => {
+        const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
+        return sum + (price * item.quantity);
+      }, 0);
+
+      if (newSubtotal < appliedCoupon.minPurchase) {
+        setAppliedCoupon(null);
+        setCouponSuccess(null);
+        setCouponError(`Kupon dinonaktifkan karena subtotal kurang dari minimal pembelian Rp ${appliedCoupon.minPurchase.toLocaleString('id-ID')}`);
+      }
+    }
+  };
+
+  const handleAddProductToCart = (prod: Product) => {
+    const existingIndex = cart.findIndex(item => item.product.id === prod.id);
+    let updatedCart: CartItem[] = [];
+    
+    if (existingIndex !== -1) {
+      // Increment quantity
+      const newQty = cart[existingIndex].quantity + 1;
+      const maxStock = prod.stock !== undefined ? prod.stock : 99;
+      if (newQty > maxStock) {
+        alert(`Maaf, stok harian maksimal adalah ${maxStock} cup.`);
+        return;
+      }
+      
+      updatedCart = cart.map((item, idx) => {
+        if (idx === existingIndex) {
+          const isBuyGet = prod.promoType === 'buy_get' && prod.buyQty && prod.getFreeQty;
+          const freeQty = isBuyGet ? Math.floor(newQty / prod.buyQty!) * prod.getFreeQty! : 0;
+          const itemPrice = prod.promoType === 'discount' && prod.discountPrice ? prod.discountPrice : prod.price;
+          return {
+            ...item,
+            quantity: newQty,
+            freeQuantity: freeQty,
+            pricePayable: itemPrice
+          };
+        }
+        return item;
+      });
+    } else {
+      // Add new item
+      const isBuyGet = prod.promoType === 'buy_get' && prod.buyQty && prod.getFreeQty;
+      const freeQty = isBuyGet ? Math.floor(1 / prod.buyQty!) * prod.getFreeQty! : 0;
+      const itemPrice = prod.promoType === 'discount' && prod.discountPrice ? prod.discountPrice : prod.price;
+      
+      const newItem: CartItem = {
+        product: prod,
+        quantity: 1,
+        freeQuantity: freeQty,
+        pricePayable: itemPrice
+      };
+      updatedCart = [...cart, newItem];
+    }
+    
+    setCart(updatedCart);
+    localStorage.setItem('rengganis_active_cart', JSON.stringify(updatedCart));
+    window.dispatchEvent(new Event('rengganis_cart_updated'));
+    
     // Revalidate coupon
     if (appliedCoupon && appliedCoupon.minPurchase) {
       const newSubtotal = updatedCart.reduce((sum, item) => {
@@ -503,6 +578,92 @@ export default function OrderForm() {
               );
             })}
           </div>
+        </div>
+
+        {/* "➕ Tambah Menu Lainnya" Widget */}
+        <div className="mb-8 border border-dashed border-primary/20 rounded-3xl p-4 bg-gray-50/50">
+          <button
+            type="button"
+            onClick={() => setIsProductSelectorOpen(!isProductSelectorOpen)}
+            className="w-full py-3 bg-[#EAF4EE] hover:bg-[#DDF0E4] active:scale-[0.98] text-primary hover:text-primaryHover font-bold text-xs rounded-2xl transition-all flex items-center justify-center gap-2 border border-primary/10 shadow-sm"
+          >
+            {isProductSelectorOpen ? '➖ Sembunyikan Menu Lainnya' : '➕ Tambah Menu Lainnya'}
+          </button>
+          
+          {isProductSelectorOpen && (
+            <div className="mt-4 space-y-3 max-h-[320px] overflow-y-auto pr-1 animate-in fade-in slide-in-from-top-4 duration-300">
+              {allProducts.length === 0 ? (
+                <p className="text-[11px] text-gray-400 font-light text-center py-4">Memuat daftar produk tambahan...</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5">
+                  {allProducts.map((prod) => {
+                    const existingItem = cart.find(item => item.product.id === prod.id);
+                    const qtyInCart = existingItem ? existingItem.quantity : 0;
+                    const displayPrice = prod.promoType === 'discount' && prod.discountPrice ? prod.discountPrice : prod.price;
+                    const originalPrice = prod.price;
+                    
+                    return (
+                      <div key={prod.id} className="bg-white rounded-2xl p-2.5 border border-gray-150/70 hover:border-primary/20 transition-all flex items-center gap-3 relative shadow-xs group">
+                        <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-gray-50 border shrink-0">
+                          {prod.imageUrl ? (
+                            <Image 
+                              src={prod.imageUrl} 
+                              alt={prod.name} 
+                              fill 
+                              className="object-cover group-hover:scale-105 transition-all duration-300"
+                              unoptimized
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-gray-200 text-[10px] text-gray-400">No Image</div>
+                          )}
+                        </div>
+                        
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-primary text-xs truncate">
+                            {prod.name.replace('Dawet Rengganis ', '')}
+                          </p>
+                          <p className="text-[10px] text-gray-400 font-light truncate mt-0.5">
+                            {prod.description || prod.tagline}
+                          </p>
+                          
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                            <span className="text-xs font-mono font-bold text-primary">
+                              Rp {displayPrice.toLocaleString('id-ID')}
+                            </span>
+                            {prod.promoType === 'discount' && prod.discountPrice && (
+                              <span className="text-[9px] font-mono text-gray-400 line-through">
+                                Rp {originalPrice.toLocaleString('id-ID')}
+                              </span>
+                            )}
+                            {prod.promoType === 'buy_get' && prod.buyQty && prod.getFreeQty && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                Beli {prod.buyQty} Gratis {prod.getFreeQty}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="shrink-0 flex items-center gap-1.5">
+                          {qtyInCart > 0 && (
+                            <span className="text-[10px] bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 rounded-full font-bold">
+                              {qtyInCart} cup
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleAddProductToCart(prod)}
+                            className="h-8 px-3 bg-[#04342C] hover:bg-[#03251F] active:scale-95 text-[#F3C477] font-bold text-xs rounded-xl transition-all shadow-sm flex items-center gap-1"
+                          >
+                            <span>+</span> Tambah
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         
         {/* Form Fields */}
