@@ -36,6 +36,7 @@ export async function GET(
 
     let targetAmount = 0;
     let selfReportedViews: any[] = [];
+    let withdrawalsList: any[] = [];
     const channelClicksMap: Record<string, number> = {
       whatsapp: 0,
       instagram: 0,
@@ -142,6 +143,16 @@ export async function GET(
           weekStartDate: v.week_start_date
         }));
       }
+
+      // 6. Fetch affiliate withdrawals history
+      const { data: withdrawalsData } = await supabase
+        .from('affiliate_withdrawals')
+        .select('*')
+        .eq('affiliate_id', affiliate.id)
+        .order('created_at', { ascending: false });
+      if (withdrawalsData) {
+        withdrawalsList = withdrawalsData;
+      }
     } else {
       // Local fallback mock calculation
       const clicksList = db.getStorage<any[]>('rengganis_affiliate_clicks', []);
@@ -162,6 +173,9 @@ export async function GET(
         channelDealsMap[resolvedChan]++;
         channelCommissionMap[resolvedChan] += Number(c.amount);
       });
+
+      // Fetch fallback mock withdrawals
+      withdrawalsList = db.getStorage<any[]>('rengganis_affiliate_withdrawals', []).filter(w => w.affiliate_id === affiliate.id);
     }
 
     // Formulas & Business Logic Calculations
@@ -277,6 +291,7 @@ export async function GET(
       },
       channels: channelsList,
       selfReportedViews,
+      withdrawals: withdrawalsList,
       recommendations
     });
   } catch (err: any) {

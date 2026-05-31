@@ -1715,6 +1715,37 @@ export const db = {
     return newAff;
   },
 
+  async updateAffiliateProfile(affiliateId: string, phone: string, email: string, platform?: string, username?: string): Promise<any> {
+    if (hasSupabase()) {
+      const { data, error } = await supabase
+        .from('affiliates')
+        .update({
+          phone,
+          email,
+          platform: platform || '',
+          username: username || '',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', affiliateId)
+        .select()
+        .single();
+      if (!error && data) return data;
+    }
+
+    const list = getStorage<any[]>('rengganis_affiliates', []);
+    const idx = list.findIndex(a => a.id === affiliateId);
+    if (idx !== -1) {
+      list[idx].phone = phone;
+      list[idx].email = email;
+      list[idx].platform = platform || '';
+      list[idx].username = username || '';
+      list[idx].updated_at = new Date().toISOString();
+      setStorage('rengganis_affiliates', list);
+      return list[idx];
+    }
+    return null;
+  },
+
   async getAffiliateAnalytics(affiliateId: string): Promise<any[]> {
     if (hasSupabase()) {
       const { data, error } = await supabase

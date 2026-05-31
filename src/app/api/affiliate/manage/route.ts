@@ -29,12 +29,58 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, withdrawal: newWdr });
     }
 
+    // 2.5. UPDATE PROFILE
+    if (action === 'update_profile') {
+      if (!affiliateId || !phone || !email) {
+        return NextResponse.json({ success: false, error: 'WhatsApp dan Email wajib diisi.' }, { status: 400 });
+      }
+      const updated = await db.updateAffiliateProfile(affiliateId, phone, email, body.platform, body.username);
+      return NextResponse.json({ success: true, affiliate: updated });
+    }
+
     // 3. ADMIN: UPDATE WITHDRAWAL STATUS
     if (action === 'update_withdrawal_status') {
       if (!withdrawalId || !status) {
         return NextResponse.json({ success: false, error: 'ID withdraw dan Status dibutuhkan.' }, { status: 400 });
       }
       await db.updateWithdrawalStatus(withdrawalId, status);
+      return NextResponse.json({ success: true });
+    }
+
+    // 4. SIMULATION: INJECT COMMISSION TO AFFILIATE WALLET
+    if (action === 'simulate_commission') {
+      if (!affiliateId || !amount) {
+        return NextResponse.json({ success: false, error: 'affiliateId dan amount dibutuhkan.' }, { status: 400 });
+      }
+      const amtVal = parseFloat(amount);
+      if (isNaN(amtVal) || amtVal <= 0) {
+        return NextResponse.json({ success: false, error: 'Amount harus berupa angka positif.' }, { status: 400 });
+      }
+
+      if (db.hasSupabase()) {
+        const { data: aff } = await supabase
+          .from('affiliates')
+          .select('wallet_balance')
+          .eq('id', affiliateId)
+          .single();
+        if (aff) {
+          const newBal = Number(aff.wallet_balance) + amtVal;
+          await supabase
+            .from('affiliates')
+            .update({ wallet_balance: newBal })
+            .eq('id', affiliateId);
+        }
+      } else {
+        const list = db.getStorage<any[]>('rengganis_affiliates', []);
+        const idx = list.findIndex(a => a.id === affiliateId);
+        if (idx !== -1) {
+          list[idx].wallet_balance = (list[idx].wallet_balance || 0) + amtVal;
+          db.setStorage('rengganis_affiliates', list);
+        }
+      }
+
+      // Record a mock paid commission row to list in analytics
+      await db.recordAffiliateCommission(affiliateId, 'sim-order-' + Math.random().toString(36).substr(2, 9), amtVal, 'paid', 'whatsapp');
       return NextResponse.json({ success: true });
     }
 

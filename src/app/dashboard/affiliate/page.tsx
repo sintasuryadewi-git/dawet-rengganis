@@ -126,6 +126,10 @@ export default function ManageAffiliates() {
                 {pendingWithdrawals.map((w) => {
                   const affName = w.affiliates?.name || 'Unknown';
                   const affPhone = w.affiliates?.phone || '-';
+                  const cleanedPhone = affPhone.replace(/[^0-9]/g, '').replace(/^0/, '62');
+                  const waClarifyText = encodeURIComponent(
+                    `Halo *${affName}*,\n\nKami dari tim admin *Dawet Rengganis* ingin mengonfirmasi detail tujuan penarikan komisi Anda sebesar *Rp ${Number(w.amount).toLocaleString('id-ID')}* via *${String(w.payment_method).toUpperCase()}* (${w.account_details}).\n\nApakah data tujuan transfer ini sudah sesuai? Terima kasih! 🌿`
+                  );
                   return (
                     <div key={w.id} className="bg-gray-50 rounded-2xl p-5 border border-gray-150/20 flex flex-col justify-between space-y-4">
                       <div>
@@ -133,7 +137,19 @@ export default function ManageAffiliates() {
                           <div>
                             <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Mitra Afiliasi</span>
                             <span className="font-bold text-gray-800 text-sm block mt-0.5">{affName}</span>
-                            <span className="text-xs text-gray-500 font-light block">{affPhone}</span>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-xs text-gray-500 font-light">{affPhone}</span>
+                              {affPhone !== '-' && (
+                                <a
+                                  href={`https://wa.me/${cleanedPhone}?text=${waClarifyText}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold text-[#25D366] hover:text-[#128C7E] transition-all bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100"
+                                >
+                                  💬 Tanya WA
+                                </a>
+                              )}
+                            </div>
                           </div>
                           <span className="text-lg font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</span>
                         </div>
@@ -187,25 +203,54 @@ export default function ManageAffiliates() {
                       <th className="p-4">Detail Tujuan</th>
                       <th className="p-4 text-right">Jumlah</th>
                       <th className="p-4 text-center">Status</th>
+                      <th className="p-4 text-center">Konfirmasi WA</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 text-gray-650">
-                    {processedWithdrawals.map((w, idx) => (
-                      <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="p-4 text-xs font-light text-gray-400">{new Date(w.created_at).toLocaleString('id-ID')}</td>
-                        <td className="p-4 font-bold text-gray-800 text-xs">{w.affiliates?.name || 'Unknown'}</td>
-                        <td className="p-4 font-bold text-xs uppercase text-gray-500">{w.payment_method}</td>
-                        <td className="p-4 text-xs text-gray-600 max-w-xs truncate">{w.account_details}</td>
-                        <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
-                        <td className="p-4 text-center">
-                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                            w.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {w.status === 'approved' ? 'Disetujui' : 'Ditolak'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {processedWithdrawals.map((w, idx) => {
+                      const affName = w.affiliates?.name || 'Unknown';
+                      const affPhone = w.affiliates?.phone || '';
+                      const cleanedPhone = affPhone.replace(/[^0-9]/g, '').replace(/^0/, '62');
+                      
+                      const waNotifyText = w.status === 'approved'
+                        ? encodeURIComponent(
+                            `Halo *${affName}*,\n\nKabar gembira! Pengajuan penarikan komisi Anda sebesar *Rp ${Number(w.amount).toLocaleString('id-ID')}* telah berhasil dicairkan dan ditransfer via *${String(w.payment_method).toUpperCase()}* (${w.account_details}).\n\nSilakan periksa saldo e-wallet / rekening Anda. Terima kasih atas kerja kerasnya mempromosikan Dawet Rengganis! Semangat terus! 🌿✨`
+                          )
+                        : encodeURIComponent(
+                            `Halo *${affName}*,\n\nKami mengonfirmasi bahwa pengajuan penarikan komisi Anda sebesar *Rp ${Number(w.amount).toLocaleString('id-ID')}* ditolak karena informasi tujuan transfer yang kurang valid atau saldo tidak mencukupi.\n\nHarap hubungi kami kembali untuk memperbarui informasi rekening Anda. Terima kasih!`
+                          );
+
+                      return (
+                        <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                          <td className="p-4 text-xs font-light text-gray-400">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                          <td className="p-4 font-bold text-gray-800 text-xs">{affName}</td>
+                          <td className="p-4 font-bold text-xs uppercase text-gray-500">{w.payment_method}</td>
+                          <td className="p-4 text-xs text-gray-600 max-w-xs truncate">{w.account_details}</td>
+                          <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
+                          <td className="p-4 text-center">
+                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              w.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                            }`}>
+                              {w.status === 'approved' ? 'Disetujui' : 'Ditolak'}
+                            </span>
+                          </td>
+                          <td className="p-4 text-center">
+                            {affPhone ? (
+                              <a
+                                href={`https://wa.me/${cleanedPhone}?text=${waNotifyText}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#25D366] hover:bg-[#128C7E] text-white text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95"
+                              >
+                                💬 Kirim WA
+                              </a>
+                            ) : (
+                              <span className="text-gray-300 italic text-xs">No WA kosong</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -45,6 +45,18 @@ export default function AffiliateHeaderStrip({ profile, onLogout }: AffiliateHea
       </div>
 
       <div className="flex flex-wrap items-center gap-3 z-10">
+        <button
+          onClick={() => {
+            const el = document.getElementById('riwayat-ledger-section');
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' });
+            }
+          }}
+          className="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 bg-[#F3C477]/10 hover:bg-[#F3C477]/20 active:scale-[0.98] text-[#04342C] text-xs font-bold px-4 py-3 rounded-xl border border-[#F3C477]/30 transition-all duration-200"
+        >
+          📋 Riwayat Pencairan Dana
+        </button>
+
         <a
           href="https://chat.whatsapp.com/K7lXv2N6Y5oEaDawetRengganis"
           target="_blank"

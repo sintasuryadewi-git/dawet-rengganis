@@ -63,5 +63,6 @@ export interface AffiliateAnalyticsResponse {
   balance: BalanceDetails;
   channels: ChannelStats[];
   selfReportedViews: SelfReportedView[];
+  withdrawals: any[];
   recommendations: Recommendation[];
 }

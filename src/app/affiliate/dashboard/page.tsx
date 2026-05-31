@@ -91,6 +91,16 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
   const [isWdrModalOpen, setIsWdrModalOpen] = useState(false);
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
   const [isViewsModalOpen, setIsViewsModalOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  // Profile edit form inputs
+  const [profilePhone, setProfilePhone] = useState(profile.phone || '');
+  const [profileEmail, setProfileEmail] = useState(profile.email || '');
+  const [profilePlatform, setProfilePlatform] = useState(profile.platform || 'tiktok');
+  const [profileUsername, setProfileUsername] = useState(profile.username || '');
+  const [profileError, setProfileError] = useState('');
+  const [profileSuccess, setProfileSuccess] = useState(false);
+  const [isProfileSubmitting, setIsProfileSubmitting] = useState(false);
 
   // Withdrawal form inputs
   const [wdrAmount, setWdrAmount] = useState('');
@@ -246,6 +256,66 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
     }
   };
 
+  // Submit Profile Updates
+  const handleProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileError('');
+    setProfileSuccess(false);
+    setIsProfileSubmitting(true);
+
+    if (!profilePhone.trim() || !profileEmail.trim()) {
+      setProfileError('Nomor WhatsApp dan Email wajib diisi.');
+      setIsProfileSubmitting(false);
+      return;
+    }
+
+    try {
+      // Find affiliate internal id
+      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+      const profileData = await profileRes.json();
+      if (!profileData.success || !profileData.affiliate) {
+        setProfileError('Gagal mendeteksi ID affiliate.');
+        setIsProfileSubmitting(false);
+        return;
+      }
+
+      const res = await fetch('/api/affiliate/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_profile',
+          affiliateId: profileData.affiliate.id,
+          phone: profilePhone,
+          email: profileEmail,
+          platform: profilePlatform,
+          username: profileUsername,
+        }),
+      });
+
+      const data = await res.json();
+      if (!data.success) {
+        setProfileError(data.error || 'Gagal memperbarui profil.');
+        return;
+      }
+
+      // Update session localStorage for cross-page sync
+      localStorage.setItem('rengganis_my_affiliate', JSON.stringify(data.affiliate));
+      setProfileSuccess(true);
+      
+      await fetchDashboardData();
+
+      setTimeout(() => {
+        setIsProfileModalOpen(false);
+        setProfileSuccess(false);
+        window.location.reload(); // Refresh to ensure changes propagate
+      }, 1500);
+    } catch (err: any) {
+      setProfileError(err.message || 'Terjadi kesalahan sistem.');
+    } finally {
+      setIsProfileSubmitting(false);
+    }
+  };
+
   if (analyticsError) {
     return (
       <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
@@ -317,6 +387,167 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
           {/* Channels CR Performance rankings list (Spans 3 cols) */}
           <div className="lg:col-span-3">
             <ChannelPerformanceList channels={analytics.channels} />
+          </div>
+        </div>
+
+        {/* 4.5. SIMULATION INJECTOR TOOL & WITHDRAWALS LEDGER */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Withdrawals Ledger (Spans 2 cols) */}
+          <div id="riwayat-ledger-section" className="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">📋 Riwayat Pencairan Dana (Withdrawals Ledger)</h3>
+            <div className="overflow-x-auto rounded-2xl border border-gray-100">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
+                    <th className="p-4">Tanggal Pengajuan</th>
+                    <th className="p-4">Metode</th>
+                    <th className="p-4">Tujuan Transfer</th>
+                    <th className="p-4 text-right">Jumlah</th>
+                    <th className="p-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 text-gray-605">
+                  {!analytics.withdrawals || analytics.withdrawals.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-8 text-center text-gray-400 font-light text-xs">Belum ada pengajuan pencairan dana.</td>
+                    </tr>
+                  ) : (
+                    analytics.withdrawals.map((w, idx) => (
+                      <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                        <td className="p-4 text-xs font-light text-gray-500">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                        <td className="p-4 font-bold text-xs uppercase text-gray-700">{w.payment_method}</td>
+                        <td className="p-4 text-xs text-gray-650 font-medium max-w-xs truncate">{w.account_details}</td>
+                        <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
+                        <td className="p-4 text-center">
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            w.status === 'approved' ? 'bg-green-100 text-green-800' :
+                            w.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                            'bg-amber-100 text-amber-800'
+                          }`}>
+                            {w.status === 'approved' ? 'Disetujui' : w.status === 'rejected' ? 'Ditolak' : 'Proses'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Right Sidebar: Profile details & Simulator Stack (Spans 1 col) */}
+          <div className="lg:col-span-1 space-y-6">
+            {/* 1. Profile Details Card */}
+            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4 relative overflow-hidden transition-all duration-300 hover:shadow-md">
+              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#04342C] to-[#03251F]" />
+              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">👤 Profil Afiliasi Anda</h3>
+              
+              <div className="space-y-3.5 text-xs text-gray-650">
+                <div>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Nomor WhatsApp</span>
+                  <span className="font-bold text-gray-800 text-sm block mt-0.5">{profile.phone || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Alamat Email</span>
+                  <span className="font-bold text-gray-850 text-xs block mt-0.5 truncate">{profile.email || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Platform Utama Promosi</span>
+                  <span className="font-bold text-gray-800 text-sm block mt-0.5 uppercase">
+                    {profile.platform ? (
+                      profile.platform === 'tiktok' ? '🎵 TikTok' :
+                      profile.platform === 'instagram' ? '📸 Instagram' :
+                      profile.platform === 'shopee' ? '🛍️ Shopee' :
+                      '📺 YouTube'
+                    ) : 'Belum Diset'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Username Media Sosial</span>
+                  <span className="font-mono text-xs text-gray-700 bg-gray-50 px-2 py-1 rounded border inline-block mt-0.5 select-all font-bold">
+                    {profile.username || '-'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  onClick={() => setIsProfileModalOpen(true)}
+                  className="w-full py-2.5 bg-[#04342C] hover:bg-[#03251F] text-[#F3C477] font-bold text-xs rounded-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  ✏️ Edit Data Profil
+                </button>
+              </div>
+            </div>
+
+            {/* 2. Simulation Tool */}
+            <div className="bg-white rounded-3xl p-6 border border-[#F3C477]/30 shadow-sm space-y-4 relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 to-[#F3C477]" />
+              <h3 className="text-sm font-bold text-amber-800 uppercase tracking-wider block border-b pb-2">🛠️ Simulator Komisi Afiliasi</h3>
+              <p className="text-xs text-gray-500 font-light leading-relaxed">
+                Gunakan tombol di bawah untuk menyimulasikan komisi masuk ke dompet Anda untuk pengujian penarikan saldo.
+              </p>
+              <div className="space-y-3 pt-2">
+                <button
+                  onClick={async () => {
+                    try {
+                      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+                      const profileData = await profileRes.json();
+                      if (profileData.success && profileData.affiliate) {
+                        const res = await fetch('/api/affiliate/manage', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'simulate_commission',
+                            affiliateId: profileData.affiliate.id,
+                            amount: 15000 // 10 cups * 1500 Rp
+                          })
+                        });
+                        const rData = await res.json();
+                        if (rData.success) {
+                          alert('🟢 Simulasi Berhasil: Komisi Rp 15.000 (10 cup) ditambahkan ke dompet Anda!');
+                          await fetchDashboardData();
+                        }
+                      }
+                    } catch (e) {
+                      alert('🔴 Gagal menyimulasikan komisi.');
+                    }
+                  }}
+                  className="w-full py-3 bg-[#F3C477]/10 hover:bg-[#F3C477]/20 border border-[#F3C477]/40 text-amber-900 font-bold text-xs rounded-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+                >
+                  📥 Simulasikan Komisi +Rp 15.000
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+                      const profileData = await profileRes.json();
+                      if (profileData.success && profileData.affiliate) {
+                        const res = await fetch('/api/affiliate/manage', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'simulate_commission',
+                            affiliateId: profileData.affiliate.id,
+                            amount: 75000 // 50 cups * 1500 Rp
+                          })
+                        });
+                        const rData = await res.json();
+                        if (rData.success) {
+                          alert('🟢 Simulasi Berhasil: Komisi Rp 75.000 (50 cup) ditambahkan ke dompet Anda!');
+                          await fetchDashboardData();
+                        }
+                      }
+                    } catch (e) {
+                      alert('🔴 Gagal menyimulasikan komisi.');
+                    }
+                  }}
+                  className="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 shadow-md shadow-amber-600/10"
+                >
+                  🔥 Simulasikan Komisi +Rp 75.000
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -428,6 +659,87 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
               <div className="pt-2">
                 <Button fullWidth variant="primary" type="submit" disabled={isWdrSubmitting || wdrSuccess}>
                   {isWdrSubmitting ? 'Mengirim Pengajuan...' : 'Ajukan Penarikan Sekarang'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: EDIT PROFILE DETAILS */}
+      {isProfileModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primaryHover/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white max-w-md w-full rounded-2xl shadow-2xl p-6 md:p-8 border border-gray-150 relative overflow-hidden animate-slide-over max-h-[90vh] overflow-y-auto">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-600 via-[#F3C477] to-emerald-700" />
+
+            <div className="flex justify-between items-center mb-5">
+              <h3 className="text-lg font-serif font-bold text-[#04342C]">Edit Profil Afiliasi</h3>
+              <button
+                onClick={() => setIsProfileModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-250 text-gray-500 font-bold flex items-center justify-center transition-colors"
+              >
+                &times;
+              </button>
+            </div>
+
+            {profileError && (
+              <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl mb-4 border border-red-100 font-medium">
+                ⚠️ {profileError}
+              </div>
+            )}
+
+            {profileSuccess && (
+              <div className="bg-green-50 text-green-700 text-xs p-3 rounded-xl mb-4 border border-green-100 text-center animate-bounce">
+                🎉 Profil Berhasil Diperbarui! Memuat ulang...
+              </div>
+            )}
+
+            <form onSubmit={handleProfileSubmit} className="space-y-4">
+              <Input
+                label="Nomor WhatsApp"
+                placeholder="Contoh: 08123456789"
+                required
+                value={profilePhone}
+                onChange={(e) => setProfilePhone(e.target.value)}
+                disabled={isProfileSubmitting || profileSuccess}
+              />
+
+              <Input
+                label="Alamat Email"
+                placeholder="Contoh: budi@gmail.com"
+                required
+                type="email"
+                value={profileEmail}
+                onChange={(e) => setProfileEmail(e.target.value)}
+                disabled={isProfileSubmitting || profileSuccess}
+              />
+
+              <div className="flex flex-col">
+                <label className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">Platform Utama Promosi</label>
+                <select
+                  value={profilePlatform}
+                  onChange={(e) => setProfilePlatform(e.target.value)}
+                  disabled={isProfileSubmitting || profileSuccess}
+                  className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+                >
+                  <option value="tiktok">🎵 TikTok</option>
+                  <option value="instagram">📸 Instagram</option>
+                  <option value="shopee">🛍️ Shopee</option>
+                  <option value="youtube">📺 YouTube</option>
+                </select>
+              </div>
+
+              <Input
+                label="Username Media Sosial"
+                placeholder="Contoh: @budisantoso_official"
+                value={profileUsername}
+                onChange={(e) => setProfileUsername(e.target.value)}
+                disabled={isProfileSubmitting || profileSuccess}
+              />
+
+              <div className="pt-2">
+                <Button fullWidth variant="primary" type="submit" disabled={isProfileSubmitting || profileSuccess}>
+                  {isProfileSubmitting ? 'Menyimpan Perubahan...' : 'Simpan Profil'}
                 </Button>
               </div>
             </form>
