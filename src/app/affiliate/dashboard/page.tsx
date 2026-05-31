@@ -20,6 +20,7 @@ import ActionCardsRow from '@/components/affiliate/ActionCardsRow';
 import { useAffiliateAuth } from '@/lib/hooks/useAffiliateAuth';
 import { AffiliateAnalyticsResponse, AffiliateProfile } from '@/components/affiliate/types';
 import { clearAffiliateSession } from '@/lib/affiliate-auth';
+import { db } from '@/lib/db';
 
 interface EmbeddedLoginPortalProps {
   affCodeInput: string;
@@ -29,14 +30,60 @@ interface EmbeddedLoginPortalProps {
 }
 
 function EmbeddedLoginPortal({ affCodeInput, setAffCodeInput, authError, onSubmit }: EmbeddedLoginPortalProps) {
+  const [branding, setBranding] = useState<any>(null);
+
+  useEffect(() => {
+    setBranding(db.getBranding());
+  }, []);
+
   return (
-    <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 relative">
-      <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
-      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden">
+    <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 relative overflow-hidden">
+      {/* Subtle Batik background pattern */}
+      <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none z-0" />
+      
+      {/* Glowing accents in the background for a premium look */}
+      <div className="absolute top-[-10%] left-[-10%] w-96 h-96 rounded-full bg-[#04342C]/[0.04] blur-[100px] pointer-events-none z-0" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 rounded-full bg-[#F3C477]/[0.05] blur-[100px] pointer-events-none z-0" />
+
+      {/* Huge, faded watermark of the Rengganis logo in the background */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden select-none z-0">
+        {branding?.logoImageUrl ? (
+          <img
+            src={branding.logoImageUrl}
+            alt="Logo Rengganis Watermark"
+            className="w-[120%] h-[120%] max-w-[600px] max-h-[600px] object-contain opacity-[0.03] select-none pointer-events-none filter sepia blur-[1px]"
+          />
+        ) : (
+          <div className="text-[280px] font-serif font-black text-[#04342C]/[0.02] select-none pointer-events-none leading-none">
+            {branding?.logoLetter || 'R'}
+          </div>
+        )}
+      </div>
+
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden z-10">
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#04342C] via-[#F3C477] to-emerald-700" />
 
+        {/* Brand Logo Header Badge */}
+        <div className="flex justify-center mb-5">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFF3D1] via-[#FCE4A6] to-[#F3C477] p-0.5 shadow-md flex items-center justify-center relative overflow-hidden group">
+            <div className="w-full h-full rounded-full bg-[#04342C] flex flex-col items-center justify-center relative p-2 border border-gold/30">
+              {branding?.logoImageUrl ? (
+                <img
+                  src={branding.logoImageUrl}
+                  alt="Logo Rengganis"
+                  className="object-cover w-full h-full rounded-full select-none"
+                />
+              ) : (
+                <span className="text-3xl font-serif font-black text-[#F3C477] tracking-wider select-none">
+                  {branding?.logoLetter || 'R'}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className="text-center mb-8">
-          <span className="font-serif italic text-[#F3C477] text-base">Portal Kemitraan</span>
+          <span className="font-serif italic text-[#F3C477] text-sm">Portal Kemitraan</span>
           <h1 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Dashboard Afiliasi</h1>
           <p className="text-xs text-gray-400 font-light mt-2 leading-relaxed">
             Masukkan kode referral Anda untuk memantau performa, saldo wallet, target komisi, dan mengambil outreach kit promosi.
