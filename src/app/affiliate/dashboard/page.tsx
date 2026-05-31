@@ -9,7 +9,7 @@ import Link from 'next/link';
 import AffiliateHeaderStrip from '@/components/affiliate/AffiliateHeaderStrip';
 import GoalTrackerCard from '@/components/affiliate/GoalTrackerCard';
 import GoalSetupModal from '@/components/affiliate/GoalSetupModal';
-import FunnelCard from '@/components/affiliate/FunnelCard';
+import FunnelCard, { WalletCard } from '@/components/affiliate/FunnelCard';
 import ChannelPerformanceList from '@/components/affiliate/ChannelPerformanceList';
 import LinkGenerator from '@/components/affiliate/LinkGenerator';
 import ViewSelfReportCard from '@/components/affiliate/ViewSelfReportCard';
@@ -361,32 +361,31 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
           </div>
         )}
 
-        {/* 2. Goal Tracker (HERO) — SELALU render */}
+        {/* 2. Smart Link Pelacak & Dompet Mitra (Top Priority Highlight Grid) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <LinkGenerator affiliateCode={profile.code} />
+          <WalletCard balance={analytics.balance} onOpenWithdrawalModal={() => setIsWdrModalOpen(true)} />
+        </div>
+
+        {/* 3. Goal Tracker (HERO) — SELALU render */}
         <GoalTrackerCard goal={analytics.goal} onEdit={() => setIsGoalModalOpen(true)} />
 
-        {/* 3. Funnel — SELALU render */}
-        <FunnelCard
-          funnel={analytics.funnel}
-          balance={analytics.balance}
-          onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
-        />
+        {/* 4. Corong Konversi (Funnel) — SELALU render */}
+        <FunnelCard funnel={analytics.funnel} />
 
-        {/* 4. Link Generator & Media Channels */}
+        {/* 5. Media Channels & Self Reporting */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          {/* Smart Link Generator (Spans 2 cols) */}
-          <div className="lg:col-span-2 space-y-6">
-            <LinkGenerator affiliateCode={profile.code} />
-            
-            {/* View Self-Reporting Card */}
+          {/* Channels CR Performance rankings list (Spans 3 cols) */}
+          <div className="lg:col-span-3">
+            <ChannelPerformanceList channels={analytics.channels} />
+          </div>
+
+          {/* View Self-Reporting Card (Spans 2 cols) */}
+          <div className="lg:col-span-2">
             <ViewSelfReportCard
               history={analytics.selfReportedViews}
               onOpenModal={() => setIsViewsModalOpen(true)}
             />
-          </div>
-
-          {/* Channels CR Performance rankings list (Spans 3 cols) */}
-          <div className="lg:col-span-3">
-            <ChannelPerformanceList channels={analytics.channels} />
           </div>
         </div>
 
@@ -567,6 +566,42 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
             dealsThisMonth={analytics.funnel.totalDeals}
           />
         </div>
+
+        {/* 6. Premium Footer — Deep Green ala Rengganis & Ivory Cream */}
+        <footer className="mt-16 bg-[#04342C] rounded-t-[2rem] p-8 border border-[#F3C477]/10 relative overflow-hidden shadow-xl -mx-4 sm:-mx-6 -mb-20">
+          <div className="absolute inset-0 opacity-[0.02] bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
+          
+          <div className="flex flex-col md:flex-row justify-between items-center gap-6 relative z-10">
+            <div className="text-center md:text-left space-y-2">
+              <span className="font-serif italic text-[#F3C477] text-sm block">Kemitraan Eksklusif</span>
+              <h4 className="text-lg font-serif font-bold text-white">Dawet Rengganis</h4>
+              <p className="text-xs text-gray-300 font-light max-w-sm">
+                Pelopor Dawet Premium dengan 100% Gula Aren Asli & Tanpa Pengawet. Bermitra bersama membangun kesejahteraan.
+              </p>
+            </div>
+            
+            <div className="flex flex-col items-center md:items-end gap-3">
+              <span className="text-xs text-[#F3C477] font-semibold">Butuh bantuan operasional kemitraan?</span>
+              <a
+                href="https://wa.me/628123456789?text=Halo%20Admin%20Rengganis,%20saya%20mitra%20afiliasi%20ingin%20bertanya%20mengenai%20dashboard..."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white border border-white/20 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95"
+              >
+                💬 CS Support Afiliasi WA
+              </a>
+            </div>
+          </div>
+          
+          <div className="border-t border-white/10 mt-8 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[10px] text-gray-400 font-light relative z-10">
+            <span>&copy; {new Date().getFullYear()} Dawet Rengganis. All rights reserved.</span>
+            <div className="flex gap-4">
+              <a href="#" className="hover:text-[#F3C477] transition-all">Syarat & Ketentuan</a>
+              <span className="text-white/10">|</span>
+              <a href="#" className="hover:text-[#F3C477] transition-all">Kebijakan Privasi</a>
+            </div>
+          </div>
+        </footer>
       </div>
 
       {/* MODAL 1: GOAL CONFIGURATION SETUP */}

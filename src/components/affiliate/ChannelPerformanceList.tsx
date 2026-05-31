@@ -8,8 +8,8 @@ interface ChannelPerformanceListProps {
 
 export default function ChannelPerformanceList({ channels }: ChannelPerformanceListProps) {
   return (
-    <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-5 transition-all duration-300 hover:shadow-md">
-      <div className="flex justify-between items-start gap-4 border-b pb-4">
+    <div className="bg-gradient-to-br from-white via-emerald-50/5 to-[#EAF4EE]/20 rounded-3xl p-6 border border-gray-150/50 shadow-sm space-y-5 transition-all duration-300 hover:shadow-md hover:border-primary/10">
+      <div className="flex justify-between items-start gap-4 border-b pb-4 border-[#04342C]/10">
         <div className="space-y-1">
           <span className="text-[10px] font-bold text-primary uppercase tracking-wider block">
             Analisis Saluran
@@ -24,11 +24,11 @@ export default function ChannelPerformanceList({ channels }: ChannelPerformanceL
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-100">
+      <div className="overflow-hidden rounded-2xl border border-gray-150/40">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase tracking-wider border-b border-gray-150">
+              <tr className="bg-[#04342C]/5 text-[#04342C] text-xs font-bold uppercase tracking-wider border-b border-gray-150/50">
                 <th className="p-4 font-semibold">Saluran Promo</th>
                 <th className="p-4 text-center font-semibold">Klik</th>
                 <th className="p-4 text-center font-semibold">Deal</th>
@@ -37,17 +37,17 @@ export default function ChannelPerformanceList({ channels }: ChannelPerformanceL
                 <th className="p-4 text-center font-semibold">Indikator Badge</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 text-gray-600">
+            <tbody className="divide-y divide-gray-150/30 text-gray-600">
               {channels.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs">
+                  <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs bg-white/50">
                     Belum ada riwayat klik link untuk dianalisis.
                   </td>
                 </tr>
               ) : (
                 channels.map((chan, idx) => {
                   return (
-                    <tr key={chan.channel} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={chan.channel} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white/40 even:bg-emerald-50/10">
                       {/* Channel label with ranking */}
                       <td className="p-4 flex items-center gap-3">
                         <div className="w-6 h-6 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center text-xs font-bold font-mono">
