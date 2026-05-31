@@ -112,7 +112,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
 
   const fetchDashboardData = async () => {
     try {
-      const res = await fetch(`/api/affiliate/analytics/${profile.code}`, { cache: 'no-store' });
+      const res = await fetch(`/api/affiliate/analytics/${profile.code}?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setAnalytics(data);
@@ -214,7 +214,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
 
     try {
       // Find affiliate internal id
-      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}&t=${Date.now()}`, { cache: 'no-store' });
       const profileData = await profileRes.json();
       if (!profileData.success || !profileData.affiliate) {
         setWdrError('Gagal mendeteksi ID affiliate.');
@@ -271,7 +271,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
 
     try {
       // Find affiliate internal id
-      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}&t=${Date.now()}`, { cache: 'no-store' });
       const profileData = await profileRes.json();
       if (!profileData.success || !profileData.affiliate) {
         setProfileError('Gagal mendeteksi ID affiliate.');
@@ -491,7 +491,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
                 <button
                   onClick={async () => {
                     try {
-                      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+                      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}&t=${Date.now()}`, { cache: 'no-store' });
                       const profileData = await profileRes.json();
                       if (profileData.success && profileData.affiliate) {
                         const res = await fetch('/api/affiliate/manage', {
@@ -520,7 +520,7 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
                 <button
                   onClick={async () => {
                     try {
-                      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}`);
+                      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${profile.code}&t=${Date.now()}`, { cache: 'no-store' });
                       const profileData = await profileRes.json();
                       if (profileData.success && profileData.affiliate) {
                         const res = await fetch('/api/affiliate/manage', {
@@ -763,7 +763,7 @@ function AffiliateDashboardContent() {
     if (affCodeInput.trim()) {
       const trimmed = affCodeInput.trim().toUpperCase();
       try {
-        const res = await fetch(`/api/affiliate/manage?action=get_by_code&code=${trimmed}`);
+        const res = await fetch(`/api/affiliate/manage?action=get_by_code&code=${trimmed}&t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
         if (data.success && data.affiliate) {
           localStorage.setItem('rengganis_my_affiliate', JSON.stringify(data.affiliate));

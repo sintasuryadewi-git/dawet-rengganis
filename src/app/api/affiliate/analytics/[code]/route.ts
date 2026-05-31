@@ -4,7 +4,7 @@ import { db, supabase } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 
 const COMMISSION_PER_CUP = 1500;
-const BASELINE_CR_FOR_NEW = 0.03;
+const BASELINE_CR_FOR_NEW = 0.20;
 const MIN_CLICKS_FOR_RELIABLE_CR = 30;
 const SETTLEMENT_WINDOW_DAYS = 7;
 
