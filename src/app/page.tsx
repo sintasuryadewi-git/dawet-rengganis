@@ -90,8 +90,37 @@ export default function Home() {
   useEffect(() => {
     const load = async () => {
       try {
-        setHomeLoading(true);
-        // Direct load to guarantee instantaneous performance
+        // Load local cache immediately for instant UI render (0ms response time)
+        if (typeof window !== 'undefined') {
+          const cachedProducts = localStorage.getItem('rengganis_products_v2');
+          const cachedBanners = localStorage.getItem('rengganis_banners');
+          const cachedBranding = localStorage.getItem('rengganis_branding');
+          
+          if (cachedProducts) {
+            try {
+              setProducts(JSON.parse(cachedProducts));
+              setHomeLoading(false); // Disable loading spinner instantly since we have cached products!
+            } catch (e) {
+              setHomeLoading(true);
+            }
+          } else {
+            setHomeLoading(true);
+          }
+          if (cachedBanners) {
+            try {
+              setPromoBanners(JSON.parse(cachedBanners));
+            } catch (e) {}
+          }
+          if (cachedBranding) {
+            try {
+              setBranding(JSON.parse(cachedBranding));
+            } catch (e) {}
+          }
+        } else {
+          setHomeLoading(true);
+        }
+
+        // Fetch fresh data in background from Supabase
         const [allProducts, allBanners] = await Promise.all([
           db.getProducts(),
           db.getPromoBanners()
@@ -319,15 +348,9 @@ export default function Home() {
             <div className="flex justify-between items-center mt-3">
               <Link href="/">
                 <div className="flex items-center gap-2.5 cursor-pointer">
-                  {branding.logoImageUrl ? (
-                    <div className="w-8 h-8 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
-                      <Image src={branding.logoImageUrl} alt="Logo" fill className="object-cover" unoptimized />
-                    </div>
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-primary font-black font-serif shadow shrink-0 text-sm">
-                      {branding.logoLetter}
-                    </div>
-                  )}
+                  <div className="w-8 h-8 rounded-full overflow-hidden relative shadow border border-white/20 shrink-0">
+                    <Image src={branding.logoImageUrl || '/icon.jpg'} alt="Logo" fill className="object-cover" unoptimized />
+                  </div>
                   <span className="font-serif font-black text-base sm:text-xl text-gold tracking-wide">
                     {branding.logoText}
                   </span>
@@ -519,11 +542,7 @@ export default function Home() {
                 <div className="flex items-center gap-4 text-left">
                   {/* Brand Logo Glassmorphism in Welcome Card */}
                   <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden relative border border-white/15 shadow-inner shrink-0 flex items-center justify-center bg-white/15 backdrop-blur-sm">
-                    {branding.logoImageUrl ? (
-                      <Image src={branding.logoImageUrl} alt="Logo Rengganis" fill className="object-cover" unoptimized />
-                    ) : (
-                      <span className="text-white font-black font-serif text-lg sm:text-xl">{branding.logoLetter}</span>
-                    )}
+                    <Image src={branding.logoImageUrl || '/icon.jpg'} alt="Logo Rengganis" fill className="object-cover" unoptimized />
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-gold uppercase tracking-wider block">✦ Selamat Datang</span>
@@ -863,21 +882,15 @@ export default function Home() {
             {/* Column 1: Brand Info */}
             <div className="md:col-span-2 space-y-5">
               <div className="flex items-center gap-3">
-                {branding.logoImageUrl ? (
-                  <div className="w-12 h-12 rounded-full overflow-hidden relative shadow bg-white shrink-0 border border-white/20">
-                    <Image 
-                      src={branding.logoImageUrl} 
-                      alt="Logo" 
-                      fill 
-                      className="object-cover"
-                      unoptimized
-                    />
-                  </div>
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-primary font-bold font-serif shadow text-xl shrink-0">
-                    {branding.logoLetter}
-                  </div>
-                )}
+                <div className="w-12 h-12 rounded-full overflow-hidden relative shadow bg-white shrink-0 border border-white/20">
+                  <Image 
+                    src={branding.logoImageUrl || '/icon.jpg'} 
+                    alt="Logo" 
+                    fill 
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
                 <span className="font-serif font-bold text-2xl md:text-3xl text-white tracking-wide">
                   {branding.logoText}
                 </span>
