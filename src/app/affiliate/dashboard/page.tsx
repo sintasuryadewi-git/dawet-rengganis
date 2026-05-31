@@ -392,38 +392,38 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
         {/* 4.5. SIMULATION INJECTOR TOOL & WITHDRAWALS LEDGER */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Withdrawals Ledger (Spans 2 cols) */}
-          <div id="riwayat-ledger-section" className="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">📋 Riwayat Pencairan Dana (Withdrawals Ledger)</h3>
-            <div className="overflow-x-auto rounded-2xl border border-gray-100">
+          <div id="riwayat-ledger-section" className="lg:col-span-2 bg-gradient-to-br from-white via-emerald-50/5 to-[#EAF4EE]/20 rounded-3xl p-6 border border-gray-150/50 shadow-sm space-y-4 transition-all duration-300 hover:shadow-md hover:border-primary/10">
+            <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2 border-[#04342C]/10">📋 Riwayat Pencairan Dana (Withdrawals Ledger)</h3>
+            <div className="overflow-x-auto rounded-2xl border border-gray-150/40">
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
-                  <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
-                    <th className="p-4">Tanggal Pengajuan</th>
-                    <th className="p-4">ID Pencairan</th>
-                    <th className="p-4">Metode</th>
-                    <th className="p-4">Tujuan Transfer</th>
-                    <th className="p-4 text-right">Jumlah</th>
-                    <th className="p-4 text-center">Status</th>
+                  <tr className="bg-[#04342C] text-white border-b border-[#04342C]/20">
+                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tanggal Pengajuan</th>
+                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">ID Pencairan</th>
+                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Metode</th>
+                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tujuan Transfer</th>
+                    <th className="p-4 text-right text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Jumlah</th>
+                    <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 text-gray-605">
+                <tbody className="divide-y divide-gray-150/30 text-gray-650">
                   {!analytics.withdrawals || analytics.withdrawals.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs">Belum ada pengajuan pencairan dana.</td>
+                      <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs bg-white/50">Belum ada pengajuan pencairan dana.</td>
                     </tr>
                   ) : (
                     analytics.withdrawals.map((w, idx) => (
-                      <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="p-4 text-xs font-light text-gray-500">{new Date(w.created_at).toLocaleString('id-ID')}</td>
-                        <td className="p-4 text-[10px] font-mono select-all text-gray-500 max-w-[120px] truncate" title={w.id}>{w.id}</td>
-                        <td className="p-4 font-bold text-xs uppercase text-gray-700">{w.payment_method}</td>
-                        <td className="p-4 text-xs text-gray-650 font-medium max-w-xs truncate">{w.account_details}</td>
-                        <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
+                      <tr key={idx} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white even:bg-[#FEF8EC] border-b border-gray-150/40">
+                        <td className="p-4 text-sm font-medium text-gray-700">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                        <td className="p-4 text-[11px] font-mono select-all text-gray-500 font-semibold max-w-[120px] truncate" title={w.id}>{w.id}</td>
+                        <td className="p-4 font-bold text-sm uppercase text-gray-700">{w.payment_method}</td>
+                        <td className="p-4 text-sm text-gray-800 font-semibold max-w-xs truncate">{w.account_details}</td>
+                        <td className="p-4 text-right font-mono font-bold text-[#04342C] text-sm">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
                         <td className="p-4 text-center">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            w.status === 'approved' ? 'bg-green-100 text-green-800' :
-                            w.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-amber-100 text-amber-800'
+                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                            w.status === 'approved' ? 'bg-green-50 text-green-800 border-green-200' :
+                            w.status === 'rejected' ? 'bg-red-50 text-red-800 border-red-200' :
+                            'bg-amber-50 text-amber-800 border-amber-200'
                           }`}>
                             {w.status === 'approved' ? 'Disetujui' : w.status === 'rejected' ? 'Ditolak' : 'Proses'}
                           </span>
