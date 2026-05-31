@@ -28,16 +28,16 @@ export default function ChannelPerformanceList({ channels }: ChannelPerformanceL
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-[#04342C]/5 text-[#04342C] text-xs font-bold uppercase tracking-wider border-b border-gray-150/50">
-                <th className="p-4 font-semibold">Saluran Promo</th>
-                <th className="p-4 text-center font-semibold">Klik</th>
-                <th className="p-4 text-center font-semibold">Deal</th>
-                <th className="p-4 text-center font-semibold">Komisi</th>
-                <th className="p-4 text-center font-semibold">CR %</th>
-                <th className="p-4 text-center font-semibold">Indikator Badge</th>
+              <tr className="bg-[#04342C] text-white border-b border-[#04342C]/20">
+                <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Saluran Promo</th>
+                <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Klik</th>
+                <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Deal</th>
+                <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Komisi</th>
+                <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">CR %</th>
+                <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Indikator Badge</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-150/30 text-gray-600">
+            <tbody className="divide-y divide-gray-150/30 text-gray-650">
               {channels.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs bg-white/50">
@@ -47,63 +47,63 @@ export default function ChannelPerformanceList({ channels }: ChannelPerformanceL
               ) : (
                 channels.map((chan, idx) => {
                   return (
-                    <tr key={chan.channel} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white/40 even:bg-emerald-50/10">
+                    <tr key={chan.channel} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white even:bg-[#FEF8EC] border-b border-gray-150/40">
                       {/* Channel label with ranking */}
                       <td className="p-4 flex items-center gap-3">
-                        <div className="w-6 h-6 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center text-xs font-bold font-mono">
+                        <div className="w-7 h-7 rounded-lg bg-[#04342C]/10 text-[#04342C] flex items-center justify-center text-sm font-bold font-mono">
                           {idx + 1}
                         </div>
-                        <div className="space-y-0.5">
-                          <span className="font-bold text-gray-800 text-xs">
+                        <div className="space-y-1">
+                          <span className="font-bold text-gray-900 text-sm block">
                             {chan.label}
                           </span>
-                          <span className="text-[9px] text-gray-400 block font-light capitalize">
+                          <span className="text-[10px] text-gray-450 block font-light capitalize">
                             Ref: {chan.channel}
                           </span>
                         </div>
                       </td>
 
                       {/* Clicks */}
-                      <td className="p-4 text-center font-mono font-semibold text-gray-700 text-xs">
+                      <td className="p-4 text-center font-mono font-bold text-gray-800 text-sm">
                         {chan.clicks.toLocaleString('id-ID')}
                       </td>
 
                       {/* Deals */}
-                      <td className="p-4 text-center font-mono font-semibold text-[#04342C] text-xs">
+                      <td className="p-4 text-center font-mono font-bold text-[#04342C] text-sm">
                         {chan.deals}
                       </td>
 
                       {/* Commissions */}
-                      <td className="p-4 text-center font-mono font-bold text-emerald-700 text-xs">
+                      <td className="p-4 text-center font-mono font-bold text-emerald-800 text-sm">
                         Rp {chan.commission.toLocaleString('id-ID')}
                       </td>
 
                       {/* Conversion Rate */}
-                      <td className="p-4 text-center font-mono font-bold text-primary text-xs">
+                      <td className="p-4 text-center font-mono font-bold text-primary text-sm">
                         {chan.crPercent}%
                       </td>
 
                       {/* Actionable Indicators / Badges */}
                       <td className="p-4 text-center">
                         {chan.badge === 'top' && (
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-[#F3C477]/10 text-amber-800 border border-[#F3C477]/30 px-2 py-0.5 rounded-full uppercase tracking-wide">
-                            <Award className="w-3 h-3 text-[#F3C477]" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#F3C477]/25 text-amber-900 border border-[#F3C477]/45 px-2.5 py-0.5 rounded-full uppercase tracking-wide">
+                            <Award className="w-3.5 h-3.5 text-[#A37E2C]" />
                             Top Channel
                           </span>
                         )}
                         {chan.badge === 'needs_evaluation' && (
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-rose-50 text-rose-700 border border-rose-100 px-2 py-0.5 rounded-full uppercase tracking-wide">
-                            <AlertCircle className="w-3 h-3 text-rose-500" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded-full uppercase tracking-wide">
+                            <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
                             Butuh Evaluasi
                           </span>
                         )}
                         {chan.badge === 'high_volume' && (
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-full uppercase tracking-wide">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded-full uppercase tracking-wide">
                             High Traffic
                           </span>
                         )}
                         {!chan.badge && (
-                          <span className="text-[10px] text-gray-400 font-light">
+                          <span className="text-xs text-gray-500 font-light">
                             Stabil
                           </span>
                         )}
