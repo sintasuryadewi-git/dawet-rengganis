@@ -250,7 +250,7 @@ export default function ManageAffiliates() {
                             <div className="flex gap-1.5 flex-wrap">
                               {aff.platform.split(', ').map((p: string) => (
                                 <span key={p} className="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100 uppercase">
-                                  {p === 'tiktok' ? '🎵 TikTok' : p === 'instagram' ? '📸 IG' : p === 'shopee' ? '🛍️ Shopee' : '💬 Grup WA'}
+                                  {p === 'tiktok' ? '🎵 TikTok' : p === 'instagram' ? '📸 IG' : p === 'shopee' ? '🛍️ Shopee' : '📺 YT Shorts'}
                                 </span>
                               ))}
                             </div>

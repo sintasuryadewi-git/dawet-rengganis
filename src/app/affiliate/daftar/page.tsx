@@ -19,7 +19,7 @@ function RegisterAffiliateForm() {
     tiktok: '',
     instagram: '',
     shopee: '',
-    whatsapp: ''
+    youtube: ''
   });
   
   const [isLoading, setIsLoading] = useState(false);
@@ -90,7 +90,7 @@ function RegisterAffiliateForm() {
     for (const platform of selectedPlatforms) {
       const u = platformUsernames[platform]?.trim();
       if (!u) {
-        const platLabel = platform === 'tiktok' ? 'TikTok' : platform === 'instagram' ? 'Instagram' : platform === 'shopee' ? 'Shopee' : 'Grup WA';
+        const platLabel = platform === 'tiktok' ? 'TikTok' : platform === 'instagram' ? 'Instagram' : platform === 'shopee' ? 'Shopee' : 'Youtube Shorts';
         setError(`Harap isi nama akun / tautan untuk platform ${platLabel} Anda.`);
         setIsLoading(false);
         return;
@@ -100,7 +100,7 @@ function RegisterAffiliateForm() {
     // Prepare platform and usernames payload
     const selectedPlatformsString = selectedPlatforms.join(', ');
     const usernamesString = selectedPlatforms.map(p => {
-      const platLabel = p === 'tiktok' ? 'TikTok' : p === 'instagram' ? 'Instagram' : p === 'shopee' ? 'Shopee' : 'Grup WA';
+      const platLabel = p === 'tiktok' ? 'TikTok' : p === 'instagram' ? 'Instagram' : p === 'shopee' ? 'Shopee' : 'Youtube Shorts';
       return `${platLabel}: ${platformUsernames[p].trim()}`;
     }).join(' | ');
 
@@ -221,12 +221,6 @@ function RegisterAffiliateForm() {
           priority 
           unoptimized 
         />
-        {/* Absolute spec label */}
-        <div className="absolute inset-0 bg-black/15 hover:bg-black/0 transition-colors flex items-end p-4">
-          <span className="text-[10px] text-white/70 bg-black/50 px-2 py-1 rounded font-mono border border-white/10">
-            Slot Banner Header: 1920x640 px (Rasio 3:1)
-          </span>
-        </div>
       </div>
 
       {/* 2. BODY CONTENT SECTION - Larger & Ultra Clean Typography */}
@@ -510,16 +504,16 @@ function RegisterAffiliateForm() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => togglePlatform('whatsapp')}
+                  onClick={() => togglePlatform('youtube')}
                   className={`border rounded-xl p-2.5 text-center cursor-pointer text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
-                    selectedPlatforms.includes('whatsapp') 
+                    selectedPlatforms.includes('youtube') 
                       ? 'border-2 border-gold bg-gold text-[#04342C] font-bold shadow-md' 
                       : 'border-white/20 bg-white/5 text-[#9FD4BC] hover:bg-white/10 font-light'
                   }`}
                   disabled={isLoading}
                 >
-                  <span className="text-lg">💬</span>
-                  <span>Grup WA</span>
+                  <span className="text-lg">📺</span>
+                  <span>YT Shorts</span>
                 </button>
               </div>
             </div>
@@ -534,15 +528,15 @@ function RegisterAffiliateForm() {
                 const isTiktok = platform === 'tiktok';
                 const isInstagram = platform === 'instagram';
                 const isShopee = platform === 'shopee';
-                const label = isTiktok ? 'Tiktok' : isInstagram ? 'Instagram' : isShopee ? 'Shopee' : 'Grup WA';
-                const emoji = isTiktok ? '🎵' : isInstagram ? '📸' : isShopee ? '🛍️' : '💬';
+                const label = isTiktok ? 'Tiktok' : isInstagram ? 'Instagram' : isShopee ? 'Shopee' : 'Youtube Shorts';
+                const emoji = isTiktok ? '🎵' : isInstagram ? '📸' : isShopee ? '🛍️' : '📺';
                 const placeholder = isTiktok 
                   ? 'Contoh: @username_tiktok...' 
                   : isInstagram 
                   ? 'Contoh: instagram.com/username...' 
                   : isShopee 
                   ? 'Contoh: shopee.co.id/nama_toko...' 
-                  : 'Contoh: Nama grup atau perkiraan jumlah anggota grup WA...';
+                  : 'Contoh: youtube.com/@nama_channel_anda...';
 
                 return (
                   <div key={platform} className="flex flex-col space-y-1.5 animate-in slide-in-from-top-2 duration-200">
