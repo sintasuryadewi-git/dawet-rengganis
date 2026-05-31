@@ -370,10 +370,13 @@ function AffiliateDashboardContent() {
 
         {/* QUICK SHORTCUTS ACTION CARDS */}
         <div className="border-t border-gray-150/65 pt-6 mt-6">
-          <ActionCardsRow
-            onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
-            isWithdrawDisabled={analytics ? analytics.balance.availableWithdrawal < 25000 : true}
-          />
+          {analytics && (
+            <ActionCardsRow
+              onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
+              balance={analytics.balance}
+              dealsThisMonth={analytics.funnel.totalDeals}
+            />
+          )}
         </div>
       </div>
 
