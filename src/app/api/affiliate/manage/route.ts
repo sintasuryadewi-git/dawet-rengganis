@@ -11,7 +11,7 @@ export async function POST(request: Request) {
       if (!name || !phone || !email) {
         return NextResponse.json({ success: false, error: 'Nama, WhatsApp, dan Email wajib diisi.' }, { status: 400 });
       }
-      const newAff = await db.registerAffiliate(name, phone, email, memberId);
+      const newAff = await db.registerAffiliate(name, phone, email, memberId, body.platform, body.username);
       return NextResponse.json({ success: true, affiliate: newAff });
     }
 

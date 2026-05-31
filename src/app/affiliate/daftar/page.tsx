@@ -15,7 +15,12 @@ function RegisterAffiliateForm() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['tiktok']);
-  const [socialUsernames, setSocialUsernames] = useState('');
+  const [platformUsernames, setPlatformUsernames] = useState<Record<string, string>>({
+    tiktok: '',
+    instagram: '',
+    shopee: '',
+    whatsapp: ''
+  });
   
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -80,11 +85,24 @@ function RegisterAffiliateForm() {
       setIsLoading(false);
       return;
     }
-    if (!socialUsernames.trim()) {
-      setError('Harap isi Nama Username / Link Akun Media Sosial Anda.');
-      setIsLoading(false);
-      return;
+
+    // Dynamic Username validations per platform
+    for (const platform of selectedPlatforms) {
+      const u = platformUsernames[platform]?.trim();
+      if (!u) {
+        const platLabel = platform === 'tiktok' ? 'TikTok' : platform === 'instagram' ? 'Instagram' : platform === 'shopee' ? 'Shopee' : 'Grup WA';
+        setError(`Harap isi nama akun / tautan untuk platform ${platLabel} Anda.`);
+        setIsLoading(false);
+        return;
+      }
     }
+
+    // Prepare platform and usernames payload
+    const selectedPlatformsString = selectedPlatforms.join(', ');
+    const usernamesString = selectedPlatforms.map(p => {
+      const platLabel = p === 'tiktok' ? 'TikTok' : p === 'instagram' ? 'Instagram' : p === 'shopee' ? 'Shopee' : 'Grup WA';
+      return `${platLabel}: ${platformUsernames[p].trim()}`;
+    }).join(' | ');
 
     try {
       const res = await fetch('/api/affiliate/manage', {
@@ -95,8 +113,8 @@ function RegisterAffiliateForm() {
           name: name.trim(),
           phone: phone.trim(),
           email: email.trim(),
-          platform: selectedPlatforms.join(', '), // Saved as string metadata
-          username: socialUsernames.trim()
+          platform: selectedPlatformsString, // Saved as string metadata
+          username: usernamesString
         })
       });
 
@@ -506,20 +524,50 @@ function RegisterAffiliateForm() {
               </div>
             </div>
 
-            {/* Social Username / Link Profil Input (Required if platform selected) */}
-            <div className="flex flex-col space-y-1.5">
-              <label className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider">
-                Username / Link Akun Media Sosial Anda <span className="text-red-400">*</span>
-              </label>
-              <input 
-                type="text"
-                required
-                placeholder="Contoh: @username_tiktok, instagram.com/nama_anda" 
-                value={socialUsernames} 
-                onChange={(e) => setSocialUsernames(e.target.value)} 
-                disabled={isLoading}
-                className="w-full bg-white/10 border border-white/20 focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold rounded-xl px-4 py-3 text-sm text-white placeholder-white/40 transition-colors"
-              />
+            {/* Social Username / Link Profil Inputs (Rendered dynamically based on selected platforms) */}
+            <div className="space-y-3.5 border-t border-white/10 pt-4">
+              <span className="text-xs font-bold text-[#F5E6C8] uppercase tracking-wider block">
+                Detail Akun Media Sosial / Platform <span className="text-red-400">*</span>
+              </span>
+              
+              {selectedPlatforms.map((platform) => {
+                const isTiktok = platform === 'tiktok';
+                const isInstagram = platform === 'instagram';
+                const isShopee = platform === 'shopee';
+                const label = isTiktok ? 'Tiktok' : isInstagram ? 'Instagram' : isShopee ? 'Shopee' : 'Grup WA';
+                const emoji = isTiktok ? '🎵' : isInstagram ? '📸' : isShopee ? '🛍️' : '💬';
+                const placeholder = isTiktok 
+                  ? 'Contoh: @username_tiktok...' 
+                  : isInstagram 
+                  ? 'Contoh: instagram.com/username...' 
+                  : isShopee 
+                  ? 'Contoh: shopee.co.id/nama_toko...' 
+                  : 'Contoh: Nama grup atau perkiraan jumlah anggota grup WA...';
+
+                return (
+                  <div key={platform} className="flex flex-col space-y-1.5 animate-in slide-in-from-top-2 duration-200">
+                    <label className="text-xs font-semibold text-[#9FD4BC] flex items-center gap-1.5">
+                      <span>{emoji}</span>
+                      <span>Username / Link Akun {label}</span>
+                      <span className="text-red-400">*</span>
+                    </label>
+                    <input 
+                      type="text"
+                      required
+                      placeholder={placeholder} 
+                      value={platformUsernames[platform] || ''} 
+                      onChange={(e) => {
+                        setPlatformUsernames({
+                          ...platformUsernames,
+                          [platform]: e.target.value
+                        });
+                      }}
+                      disabled={isLoading}
+                      className="w-full bg-white/10 border border-white/20 focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold rounded-xl px-4 py-3 text-sm text-white placeholder-white/40 transition-colors"
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             <div className="pt-3">

@@ -228,6 +228,7 @@ export default function ManageAffiliates() {
                     <th className="p-4">Tanggal Daftar</th>
                     <th className="p-4">Nama Lengkap</th>
                     <th className="p-4">Kontak Agen</th>
+                    <th className="p-4">Sosial Media & Platform</th>
                     <th className="p-4 text-center">Kode Referral</th>
                     <th className="p-4 text-center">Kode Kupon</th>
                     <th className="p-4 text-right">Saldo Dompet</th>
@@ -242,6 +243,24 @@ export default function ManageAffiliates() {
                       <td className="p-4 text-xs">
                         <div className="font-semibold text-gray-700">{aff.phone}</div>
                         <div className="text-gray-400 font-light">{aff.email}</div>
+                      </td>
+                      <td className="p-4 text-xs">
+                        {aff.platform ? (
+                          <div className="space-y-1">
+                            <div className="flex gap-1.5 flex-wrap">
+                              {aff.platform.split(', ').map((p: string) => (
+                                <span key={p} className="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100 uppercase">
+                                  {p === 'tiktok' ? '🎵 TikTok' : p === 'instagram' ? '📸 IG' : p === 'shopee' ? '🛍️ Shopee' : '💬 Grup WA'}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="text-[10px] text-gray-500 font-mono select-all bg-gray-50 p-1.5 rounded-lg border leading-normal break-all">
+                              {aff.username || '-'}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-gray-300 font-light italic">Belum diset</span>
+                        )}
                       </td>
                       <td className="p-4 text-center font-mono font-bold text-primary">{aff.code}</td>
                       <td className="p-4 text-center font-mono font-bold text-goldHover">{aff.coupon_code}</td>

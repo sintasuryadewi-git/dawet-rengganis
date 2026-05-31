@@ -1664,7 +1664,7 @@ export const db = {
     return getStorage<any[]>('rengganis_affiliates', []);
   },
 
-  async registerAffiliate(name: string, phone: string, email: string, memberId?: string): Promise<any> {
+  async registerAffiliate(name: string, phone: string, email: string, memberId?: string, platform?: string, username?: string): Promise<any> {
     const code = name.split(' ')[0].toUpperCase() + Math.floor(100 + Math.random() * 900);
     const couponCode = 'DAWET' + name.split(' ')[0].toUpperCase();
     const newAff = {
@@ -1677,6 +1677,8 @@ export const db = {
       coupon_code: couponCode,
       status: 'active',
       wallet_balance: 0.00,
+      platform: platform || '',
+      username: username || '',
       created_at: new Date().toISOString()
     };
 
@@ -1691,7 +1693,9 @@ export const db = {
           code,
           coupon_code: couponCode,
           status: 'active',
-          wallet_balance: 0.00
+          wallet_balance: 0.00,
+          platform: platform || '',
+          username: username || ''
         })
         .select()
         .single();
