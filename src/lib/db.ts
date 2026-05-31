@@ -406,6 +406,9 @@ const setStorage = <T>(key: string, value: T): void => {
 };
 
 export const db = {
+  hasSupabase() {
+    return hasSupabase();
+  },
   // Products
   async getProducts(): Promise<Product[]> {
     if (hasSupabase()) {
