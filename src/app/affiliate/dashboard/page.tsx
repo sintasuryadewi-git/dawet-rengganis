@@ -5,22 +5,39 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Link from 'next/link';
 
+// Component imports
+import AffiliateHeaderStrip from '@/components/affiliate/AffiliateHeaderStrip';
+import GoalTrackerCard from '@/components/affiliate/GoalTrackerCard';
+import GoalSetupModal from '@/components/affiliate/GoalSetupModal';
+import FunnelCard from '@/components/affiliate/FunnelCard';
+import ChannelPerformanceList from '@/components/affiliate/ChannelPerformanceList';
+import LinkGenerator from '@/components/affiliate/LinkGenerator';
+import ViewSelfReportCard from '@/components/affiliate/ViewSelfReportCard';
+import ViewInputModal from '@/components/affiliate/ViewInputModal';
+import ActionCardsRow from '@/components/affiliate/ActionCardsRow';
+
+// TypeScript Types
+import { AffiliateAnalyticsResponse } from '@/components/affiliate/types';
+
 function AffiliateDashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  
-  // Auth state
-  const [affCode, setAffCode] = useState('');
+
+  // Auth states
+  const [affCodeInput, setAffCodeInput] = useState('');
   const [affiliate, setAffiliate] = useState<any | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState('');
-  
-  // Analytics & Ledger states
-  const [analytics, setAnalytics] = useState<any[]>([]);
-  const [withdrawals, setWithdrawals] = useState<any[]>([]);
-  
-  // Withdrawal Form states
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Core Data Aggregations state
+  const [analytics, setAnalytics] = useState<AffiliateAnalyticsResponse | null>(null);
+
+  // Modals state
   const [isWdrModalOpen, setIsWdrModalOpen] = useState(false);
+  const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
+  const [isViewsModalOpen, setIsViewsModalOpen] = useState(false);
+
+  // Withdrawal form inputs
   const [wdrAmount, setWdrAmount] = useState('');
   const [wdrMethod, setWdrMethod] = useState('gopay');
   const [wdrDetails, setWdrDetails] = useState('');
@@ -28,17 +45,10 @@ function AffiliateDashboardContent() {
   const [wdrSuccess, setWdrSuccess] = useState(false);
   const [isWdrSubmitting, setIsWdrSubmitting] = useState(false);
 
-  // Link generator states
-  const [selectedChannel, setSelectedChannel] = useState('whatsapp');
-  const [generatedLink, setGeneratedLink] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [kitCopiedIndex, setKitCopiedIndex] = useState<number | null>(null);
-
-  // Authentication & Initial Load
+  // Authentication & Session loader
   useEffect(() => {
     let code = searchParams.get('code') || '';
-    
-    // Check localStorage if no code in URL
+
     if (!code && typeof window !== 'undefined') {
       const stored = localStorage.getItem('rengganis_my_affiliate');
       if (stored) {
@@ -46,60 +56,50 @@ function AffiliateDashboardContent() {
           const parsed = JSON.parse(stored);
           code = parsed.code || '';
         } catch (e) {
-          // invalid storage
+          // ignore
         }
       }
     }
 
     if (code) {
-      setAffCode(code.toUpperCase());
-      fetchAffiliateData(code.toUpperCase());
+      setAffCodeInput(code.toUpperCase());
+      fetchDashboardData(code.toUpperCase());
     } else {
       setIsLoading(false);
     }
   }, [searchParams]);
 
-  // Regenerate affiliate link when channel or affiliate code changes
-  useEffect(() => {
-    if (affiliate) {
-      const domain = typeof window !== 'undefined' ? window.location.origin : 'https://dawet-rengganis.id';
-      setGeneratedLink(`${domain}/api/affiliate/track?aff=${affiliate.code}&chan=${selectedChannel}`);
-    }
-  }, [affiliate, selectedChannel]);
-
-  const fetchAffiliateData = async (code: string) => {
+  const fetchDashboardData = async (code: string) => {
     setIsLoading(true);
     setAuthError('');
     try {
-      // 1. Fetch affiliate profile
-      const res = await fetch(`/api/affiliate/manage?action=get_by_code&code=${code}`);
-      const data = await res.json();
-      
-      if (!data.success || !data.affiliate) {
+      // 1. Authenticate & fetch affiliate details
+      const profileRes = await fetch(`/api/affiliate/manage?action=get_by_code&code=${code}`);
+      const profileData = await profileRes.json();
+
+      if (!profileData.success || !profileData.affiliate) {
         setAuthError('Kode Referral tidak valid atau akun dinonaktifkan.');
         setAffiliate(null);
         setIsLoading(false);
         return;
       }
 
-      const aff = data.affiliate;
-      setAffiliate(aff);
-      
-      // Store in localStorage for session persistence
+      const activeProfile = profileData.affiliate;
+      setAffiliate(activeProfile);
+
       if (typeof window !== 'undefined') {
-        localStorage.setItem('rengganis_my_affiliate', JSON.stringify(aff));
+        localStorage.setItem('rengganis_my_affiliate', JSON.stringify(activeProfile));
       }
 
-      // 2. Fetch performance stats & withdrawals ledger
-      const statsRes = await fetch(`/api/affiliate/manage?action=analytics&affiliateId=${aff.id}`);
-      const statsData = await statsRes.json();
-      
-      if (statsData.success) {
-        setAnalytics(statsData.analytics || []);
-        setWithdrawals(statsData.withdrawals || []);
+      // 2. Fetch extensive analytics metrics (funnel, goals, channels, balance)
+      const analyticsRes = await fetch(`/api/affiliate/analytics/${code}`);
+      const analyticsData = await analyticsRes.json();
+
+      if (analyticsData.success) {
+        setAnalytics(analyticsData);
       }
     } catch (err: any) {
-      setAuthError('Terjadi kegagalan koneksi data.');
+      setAuthError('Terjadi kesalahan memuat data analitik.');
     } finally {
       setIsLoading(false);
     }
@@ -107,26 +107,71 @@ function AffiliateDashboardContent() {
 
   const handleManualLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (affCode.trim()) {
-      router.push(`/affiliate/dashboard?code=${affCode.trim().toUpperCase()}`);
-      fetchAffiliateData(affCode.trim().toUpperCase());
+    if (affCodeInput.trim()) {
+      const trimmedCode = affCodeInput.trim().toUpperCase();
+      router.push(`/affiliate/dashboard?code=${trimmedCode}`);
+      fetchDashboardData(trimmedCode);
     }
   };
 
-  const handleCopyLink = () => {
-    if (typeof navigator !== 'undefined') {
-      navigator.clipboard.writeText(generatedLink);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const handleLogout = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('rengganis_my_affiliate');
+    }
+    setAffiliate(null);
+    setAnalytics(null);
+    router.push('/affiliate/dashboard');
+  };
+
+  // Upsert Custom Commission Goal
+  const handleSaveGoal = async (targetAmount: number): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/affiliate/goal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: affiliate.code,
+          targetAmount,
+          year: new Date().getFullYear(),
+          month: new Date().getMonth() + 1,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        // Refresh metrics
+        await fetchDashboardData(affiliate.code);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
     }
   };
 
-  const handleCopyPromoKit = (text: string, index: number) => {
-    if (typeof navigator !== 'undefined') {
-      const finalPromoText = text.replace('[LINK_AFILIASI_KAMU]', generatedLink);
-      navigator.clipboard.writeText(finalPromoText);
-      setKitCopiedIndex(index);
-      setTimeout(() => setKitCopiedIndex(null), 2500);
+  // Submit manual self-reported weekly views count
+  const handleSaveViews = async (channel: string, count: number, startDate: string): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/affiliate/views', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: affiliate.code,
+          channel,
+          viewCount: count,
+          weekStartDate: startDate,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        // Refresh metrics
+        await fetchDashboardData(affiliate.code);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
     }
   };
 
@@ -144,8 +189,10 @@ function AffiliateDashboardContent() {
       return;
     }
 
-    if (amountNum > affiliate.wallet_balance) {
-      setWdrError(`Saldo dompet tidak mencukupi (Saldo saat ini: Rp ${Number(affiliate.wallet_balance).toLocaleString('id-ID')}).`);
+    const availableBalance = analytics ? analytics.balance.availableWithdrawal : Number(affiliate.wallet_balance) || 0;
+
+    if (amountNum > availableBalance) {
+      setWdrError(`Saldo dompet tidak mencukupi (Saldo tersedia: Rp ${availableBalance.toLocaleString('id-ID')}).`);
       setIsWdrSubmitting(false);
       return;
     }
@@ -171,8 +218,8 @@ function AffiliateDashboardContent() {
           affiliateId: affiliate.id,
           amount: amountNum,
           method: wdrMethod,
-          details: wdrDetails
-        })
+          details: wdrDetails,
+        }),
       });
 
       const data = await res.json();
@@ -184,11 +231,10 @@ function AffiliateDashboardContent() {
       setWdrSuccess(true);
       setWdrAmount('');
       setWdrDetails('');
-      
-      // Reload stats
-      fetchAffiliateData(affiliate.code);
-      
-      // Close modal after delay
+
+      // Reload dashboard metrics to reflect change
+      await fetchDashboardData(affiliate.code);
+
       setTimeout(() => {
         setIsWdrModalOpen(false);
         setWdrSuccess(false);
@@ -200,55 +246,31 @@ function AffiliateDashboardContent() {
     }
   };
 
-  // ----------------------------------------------------
-  // PROMO COPYWRITING KIT TEMPLATES
-  // ----------------------------------------------------
-  const PROMO_KITS = [
-    {
-      title: 'Kit 1: Fokus Kesegaran (Cocok untuk Siang Hari)',
-      text: '🌞 Panas Surabaya menyengat banget hari ini! Redakan dahaga kamu pake kesegaran Dawet Rengganis. Cendol pandan suji murni buatan rumah, saus salted caramel lumer, plus kuah creamy yang super segar & halal. \n\n🎉 Gunakan kupon diskon [KODE_KUPON] untuk potongan langsung! \n\n👉 Pesan cepat di sini: [LINK_AFILIASI_KAMU]',
-    },
-    {
-      title: 'Kit 2: Fokus Diskon Kupon (Penawaran Menarik)',
-      text: '🥤 Pengen minum yang manis & segar tapi tetep hemat? Cobain menu favorit Dawet Rengganis Salted Caramel & Taro! Cita rasa premium nusantara harga bersahabat. \n\n🎟️ Klaim diskon khusus dengan memesan lewat link referral di bawah atau masukkan kode kupon "[KODE_KUPON]" saat checkout! \n\n👉 Klik link untuk memesan: [LINK_AFILIASI_KAMU]',
-    },
-    {
-      title: 'Kit 3: Fokus Event / Rombongan (Wedding / Gathering)',
-      text: '✨ Ada rencana acara arisan, wedding, syukuran, atau rapat dinas di Surabaya? Sajikan menu gubukan premium Dawet Rengganis yang pasti disukai semua tamu! Higienis, elegan, dan harga sangat terjangkau. \n\n📞 Konsultasi menu & pemesanan paket rombongan hubungi admin kami melalui web di link berikut: \n\n👉 [LINK_AFILIASI_KAMU]'
-    }
-  ];
-
-  // Calculated totals
-  const totalClicks = analytics.reduce((sum, item) => sum + (item.clicks || 0), 0);
-  const totalConversions = analytics.reduce((sum, item) => sum + (item.conversions || 0), 0);
-  const conversionRate = totalClicks > 0 ? ((totalConversions / totalClicks) * 100).toFixed(1) : '0';
-  const totalEarnings = withdrawals.reduce((sum, item) => sum + (item.status === 'approved' ? Number(item.amount) : 0), 0) + Number(affiliate?.wallet_balance || 0);
-
-  // loading state
+  // Skeleton Loader for premium entry
   if (isLoading && !affiliate) {
     return (
-      <main className="min-h-screen bg-ivory flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 border text-center text-gray-500 font-light shadow-sm">
-          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          Memuat halaman dashboard...
+      <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-gray-500 font-light shadow-sm">
+          <div className="w-12 h-12 border-4 border-[#04342C] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-gray-500 font-light">Memuat portal afiliasi Dawet Rengganis...</p>
         </div>
       </main>
     );
   }
 
-  // Not logged in / code verification form
+  // Not Logged In Portal Form
   if (!affiliate) {
     return (
-      <main className="min-h-screen bg-ivory flex items-center justify-center p-6 relative">
-        <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
-        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-100 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-600 via-gold to-emerald-700"></div>
-          
+      <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 relative">
+        <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-150 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#04342C] via-[#F3C477] to-emerald-700" />
+
           <div className="text-center mb-8">
-            <span className="font-serif italic text-gold text-base">Portal Mitra</span>
-            <h1 className="text-2xl font-serif font-bold text-primaryHover mt-1">Dashboard Afiliasi</h1>
-            <p className="text-xs text-gray-400 font-light mt-2">
-              Masukkan kode referral Anda untuk memantau performa, saldo, dan mengambil outreach kit promosi.
+            <span className="font-serif italic text-[#F3C477] text-base">Portal Kemitraan</span>
+            <h1 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Dashboard Afiliasi</h1>
+            <p className="text-xs text-gray-400 font-light mt-2 leading-relaxed">
+              Masukkan kode referral Anda untuk memantau performa, saldo wallet, target komisi, dan mengambil outreach kit promosi.
             </p>
           </div>
 
@@ -263,11 +285,11 @@ function AffiliateDashboardContent() {
               label="Kode Referral Afiliasi Anda"
               placeholder="Contoh: BUDI723"
               required
-              value={affCode}
-              onChange={(e) => setAffCode(e.target.value.toUpperCase())}
+              value={affCodeInput}
+              onChange={(e) => setAffCodeInput(e.target.value.toUpperCase())}
             />
             <Button fullWidth variant="primary" type="submit">
-              Buka Dashboard
+              Masuk Dashboard
             </Button>
           </form>
 
@@ -282,327 +304,151 @@ function AffiliateDashboardContent() {
     );
   }
 
+  // Loaded Dashboard Screen
   return (
-    <main className="min-h-screen bg-ivory p-4 sm:p-6 pb-20 relative font-sans">
-      <div className="absolute inset-0 opacity-2 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none"></div>
-      
+    <main className="min-h-screen bg-[#FDFBF7] p-4 sm:p-6 pb-20 relative font-sans">
+      <div className="absolute inset-0 opacity-2 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
+
       <div className="max-w-6xl mx-auto space-y-6 relative">
-        
-        {/* Header Widget */}
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-xl shrink-0 font-serif font-bold">
-              {affiliate.name.charAt(0)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-serif font-bold text-primaryHover">{affiliate.name}</h1>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full capitalize">
-                  {affiliate.status}
-                </span>
-              </div>
-              <p className="text-xs text-gray-400 font-light mt-0.5">{affiliate.email} | Code: <span className="font-mono font-bold text-primary">{affiliate.code}</span></p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <a 
-              href="https://chat.whatsapp.com/K7lXv2N6Y5oEaDawetRengganis" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold px-4 py-2.5 rounded-xl border border-emerald-100 transition-colors flex items-center gap-1.5"
-            >
-              💬 Grup Bimbingan WA
-            </a>
-            <button 
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  localStorage.removeItem('rengganis_my_affiliate');
-                }
-                setAffiliate(null);
-                router.push('/affiliate/dashboard');
-              }}
-              className="bg-gray-50 hover:bg-gray-100 text-gray-500 text-xs font-bold px-4 py-2.5 rounded-xl border border-gray-200 transition-colors"
-            >
-              Keluar
-            </button>
-          </div>
-        </div>
+        {/* Header strip */}
+        {analytics && (
+          <AffiliateHeaderStrip profile={analytics.affiliate} onLogout={handleLogout} />
+        )}
 
-        {/* STATS OVERVIEW CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Current Wallet */}
-          <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm relative overflow-hidden flex flex-col justify-between h-36">
-            <div>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Saldo Dompet Saat Ini</span>
-              <span className="text-2xl font-bold text-primary mt-1 block">Rp {Number(affiliate.wallet_balance).toLocaleString('id-ID')}</span>
-            </div>
-            <button 
-              onClick={() => setIsWdrModalOpen(true)}
-              className="w-full py-2 bg-gradient-to-r from-emerald-700 to-emerald-600 hover:from-emerald-800 hover:to-emerald-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
-            >
-              💸 Tarik Saldo Komisi
-            </button>
-          </div>
-
-          {/* Card 2: Total Clicks */}
-          <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between h-36">
-            <div>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Total Kunjungan Link (Klik)</span>
-              <span className="text-2xl font-bold text-gray-800 mt-1 block">{totalClicks.toLocaleString('id-ID')} Klik</span>
-            </div>
-            <span className="text-[10px] text-gray-400 font-light block leading-tight">Tersebar dari link WhatsApp, Instagram, TikTok & Copy-writing.</span>
-          </div>
-
-          {/* Card 3: conversions & CTR */}
-          <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between h-36">
-            <div>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Total Deal (Conversions)</span>
-              <span className="text-2xl font-bold text-goldHover mt-1 block">{totalConversions} Deal</span>
-            </div>
-            <div className="flex justify-between items-center text-[10px] text-gray-400 border-t pt-1.5 border-gray-100">
-              <span>Conversion Rate (CTR):</span>
-              <span className="font-bold text-primary">{conversionRate}%</span>
-            </div>
-          </div>
-
-          {/* Card 4: Total Commission Earned */}
-          <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between h-36">
-            <div>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Total Pendapatan Terakumulasi</span>
-              <span className="text-2xl font-bold text-primaryHover mt-1 block">Rp {totalEarnings.toLocaleString('id-ID')}</span>
-            </div>
-            <span className="text-[10px] text-emerald-600 font-medium block bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-100 text-center">
-              🎉 Hebat! Terus bagikan kesegaran!
-            </span>
-          </div>
-        </div>
-
-        {/* BOTTOM SECTION GRID: Tracking Link + Analytics & Promo kits */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* LEFT SIDE (2 COLS): Link generator & Analytics table */}
-          <div className="lg:col-span-2 space-y-6">
-            
-            {/* Link Generator Widget */}
-            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">🔗 Smart Multi-Channel Link Generator</h3>
-              
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="flex flex-col">
-                    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Pilih Saluran Media Sosial</label>
-                    <select
-                      value={selectedChannel}
-                      onChange={(e) => setSelectedChannel(e.target.value)}
-                      className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="whatsapp">📱 WhatsApp (Status & Chat)</option>
-                      <option value="instagram">📸 Instagram (Story & Bio)</option>
-                      <option value="tiktok">🎵 TikTok (Link Bio / Konten)</option>
-                      <option value="facebook">👥 Facebook (Post & Group)</option>
-                      <option value="other">🌐 Media Lainnya (Blog, Web, DLL)</option>
-                    </select>
-                  </div>
-                  
-                  <div className="flex flex-col justify-end">
-                    <button 
-                      onClick={handleCopyLink}
-                      className={`w-full py-3 ${copied ? 'bg-emerald-600' : 'bg-primary hover:bg-primaryHover'} active:scale-[0.98] text-white font-bold text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-1.5`}
-                    >
-                      {copied ? '✅ Link Berhasil Disalin!' : '📋 Salin Link Referral'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bg-gray-50 rounded-xl p-3.5 border font-mono text-xs text-gray-500 overflow-x-auto select-all break-all whitespace-pre-wrap">
-                  {generatedLink}
-                </div>
-              </div>
-            </div>
-
-            {/* Performance Analytics Channel Table */}
-            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">📊 Analisis Performa Multi-Saluran</h3>
-              
-              <div className="overflow-x-auto rounded-2xl border border-gray-100">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
-                      <th className="p-4">Nama Saluran</th>
-                      <th className="p-4 text-center">Impression (Estimasi)</th>
-                      <th className="p-4 text-center">Kunjungan (Klik)</th>
-                      <th className="p-4 text-center">Konversi (Deal)</th>
-                      <th className="p-4 text-center">Rasio Konversi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 text-gray-650">
-                    {analytics.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="p-8 text-center text-gray-400 font-light text-xs">Belum ada statistik performa terekam.</td>
-                      </tr>
-                    ) : (
-                      analytics.map((item, idx) => {
-                        const rate = item.clicks > 0 ? ((item.conversions / item.clicks) * 100).toFixed(1) : '0';
-                        return (
-                          <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                            <td className="p-4 font-bold text-gray-800 capitalize flex items-center gap-2">
-                              <span>
-                                {item.channel === 'whatsapp' ? '📱' : item.channel === 'instagram' ? '📸' : item.channel === 'tiktok' ? '🎵' : item.channel === 'facebook' ? '👥' : '🌐'}
-                              </span>
-                              {item.channel}
-                            </td>
-                            <td className="p-4 text-center text-gray-500 font-mono">-</td>
-                            <td className="p-4 text-center font-mono font-bold text-gray-700">{item.clicks || 0}</td>
-                            <td className="p-4 text-center font-mono font-bold text-goldHover">{item.conversions || 0}</td>
-                            <td className="p-4 text-center font-mono text-xs font-semibold text-primary">{rate}%</td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Withdrawal Ledger History */}
-            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">📋 Riwayat Pencairan Dana (Withdrawals Ledger)</h3>
-              
-              <div className="overflow-x-auto rounded-2xl border border-gray-100">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
-                      <th className="p-4">Tanggal Pengajuan</th>
-                      <th className="p-4">Metode</th>
-                      <th className="p-4">Tujuan Transfer</th>
-                      <th className="p-4 text-right">Jumlah</th>
-                      <th className="p-4 text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 text-gray-650">
-                    {withdrawals.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="p-8 text-center text-gray-400 font-light text-xs">Belum ada pengajuan pencairan dana.</td>
-                      </tr>
-                    ) : (
-                      withdrawals.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                          <td className="p-4 text-xs font-light text-gray-500">{new Date(item.created_at).toLocaleString('id-ID')}</td>
-                          <td className="p-4 font-bold text-xs uppercase text-gray-700">{item.payment_method}</td>
-                          <td className="p-4 text-xs text-gray-600 font-medium max-w-xs truncate">{item.account_details}</td>
-                          <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(item.amount).toLocaleString('id-ID')}</td>
-                          <td className="p-4 text-center">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              item.status === 'approved' ? 'bg-green-150 text-green-800' :
-                              item.status === 'rejected' ? 'bg-red-150 text-red-800' :
-                              'bg-amber-100 text-amber-800'
-                            }`}>
-                              {item.status === 'approved' ? 'Disetujui' : item.status === 'rejected' ? 'Ditolak' : 'Proses'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-          </div>
-
-          {/* RIGHT SIDE (1 COL): Promotion kits Outreach Kit */}
-          <div className="space-y-6">
-            
-            {/* Outreach Marketing Kit */}
-            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">📋 AI Copywriting Kit Siap Pakai</h3>
-              <p className="text-xs text-gray-400 font-light leading-relaxed">
-                Salin teks di bawah ini ke media sosial Anda. Kode kupon & link referral pelacak otomatis disematkan langsung!
+        {/* Tactical Copywriting Tips & AI Recommendations Row */}
+        {analytics && analytics.recommendations && analytics.recommendations.length > 0 && (
+          <div className="bg-white border border-[#F3C477]/30 rounded-2xl p-4 shadow-sm flex items-start gap-3 relative overflow-hidden transition-all duration-300 hover:shadow-md">
+            <div className="absolute top-0 left-0 bottom-0 w-1 bg-gradient-to-b from-[#F3C477] to-amber-400" />
+            <div className="text-lg">💡</div>
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+                Tips Rekomendasi Afiliasi
+              </span>
+              <p className="text-xs text-gray-600 font-light leading-relaxed">
+                {analytics.recommendations[0].message}
               </p>
-
-              <div className="space-y-5">
-                {PROMO_KITS.map((kit, index) => {
-                  const processedText = kit.text
-                    .replace(/\[KODE_KUPON\]/g, affiliate.coupon_code)
-                    .replace(/\[LINK_AFILIASI_KAMU\]/g, generatedLink);
-
-                  return (
-                    <div key={index} className="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-3">
-                      <h4 className="font-bold text-primary text-xs">{kit.title}</h4>
-                      <div className="bg-white p-3 rounded-xl border border-gray-200 text-xs text-gray-600 select-all font-light whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
-                        {processedText}
-                      </div>
-                      <button
-                        onClick={() => handleCopyPromoKit(kit.text.replace(/\[KODE_KUPON\]/g, affiliate.coupon_code), index)}
-                        className={`w-full py-2 ${kitCopiedIndex === index ? 'bg-emerald-600' : 'bg-gray-100 hover:bg-gray-200'} active:scale-[0.98] ${kitCopiedIndex === index ? 'text-white' : 'text-gray-700'} font-bold text-xs rounded-lg transition-all border border-gray-250/20`}
-                      >
-                        {kitCopiedIndex === index ? '✅ Berhasil Disalin!' : '📋 Salin Outreach Kit ini'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
+          </div>
+        )}
 
+        {/* HERO SECTION: Goal Progress Tracker Card */}
+        {analytics && (
+          <GoalTrackerCard goal={analytics.goal} onEdit={() => setIsGoalModalOpen(true)} />
+        )}
+
+        {/* CORE FUNNELS SECTION: Conversions funnel + Wallet balance block */}
+        {analytics && (
+          <FunnelCard
+            funnel={analytics.funnel}
+            balance={analytics.balance}
+            onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
+          />
+        )}
+
+        {/* LINK GENERATION & MEDIA CHANNELS RANKINGS GRID */}
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          {/* Smart Link Generator (Spans 2 cols) */}
+          <div className="lg:col-span-2 space-y-6">
+            <LinkGenerator affiliateCode={affiliate.code} />
+            
+            {/* View Self-Reporting Card */}
+            {analytics && (
+              <ViewSelfReportCard
+                history={analytics.selfReportedViews}
+                onOpenModal={() => setIsViewsModalOpen(true)}
+              />
+            )}
           </div>
 
+          {/* Channels CR Performance rankings list (Spans 3 cols) */}
+          <div className="lg:col-span-3">
+            {analytics && (
+              <ChannelPerformanceList channels={analytics.channels} />
+            )}
+          </div>
         </div>
 
+        {/* QUICK SHORTCUTS ACTION CARDS */}
+        <div className="border-t border-gray-150/65 pt-6 mt-6">
+          <ActionCardsRow
+            onOpenWithdrawalModal={() => setIsWdrModalOpen(true)}
+            isWithdrawDisabled={analytics ? analytics.balance.availableWithdrawal < 25000 : true}
+          />
+        </div>
       </div>
 
-      {/* WITHDRAWAL DIALOG REQUEST MODAL */}
+      {/* MODAL 1: GOAL CONFIGURATION SETUP */}
+      {analytics && (
+        <GoalSetupModal
+          isOpen={isGoalModalOpen}
+          onClose={() => setIsGoalModalOpen(false)}
+          currentLimit={analytics.goal.targetAmount}
+          onSave={handleSaveGoal}
+        />
+      )}
+
+      {/* MODAL 2: MANUAL WEEKLY VIEWS LOGGING */}
+      <ViewInputModal
+        isOpen={isViewsModalOpen}
+        onClose={() => setIsViewsModalOpen(false)}
+        onSave={handleSaveViews}
+      />
+
+      {/* MODAL 3: WITHDRAWAL REQUEST FORM */}
       {isWdrModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primaryHover/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white max-w-md w-full rounded-3xl shadow-2xl p-6 md:p-8 border border-gray-150 relative overflow-hidden animate-slide-over max-h-[90vh] overflow-y-auto">
-            {/* Decorative top accent */}
-            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-600 via-gold to-emerald-700"></div>
+          <div className="bg-white max-w-md w-full rounded-2xl shadow-2xl p-6 md:p-8 border border-gray-150 relative overflow-hidden animate-slide-over max-h-[90vh] overflow-y-auto">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-600 via-[#F3C477] to-emerald-700" />
 
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-serif font-bold text-primaryHover">Pengajuan Pencairan Saldo</h3>
-              <button 
+            <div className="flex justify-between items-center mb-5">
+              <h3 className="text-lg font-serif font-bold text-[#04342C]">Pengajuan Pencairan Saldo</h3>
+              <button
                 onClick={() => setIsWdrModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 font-bold flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-250 text-gray-500 font-bold flex items-center justify-center transition-colors"
               >
                 &times;
               </button>
             </div>
 
             {wdrError && (
-              <div className="bg-red-50 text-red-700 text-xs p-3.5 rounded-xl mb-5 border border-red-100 font-medium">
+              <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl mb-4 border border-red-100 font-medium">
                 ⚠️ {wdrError}
               </div>
             )}
 
             {wdrSuccess && (
-              <div className="bg-green-50 text-green-700 text-sm p-4 rounded-xl mb-5 border border-green-100 text-center animate-bounce">
+              <div className="bg-green-50 text-green-700 text-xs p-3 rounded-xl mb-4 border border-green-100 text-center animate-bounce">
                 🎉 Pengajuan Berhasil Terkirim! Mohon tunggu verifikasi admin owner.
               </div>
             )}
 
             <form onSubmit={handleWithdrawSubmit} className="space-y-4">
-              
-              <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-100 text-center">
-                <span className="text-[10px] text-emerald-800 font-bold uppercase tracking-wider block">Saldo Tersedia untuk Ditarik</span>
-                <span className="text-lg font-bold text-primary mt-0.5 block">Rp {Number(affiliate.wallet_balance).toLocaleString('id-ID')}</span>
+              <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-100 text-center">
+                <span className="text-[10px] text-emerald-800 font-bold uppercase tracking-wider block">
+                  Saldo Tersedia untuk Ditarik
+                </span>
+                <span className="text-lg font-bold text-[#04342C] mt-0.5 block">
+                  Rp {analytics ? analytics.balance.availableWithdrawal.toLocaleString('id-ID') : '0'}
+                </span>
               </div>
 
-              <Input 
-                label="Jumlah Penarikan (IDR)" 
-                placeholder="Contoh: 50000" 
-                required 
+              <Input
+                label="Jumlah Penarikan (IDR)"
+                placeholder="Contoh: 50000"
+                required
                 type="number"
                 value={wdrAmount}
                 onChange={(e) => setWdrAmount(e.target.value)}
                 disabled={isWdrSubmitting || wdrSuccess}
               />
 
-              <div className="flex flex-col mb-4">
-                <label className="mb-2 text-sm font-medium text-foreground">Metode Pencairan</label>
+              <div className="flex flex-col">
+                <label className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">Metode Pencairan</label>
                 <select
                   value={wdrMethod}
                   onChange={(e) => setWdrMethod(e.target.value)}
                   disabled={isWdrSubmitting || wdrSuccess}
-                  className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm"
+                  className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                 >
                   <option value="gopay">💳 GoPay (E-Wallet)</option>
                   <option value="ovo">💳 OVO (E-Wallet)</option>
@@ -611,8 +457,8 @@ function AffiliateDashboardContent() {
                 </select>
               </div>
 
-              <div className="flex flex-col mb-4">
-                <label className="mb-2 text-sm font-medium text-foreground">Detail Rekening / No E-Wallet</label>
+              <div className="flex flex-col">
+                <label className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">Detail Rekening / No E-Wallet</label>
                 <textarea
                   placeholder={
                     wdrMethod === 'bank_transfer'
@@ -624,7 +470,7 @@ function AffiliateDashboardContent() {
                   value={wdrDetails}
                   onChange={(e) => setWdrDetails(e.target.value)}
                   disabled={isWdrSubmitting || wdrSuccess}
-                  className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm resize-none"
+                  className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none"
                 />
               </div>
 
@@ -633,25 +479,25 @@ function AffiliateDashboardContent() {
                   {isWdrSubmitting ? 'Mengirim Pengajuan...' : 'Ajukan Penarikan Sekarang'}
                 </Button>
               </div>
-
             </form>
           </div>
         </div>
       )}
-
     </main>
   );
 }
 
 export default function AffiliateDashboardPage() {
   return (
-    <Suspense fallback={
-      <main className="min-h-screen bg-ivory flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 border text-center text-gray-500 font-light shadow-sm">
-          Memuat halaman dashboard...
-        </div>
-      </main>
-    }>
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-gray-500 font-light shadow-sm">
+            Memuat halaman dashboard...
+          </div>
+        </main>
+      }
+    >
       <AffiliateDashboardContent />
     </Suspense>
   );

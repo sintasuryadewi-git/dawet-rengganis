@@ -64,6 +64,8 @@ export interface Order {
   couponDiscount?: number;
   shippingDiscountAmount?: number;
   paymentMethod?: 'qris' | 'wallet';
+  affiliateCode?: string;
+  affiliateChannel?: string;
 }
 
 export interface Member {
@@ -719,7 +721,9 @@ export const db = {
           xendit_invoice_id: order.xenditInvoiceId,
           xendit_payment_url: order.xenditPaymentUrl,
           coupon_code: order.couponCode,
-          coupon_discount: order.couponDiscount
+          coupon_discount: order.couponDiscount,
+          affiliate_code: order.affiliateCode || null,
+          affiliate_channel: order.affiliateChannel || null
         })
         .select()
         .single();
@@ -1730,12 +1734,40 @@ export const db = {
     return defaultChannels;
   },
 
-  async trackAffiliateClick(code: string, channel: string): Promise<void> {
+  async trackAffiliateClick(code: string, channel: string, ipHash?: string, userAgent?: string, referrer?: string, sessionId?: string): Promise<void> {
     const affiliate = await this.getAffiliateByCode(code);
     if (!affiliate) return;
 
     if (hasSupabase()) {
-      // Upsert click count into Supabase Storage Analytics table
+      // 1. Deduplication check: verify if there is an active click in the last 1 hour with the same sessionId and affiliate_code
+      if (sessionId) {
+        const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+        const { data: recentClick } = await supabase
+          .from('affiliate_clicks')
+          .select('id')
+          .eq('affiliate_code', code)
+          .eq('session_id', sessionId)
+          .gt('clicked_at', oneHourAgo)
+          .limit(1)
+          .maybeSingle();
+
+        if (recentClick) {
+          // Deduped click: ignore double clicks within 1 hour
+          return;
+        }
+      }
+
+      // 2. Insert row to the newly introduced affiliate_clicks database table
+      await supabase.from('affiliate_clicks').insert({
+        affiliate_code: code,
+        channel,
+        ip_hash: ipHash || null,
+        user_agent: userAgent || null,
+        referrer: referrer || null,
+        session_id: sessionId || null
+      });
+
+      // 3. Keep old affiliate_analytics table backward-compatible count updated
       const { data } = await supabase
         .from('affiliate_analytics')
         .select('*')
@@ -1754,6 +1786,7 @@ export const db = {
           .insert({ affiliate_id: affiliate.id, channel, clicks: 1, impressions: 0, conversions: 0 });
       }
     } else {
+      // Fallback local storage implementation
       const list = getStorage<any[]>('rengganis_affiliate_analytics', []);
       const index = list.findIndex(a => a.affiliate_id === affiliate.id && a.channel === channel);
       if (index !== -1) {
@@ -1762,6 +1795,20 @@ export const db = {
         list.push({ id: 'an-' + Math.random().toString(36).substr(2, 9), affiliate_id: affiliate.id, channel, clicks: 1, impressions: 0, conversions: 0 });
       }
       setStorage('rengganis_affiliate_analytics', list);
+
+      // Local storage mock affiliate_clicks tracker
+      const clicksList = getStorage<any[]>('rengganis_affiliate_clicks', []);
+      clicksList.push({
+        id: 'clk-' + Math.random().toString(36).substr(2, 9),
+        affiliate_code: code,
+        channel,
+        ip_hash: ipHash || '',
+        user_agent: userAgent || '',
+        referrer: referrer || '',
+        session_id: sessionId || '',
+        clicked_at: new Date().toISOString()
+      });
+      setStorage('rengganis_affiliate_clicks', clicksList);
     }
   },
 

@@ -320,6 +320,8 @@ export default function OrderForm() {
         shippingCost: netShipping, subtotal, totalAmount, notes,
         couponCode: appliedCoupon?.code || '', couponDiscount: couponDisc,
         shippingDiscountAmount: shipDisc, paymentMethod: 'wallet', paymentStatus: 'paid',
+        affiliateCode: affiliate?.code || undefined,
+        affiliateChannel: channel || undefined,
         items: cart.map(item => {
           const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
           return {
@@ -354,6 +356,8 @@ export default function OrderForm() {
       shippingCost: netShipping, subtotal, totalAmount, notes,
       couponCode: appliedCoupon?.code || '', couponDiscount: couponDisc,
       shippingDiscountAmount: shipDisc, paymentMethod, paymentStatus: 'pending',
+      affiliateCode: affiliate?.code || undefined,
+      affiliateChannel: channel || undefined,
       items: cart.map(item => {
         const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
         return {
