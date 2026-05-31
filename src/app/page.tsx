@@ -1,5 +1,6 @@
 'use client';
 import { ProductCard } from '@/components/ProductCard';
+import { ProgramDetailsModal } from '@/components/ProgramDetailsModal';
 import { useEffect, useState, useRef } from 'react';
 import { db, supabase, Product, Member, BrandingSettings, PromoBanner } from '@/lib/db';
 import Link from 'next/link';
@@ -32,6 +33,9 @@ export default function Home() {
   // Slider State
   const [activeSlide, setActiveSlide] = useState(0);
   const slideTimer = useRef<NodeJS.Timeout | null>(null);
+
+  // Program details modal state
+  const [activeProgramModal, setActiveProgramModal] = useState<'adol_dawet' | 'jualan_rumah' | 'affiliate' | null>(null);
 
   // Event Tabs State
   const [activeTab, setActiveTab] = useState<'wedding' | 'corporate' | 'rider'>('wedding');
@@ -724,102 +728,97 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Event Booking Module (Takes 1 Column on LG) */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-lg sticky top-24 relative overflow-hidden">
+          {/* Program Rengganis Sidebar (Takes 1 Column on LG) */}
+          <div className="bg-[#FAF8F5] rounded-[32px] p-6 border border-gray-150 shadow-md sticky top-24 relative overflow-hidden space-y-5">
             {/* Elegant Batik Top stripe */}
             <div className="absolute top-0 left-0 right-0 h-2 bg-repeat-x opacity-95 bg-[url('https://ilzsersccqjprdegvalw.supabase.co/storage/v1/object/public/nota-struk/batik.jpg')]"></div>
             
-            <div className="pt-2">
-              <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
-                Event & Booking khusus
-              </span>
-              <h3 className="text-2xl font-serif font-bold text-primaryHover mb-1">Paket Acara Rengganis</h3>
-              <p className="text-xs text-gray-500 font-light mb-6">Nikmati kesegaran otentik dawet kami langsung di acara penting Anda.</p>
+            <div className="pt-2 flex items-center gap-2 border-b pb-3 border-gray-200/60">
+              <span className="text-emerald-800 text-sm">❈</span>
+              <h3 className="text-xs font-bold text-emerald-800 uppercase tracking-widest font-serif">
+                PROGRAM RENGGANIS
+              </h3>
             </div>
 
-            {/* Tab Toggles */}
-            <div className="flex bg-gray-50 p-1.5 rounded-2xl mb-6 border border-gray-100 text-xs font-semibold">
+            {/* 1. Paket Adol Dawet Card */}
+            <div className="bg-white rounded-2xl p-5 border border-gray-150/60 shadow-sm space-y-3 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-emerald-50 text-emerald-700 rounded-xl flex items-center justify-center text-lg font-serif">
+                    🏛️
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-800 font-serif">Paket Adol Dawet</h4>
+                    <span className="text-[9px] font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 px-2.5 py-0.5 rounded-full mt-0.5 inline-block">
+                      Catering Adat & Korporat
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500 font-light leading-relaxed">
+                  Sajikan dawet keraton di hari istimewa — akad, resepsi, siraman, unduh mantu, hingga acara instansi.
+                </p>
+              </div>
               <button 
-                onClick={() => setActiveTab('wedding')}
-                className={`flex-1 py-2.5 rounded-xl transition-all ${
-                  activeTab === 'wedding' ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
-                }`}
+                onClick={() => setActiveProgramModal('adol_dawet')}
+                className="text-xs font-bold text-emerald-800 hover:text-emerald-700 transition-colors flex items-center gap-1.5 pt-2 self-start hover:translate-x-0.5 transition-transform"
               >
-                Wedding
-              </button>
-              <button 
-                onClick={() => setActiveTab('corporate')}
-                className={`flex-1 py-2.5 rounded-xl transition-all ${
-                  activeTab === 'corporate' ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
-                }`}
-              >
-                Corporate
-              </button>
-              <button 
-                onClick={() => setActiveTab('rider')}
-                className={`flex-1 py-2.5 rounded-xl transition-all ${
-                  activeTab === 'rider' ? 'bg-primary text-ivory shadow-sm' : 'text-gray-500 hover:text-primary'
-                }`}
-              >
-                Rider Rengganis
+                <span>Lihat paket lengkap</span>
+                <span className="text-xs">&rarr;</span>
               </button>
             </div>
 
-            {/* Active Tab Content */}
-            <div className="space-y-4 min-h-[160px]">
-              {activeTab === 'wedding' && (
-                <div className="animate-in fade-in duration-300">
-                  <h4 className="font-serif font-bold text-primary text-lg">Paket Pernikahan & Siraman</h4>
-                  <p className="text-xs text-gray-600 font-light mt-2 leading-relaxed">
-                    Sajikan kemewahan rasa dawet keraton dalam hari bahagia Anda (Wedding, Akad, Lamaran, atau Siraman). Dilengkapi dengan booth kayu ukir Nusantara bertema hospitality premium.
-                  </p>
-                  <ul className="text-[11px] text-gray-500 space-y-1 mt-3 font-medium">
-                    <li>✓ Kapasitas saji mulai dari 100 - 1000 cup</li>
-                    <li>✓ Pramusaji berkostum adat Nusantara</li>
-                    <li>✓ Pilihan full menu varian rasa bebas</li>
-                  </ul>
+            {/* 2. Jualan dari Rumah Card */}
+            <div className="bg-white rounded-2xl p-5 border border-gray-150/60 shadow-sm space-y-3 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-amber-50 text-amber-800 rounded-xl flex items-center justify-center text-lg font-serif">
+                    🏠
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-800 font-serif">Jualan dari Rumah</h4>
+                    <span className="text-[9px] font-bold text-amber-800 uppercase tracking-wider bg-amber-50 px-2.5 py-0.5 rounded-full mt-0.5 inline-block">
+                      Kemitraan Ibu Rumah Tangga
+                    </span>
+                  </div>
                 </div>
-              )}
-
-              {activeTab === 'corporate' && (
-                <div className="animate-in fade-in duration-300">
-                  <h4 className="font-serif font-bold text-primary text-lg">Paket Gathering & Institusi</h4>
-                  <p className="text-xs text-gray-600 font-light mt-2 leading-relaxed">
-                    Pilihan tepat untuk menyegarkan suasana rapat direksi, corporate gathering, peresmian gedung, arisan institusi, maupun perayaan hari besar kantor.
-                  </p>
-                  <ul className="text-[11px] text-gray-500 space-y-1 mt-3 font-medium">
-                    <li>✓ Kemasan steril anti-tumpah berlogo eksklusif</li>
-                    <li>✓ Layanan antar cepat box es khusus</li>
-                    <li>✓ Diskon volume pesanan korporat khusus</li>
-                  </ul>
-                </div>
-              )}
-
-              {activeTab === 'rider' && (
-                <div className="animate-in fade-in duration-300">
-                  <h4 className="font-serif font-bold text-primary text-lg">Booking Rider Keliling</h4>
-                  <p className="text-xs text-gray-600 font-light mt-2 leading-relaxed">
-                    Hadirkan sepeda mobile booth Rengganis keliling langsung ke halaman rumah, sekolah, reuni akbar, bazar sekolah, maupun event komunitas luar ruangan Anda.
-                  </p>
-                  <ul className="text-[11px] text-gray-500 space-y-1 mt-3 font-medium">
-                    <li>✓ Sepeda booth ikonik bernuansa tradisional</li>
-                    <li>✓ Piring saji gerabah klasik or cup ramah lingkungan</li>
-                    <li>✓ Melayani langsung di tempat secara eksklusif</li>
-                  </ul>
-                </div>
-              )}
+                <p className="text-xs text-gray-500 font-light leading-relaxed">
+                  Titipkan kulkas, raih penghasilan. Produk dari Rengganis, kamu yang melayani, kami fasilitasi banner & listing online.
+                </p>
+              </div>
+              <button 
+                onClick={() => setActiveProgramModal('jualan_rumah')}
+                className="text-xs font-bold text-amber-800 hover:text-amber-700 transition-colors flex items-center gap-1.5 pt-2 self-start hover:translate-x-0.5 transition-transform"
+              >
+                <span>Daftar jadi mitra</span>
+                <span className="text-xs">&rarr;</span>
+              </button>
             </div>
 
-            {/* WA Button Link */}
-            <div className="mt-8">
-              <a href={getWhatsAppLink()} target="_blank" rel="noopener noreferrer">
-                <button className="w-full py-3 bg-[#25D366] hover:bg-[#20ba5a] text-white rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 shadow-sm shadow-[#25d366]/20">
-                  <span>💬</span> Hubungi WA Admin Rengganis
-                </button>
-              </a>
-              <p className="text-center text-[10px] text-gray-400 mt-2">
-                Nomor Resmi: <strong>6285231954540</strong>
-              </p>
+            {/* 3. Rengganis Affiliate Card */}
+            <div className="bg-white rounded-2xl p-5 border border-gray-150/60 shadow-sm space-y-3 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-indigo-50 text-indigo-700 rounded-xl flex items-center justify-center text-lg font-serif">
+                    🔗
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-800 font-serif">Rengganis Affiliate</h4>
+                    <span className="text-[9px] font-bold text-indigo-700 uppercase tracking-wider bg-indigo-50 px-2.5 py-0.5 rounded-full mt-0.5 inline-block">
+                      Content Creator
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500 font-light leading-relaxed">
+                  Konten kamu, komisi nyata. Promosikan dawet botol Rengganis dan raih Rp 1.000–1.500 per botol terjual.
+                </p>
+              </div>
+              <button 
+                onClick={() => setActiveProgramModal('affiliate')}
+                className="text-xs font-bold text-indigo-800 hover:text-indigo-700 transition-colors flex items-center gap-1.5 pt-2 self-start hover:translate-x-0.5 transition-transform"
+              >
+                <span>Gabung sekarang</span>
+                <span className="text-xs">&rarr;</span>
+              </button>
             </div>
 
           </div>
@@ -1009,6 +1008,13 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* Premium Program Details Overlay Modals */}
+      <ProgramDetailsModal
+        isOpen={activeProgramModal !== null}
+        program={activeProgramModal}
+        onClose={() => setActiveProgramModal(null)}
+      />
     </main>
   );
 }
