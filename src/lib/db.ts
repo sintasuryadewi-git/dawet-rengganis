@@ -1659,6 +1659,79 @@ export const db = {
     return list.find(a => a.code === code.toUpperCase() && a.status === 'active') || null;
   },
 
+  async saveAffiliateOtp(code: string, otpCode: string, expiresAt: Date): Promise<void> {
+    const codeUpper = code.toUpperCase();
+    if (hasSupabase()) {
+      try {
+        const { error } = await supabase
+          .from('affiliates')
+          .update({
+            otp_code: otpCode,
+            otp_expires_at: expiresAt.toISOString()
+          })
+          .eq('code', codeUpper);
+        if (!error) return;
+        console.warn('[Supabase saveAffiliateOtp Error] Falling back to memory/local storage:', error);
+      } catch (err) {
+        console.warn('[Supabase saveAffiliateOtp Exception] Falling back to memory/local storage:', err);
+      }
+    }
+    
+    // Fallback/Local Storage
+    const list = getStorage<any[]>('rengganis_affiliates', []);
+    const idx = list.findIndex(a => a.code === codeUpper);
+    if (idx !== -1) {
+      list[idx].otp_code = otpCode;
+      list[idx].otp_expires_at = expiresAt.toISOString();
+      setStorage('rengganis_affiliates', list);
+    }
+  },
+
+  async verifyAffiliateOtp(code: string, otpCode: string): Promise<boolean> {
+    const codeUpper = code.toUpperCase();
+    if (hasSupabase()) {
+      try {
+        const { data, error } = await supabase
+          .from('affiliates')
+          .select('otp_code, otp_expires_at')
+          .eq('code', codeUpper)
+          .single();
+          
+        if (!error && data) {
+          const expiresAt = new Date(data.otp_expires_at);
+          if (data.otp_code === otpCode && expiresAt.getTime() > Date.now()) {
+            // Success! Clear it
+            await supabase
+              .from('affiliates')
+              .update({ otp_code: null, otp_expires_at: null })
+              .eq('code', codeUpper);
+            return true;
+          }
+        }
+      } catch (err) {
+        console.warn('[Supabase verifyAffiliateOtp Exception] Falling back to memory/local storage:', err);
+      }
+    }
+
+    // Local Storage check
+    const list = getStorage<any[]>('rengganis_affiliates', []);
+    const idx = list.findIndex(a => a.code === codeUpper);
+    if (idx !== -1) {
+      const aff = list[idx];
+      if (aff.otp_code === otpCode) {
+        const expiresAt = aff.otp_expires_at ? new Date(aff.otp_expires_at) : null;
+        if (expiresAt && expiresAt.getTime() > Date.now()) {
+          // Clear it
+          aff.otp_code = null;
+          aff.otp_expires_at = null;
+          setStorage('rengganis_affiliates', list);
+          return true;
+        }
+      }
+    }
+    return false;
+  },
+
   async getAffiliateByCoupon(couponCode: string): Promise<any | null> {
     if (hasSupabase()) {
       const { data, error } = await supabase

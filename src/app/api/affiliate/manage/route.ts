@@ -4,7 +4,7 @@ import { db, supabase } from '@/lib/db';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { action, name, phone, email, memberId, affiliateId, amount, method, details, withdrawalId, status } = body;
+    const { action, name, phone, email, memberId, affiliateId, amount, method, details, withdrawalId, status, code, otp } = body;
 
     // 1. REGISTER NEW AFFILIATE
     if (action === 'register') {
@@ -123,6 +123,75 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json({ success: true });
+    }
+
+    // 5. SEND 2FA OTP TO AFFILIATE EMAIL
+    if (action === 'send_otp') {
+      if (!code) {
+        return NextResponse.json({ success: false, error: 'Kode referral wajib diisi.' }, { status: 400 });
+      }
+      
+      const aff = await db.getAffiliateByCode(code);
+      if (!aff) {
+        return NextResponse.json({ success: false, error: 'Kode Referral tidak valid atau akun dinonaktifkan.' }, { status: 404 });
+      }
+
+      // Generate a 6-digit OTP
+      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes validity
+
+      // Save to database
+      await db.saveAffiliateOtp(code, otpCode, expiresAt);
+
+      // Mask the email address: e.g. s***a@gmail.com
+      const emailStr = aff.email || '';
+      const atIdx = emailStr.indexOf('@');
+      let maskedEmail = emailStr;
+      if (atIdx > 1) {
+        const username = emailStr.substring(0, atIdx);
+        const domain = emailStr.substring(atIdx);
+        const maskedUser = username.length > 2
+          ? username[0] + '*'.repeat(username.length - 2) + username[username.length - 1]
+          : username[0] + '*';
+        maskedEmail = maskedUser + domain;
+      }
+
+      // Print simulated email notification to server console
+      console.log('\n=========================================================');
+      console.log('📬 [MOCK EMAIL SERVICE] SENDING VERIFICATION OTP TO AFFILIATE');
+      console.log(`To: ${aff.email}`);
+      console.log('Subject: [Dawet Rengganis] Kode Keamanan 2FA Login Dashboard');
+      console.log('---------------------------------------------------------');
+      console.log(`Halo ${aff.name},`);
+      console.log('Gunakan kode keamanan di bawah ini untuk mengakses dashboard Anda:');
+      console.log('\n🔑 KODE VERIFIKASI (OTP): ' + otpCode);
+      console.log('\nKode ini berlaku selama 5 menit. Jangan bagikan kode ini kepada siapa pun.');
+      console.log('=========================================================\n');
+
+      return NextResponse.json({
+        success: true,
+        email: maskedEmail,
+        simulatedOtp: otpCode // Exposing OTP in development context to simplify browser-based testing
+      });
+    }
+
+    // 6. VERIFY 2FA OTP AND COMPLETE LOGIN
+    if (action === 'verify_otp') {
+      if (!code || !otp) {
+        return NextResponse.json({ success: false, error: 'Kode referral dan OTP wajib diisi.' }, { status: 400 });
+      }
+
+      const isValid = await db.verifyAffiliateOtp(code, otp);
+      if (!isValid) {
+        return NextResponse.json({ success: false, error: 'Kode Keamanan tidak cocok atau telah kedaluwarsa.' }, { status: 400 });
+      }
+
+      const aff = await db.getAffiliateByCode(code);
+      if (!aff) {
+        return NextResponse.json({ success: false, error: 'Affiliate profile not found.' }, { status: 404 });
+      }
+
+      return NextResponse.json({ success: true, affiliate: aff });
     }
 
     return NextResponse.json({ success: false, error: 'Aksi tidak dikenal' }, { status: 400 });

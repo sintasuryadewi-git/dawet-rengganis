@@ -25,16 +25,139 @@ import { db } from '@/lib/db';
 interface EmbeddedLoginPortalProps {
   affCodeInput: string;
   setAffCodeInput: (code: string) => void;
-  authError: string;
-  onSubmit: (e: React.FormEvent) => void;
 }
 
-function EmbeddedLoginPortal({ affCodeInput, setAffCodeInput, authError, onSubmit }: EmbeddedLoginPortalProps) {
+function EmbeddedLoginPortal({ affCodeInput, setAffCodeInput }: EmbeddedLoginPortalProps) {
+  const router = useRouter();
   const [branding, setBranding] = useState<any>(null);
+  const [step, setStep] = useState<'login' | 'otp'>('login');
+  const [otpInput, setOtpInput] = useState('');
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [simulatedDemoOtp, setSimulatedDemoOtp] = useState('');
+  const [countdown, setCountdown] = useState(300); // 5 minutes in seconds
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [resendLock, setResendLock] = useState(true);
 
   useEffect(() => {
     setBranding(db.getBranding());
   }, []);
+
+  // Timer Countdown Effect for OTP expiration
+  useEffect(() => {
+    if (step !== 'otp' || countdown <= 0) return;
+    const interval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setResendLock(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [step, countdown]);
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!affCodeInput.trim()) return;
+    
+    setError('');
+    setIsSubmitting(true);
+    const code = affCodeInput.trim().toUpperCase();
+
+    try {
+      const res = await fetch('/api/affiliate/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_otp', code })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMaskedEmail(data.email);
+        setSimulatedDemoOtp(data.simulatedOtp || '');
+        setStep('otp');
+        setCountdown(300);
+        setResendLock(true);
+        setOtpInput('');
+      } else {
+        setError(data.error || 'Kode Referral tidak valid atau akun dinonaktifkan.');
+      }
+    } catch (err) {
+      setError('Terjadi kesalahan mengirimkan kode keamanan.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendLock && countdown > 0) return;
+    setError('');
+    setIsSubmitting(true);
+    const code = affCodeInput.trim().toUpperCase();
+
+    try {
+      const res = await fetch('/api/affiliate/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_otp', code })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSimulatedDemoOtp(data.simulatedOtp || '');
+        setCountdown(300);
+        setResendLock(true);
+        setOtpInput('');
+        setError('');
+      } else {
+        setError(data.error || 'Gagal mengirim ulang kode keamanan.');
+      }
+    } catch (err) {
+      setError('Terjadi kesalahan mengirim ulang kode keamanan.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otpInput.trim() || otpInput.length < 6) {
+      setError('Masukkan 6-digit kode verifikasi lengkap.');
+      return;
+    }
+
+    setError('');
+    setIsSubmitting(true);
+    const code = affCodeInput.trim().toUpperCase();
+    const otp = otpInput.trim();
+
+    try {
+      const res = await fetch('/api/affiliate/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify_otp', code, otp })
+      });
+      const data = await res.json();
+      if (data.success && data.affiliate) {
+        localStorage.setItem('rengganis_my_affiliate', JSON.stringify(data.affiliate));
+        router.push(`/affiliate/dashboard?code=${code}`);
+        window.location.reload();
+      } else {
+        setError(data.error || 'Kode Keamanan tidak cocok atau telah kedaluwarsa.');
+      }
+    } catch (err) {
+      setError('Terjadi kesalahan verifikasi kode keamanan.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const formatTime = (secs: number) => {
+    const minutes = Math.floor(secs / 60);
+    const seconds = secs % 60;
+    return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  };
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 relative overflow-hidden">
@@ -82,44 +205,141 @@ function EmbeddedLoginPortal({ affCodeInput, setAffCodeInput, authError, onSubmi
           </div>
         </div>
 
-        <div className="text-center mb-8">
-          <span className="font-serif italic text-[#F3C477] text-sm">Portal Kemitraan</span>
-          <h1 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Dashboard Afiliasi</h1>
-          <p className="text-xs text-gray-400 font-light mt-2 leading-relaxed">
-            Masukkan kode referral Anda untuk memantau performa, saldo wallet, target komisi, dan mengambil outreach kit promosi.
-          </p>
-        </div>
+        {/* STEP 1: LOGIN ENTER REFERRAL CODE */}
+        {step === 'login' && (
+          <div>
+            <div className="text-center mb-8">
+              <span className="font-serif italic text-[#F3C477] text-sm">Portal Kemitraan</span>
+              <h1 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Dashboard Afiliasi</h1>
+              <p className="text-xs text-gray-400 font-light mt-2 leading-relaxed">
+                Masukkan kode referral Anda untuk memantau performa, saldo wallet, target komisi, dan mengambil outreach kit promosi.
+              </p>
+            </div>
 
-        {authError && (
-          <div className="bg-red-50 text-red-700 text-xs p-3.5 rounded-xl mb-5 border border-red-100 font-medium">
-            ⚠️ {authError}
+            {error && (
+              <div className="bg-red-50 text-red-700 text-xs p-3.5 rounded-xl mb-5 border border-red-100 font-medium">
+                ⚠️ {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              <Input
+                label="Kode Referral Afiliasi Anda"
+                placeholder="Contoh: BUDI723"
+                required
+                value={affCodeInput}
+                onChange={(e) => setAffCodeInput(e.target.value.toUpperCase())}
+                disabled={isSubmitting}
+              />
+              <Button fullWidth variant="primary" type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Memverifikasi...' : 'Masuk Dashboard'}
+              </Button>
+            </form>
+
+            <div className="mt-8 pt-6 border-t border-gray-200 text-center">
+              <p className="text-sm text-gray-600 mb-3">
+                Belum punya kode afiliasi?
+              </p>
+              <Link
+                href="/affiliate/daftar"
+                className="inline-block bg-[#04342C] hover:bg-[#03251F] text-white font-medium px-6 py-2.5 rounded-xl transition shadow-md"
+              >
+                Daftar sekarang &rarr;
+              </Link>
+            </div>
           </div>
         )}
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <Input
-            label="Kode Referral Afiliasi Anda"
-            placeholder="Contoh: BUDI723"
-            required
-            value={affCodeInput}
-            onChange={(e) => setAffCodeInput(e.target.value.toUpperCase())}
-          />
-          <Button fullWidth variant="primary" type="submit">
-            Masuk Dashboard
-          </Button>
-        </form>
+        {/* STEP 2: 2FA OTP ENTRY */}
+        {step === 'otp' && (
+          <div>
+            <div className="text-center mb-6">
+              <span className="text-xs font-serif italic text-[#F3C477] block">🛡️ Verifikasi Keamanan 2FA</span>
+              <h2 className="text-2xl font-serif font-bold text-[#04342C] mt-1">Masukkan Kode OTP</h2>
+              <p className="text-xs text-gray-500 font-light mt-2.5 leading-relaxed">
+                Kami baru saja mengirimkan 6 digit kode keamanan ke email terdaftar Anda:<br />
+                <strong className="text-gray-700 font-semibold">{maskedEmail}</strong>
+              </p>
+            </div>
 
-        <div className="mt-8 pt-6 border-t border-gray-200 text-center">
-          <p className="text-sm text-gray-600 mb-3">
-            Belum punya kode afiliasi?
-          </p>
-          <Link
-            href="/affiliate/daftar"
-            className="inline-block bg-[#04342C] hover:bg-[#03251F] text-white font-medium px-6 py-2.5 rounded-xl transition shadow-md"
-          >
-            Daftar sekarang &rarr;
-          </Link>
-        </div>
+            {/* Simulated Demo OTP Banner for Local testing visibility */}
+            {simulatedDemoOtp && (
+              <div className="bg-[#FEF8EC] border border-[#F3C477]/40 rounded-xl p-3 text-center mb-5 animate-pulse">
+                <span className="text-[10px] text-amber-800 font-extrabold uppercase tracking-widest block mb-1">⚡ MOCK EMAIL OTP (DEVELOPMENT MODE)</span>
+                <span className="text-sm font-mono font-black text-[#04342C] tracking-widest bg-white border border-[#FCE4A6] px-3.5 py-1.5 rounded-lg inline-block select-all cursor-pointer shadow-inner">
+                  {simulatedDemoOtp}
+                </span>
+                <p className="text-[9px] text-amber-700/80 mt-1 font-light">*Salin kode verifikasi di atas untuk pengujian cepat browser lokal.</p>
+              </div>
+            )}
+
+            {error && (
+              <div className="bg-red-50 text-red-700 text-xs p-3.5 rounded-xl mb-5 border border-red-100 font-medium">
+                ⚠️ {error}
+              </div>
+            )}
+
+            <form onSubmit={handleVerifyOtp} className="space-y-5">
+              <Input
+                label="Kode Keamanan (6 Digit)"
+                placeholder="000000"
+                required
+                maxLength={6}
+                value={otpInput}
+                onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
+                disabled={isSubmitting}
+                className="text-center text-xl tracking-[0.75em] font-mono"
+              />
+
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-gray-400 font-light">Kode berlaku selama:</span>
+                <span className={`font-mono font-bold px-2 py-0.5 rounded ${
+                  countdown < 60 
+                    ? 'text-red-600 bg-red-50 animate-pulse border border-red-100' 
+                    : 'text-amber-800 bg-[#FEF8EC] border border-[#FCE4A6]'
+                }`}>
+                  ⏳ {formatTime(countdown)}
+                </span>
+              </div>
+
+              <div className="space-y-2 pt-2">
+                <Button fullWidth variant="primary" type="submit" disabled={isSubmitting || countdown === 0}>
+                  {isSubmitting ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
+                </Button>
+                
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('login');
+                    setError('');
+                  }}
+                  disabled={isSubmitting}
+                  className="w-full py-3 text-xs text-gray-500 hover:text-gray-700 font-bold border border-gray-150 rounded-xl transition bg-white"
+                >
+                  Kembali Ganti Kode Referral
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-6 pt-5 border-t border-gray-150 text-center">
+              <p className="text-xs text-gray-500">Tidak menerima kode?</p>
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={isSubmitting || (resendLock && countdown > 0)}
+                className={`mt-2 text-xs font-black transition-colors ${
+                  isSubmitting || (resendLock && countdown > 0)
+                    ? 'text-gray-300 cursor-not-allowed'
+                    : 'text-[#04342C] hover:text-[#03251F] underline'
+                }`}
+              >
+                {resendLock && countdown > 0 
+                  ? `Kirim Ulang dalam ${formatTime(countdown)}` 
+                  : 'Kirim Ulang Kode Keamanan'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );
@@ -845,28 +1065,6 @@ function AffiliateDashboardContent() {
   const auth = useAffiliateAuth();
   
   const [affCodeInput, setAffCodeInput] = useState('');
-  const [authError, setAuthError] = useState('');
-
-  const handleManualLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    if (affCodeInput.trim()) {
-      const trimmed = affCodeInput.trim().toUpperCase();
-      try {
-        const res = await fetch(`/api/affiliate/manage?action=get_by_code&code=${trimmed}&t=${Date.now()}`, { cache: 'no-store' });
-        const data = await res.json();
-        if (data.success && data.affiliate) {
-          localStorage.setItem('rengganis_my_affiliate', JSON.stringify(data.affiliate));
-          router.push(`/affiliate/dashboard?code=${trimmed}`);
-          window.location.reload();
-        } else {
-          setAuthError('Kode Referral tidak valid atau akun dinonaktifkan.');
-        }
-      } catch (err) {
-        setAuthError('Terjadi kesalahan memverifikasi kode.');
-      }
-    }
-  };
 
   const handleLogout = () => {
     clearAffiliateSession();
@@ -876,7 +1074,7 @@ function AffiliateDashboardContent() {
   if (auth.status === 'loading') {
     return (
       <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 text-center text-gray-500 font-light shadow-sm">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-150 text-center text-gray-500 font-light shadow-sm">
           <div className="w-12 h-12 border-4 border-[#04342C] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-sm text-gray-500 font-light">Memuat portal afiliasi Dawet Rengganis...</p>
         </div>
@@ -889,8 +1087,6 @@ function AffiliateDashboardContent() {
       <EmbeddedLoginPortal
         affCodeInput={affCodeInput}
         setAffCodeInput={setAffCodeInput}
-        authError={authError}
-        onSubmit={handleManualLogin}
       />
     );
   }
