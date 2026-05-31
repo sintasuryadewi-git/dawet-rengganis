@@ -58,29 +58,70 @@ export async function POST(request: Request) {
       }
 
       if (db.hasSupabase()) {
-        const { data: aff } = await supabase
+        // 1. Update wallet_balance directly (SINGLE increment — no double counting)
+        const { data: aff, error: fetchErr } = await supabase
           .from('affiliates')
           .select('wallet_balance')
           .eq('id', affiliateId)
           .single();
-        if (aff) {
-          const newBal = Number(aff.wallet_balance) + amtVal;
+
+        if (fetchErr || !aff) {
+          return NextResponse.json({ success: false, error: 'Affiliate tidak ditemukan di database.' }, { status: 404 });
+        }
+
+        const newBal = Number(aff.wallet_balance) + amtVal;
+        const { error: updateErr } = await supabase
+          .from('affiliates')
+          .update({ wallet_balance: newBal })
+          .eq('id', affiliateId);
+
+        if (updateErr) {
+          console.error('[Simulate Commission] wallet update error:', updateErr);
+          return NextResponse.json({ success: false, error: 'Gagal memperbarui saldo dompet.' }, { status: 500 });
+        }
+
+        // 2. Record commission row (skip FK-dependent affiliate_commissions table, 
+        //    use affiliate_analytics to track conversions instead)
+        const { data: existingAnalytics } = await supabase
+          .from('affiliate_analytics')
+          .select('*')
+          .eq('affiliate_id', affiliateId)
+          .eq('channel', 'whatsapp')
+          .single();
+
+        if (existingAnalytics) {
           await supabase
-            .from('affiliates')
-            .update({ wallet_balance: newBal })
-            .eq('id', affiliateId);
+            .from('affiliate_analytics')
+            .update({ conversions: existingAnalytics.conversions + 1, updated_at: new Date().toISOString() })
+            .eq('id', existingAnalytics.id);
+        } else {
+          await supabase
+            .from('affiliate_analytics')
+            .insert({ affiliate_id: affiliateId, channel: 'whatsapp', clicks: 0, impressions: 0, conversions: 1 });
         }
       } else {
+        // Local fallback: update wallet_balance in localStorage
         const list = db.getStorage<any[]>('rengganis_affiliates', []);
         const idx = list.findIndex(a => a.id === affiliateId);
         if (idx !== -1) {
           list[idx].wallet_balance = (list[idx].wallet_balance || 0) + amtVal;
           db.setStorage('rengganis_affiliates', list);
         }
+
+        // Record a mock commission locally
+        const commissions = db.getStorage<any[]>('rengganis_affiliate_commissions', []);
+        commissions.push({
+          id: 'comm-' + Math.random().toString(36).substr(2, 9),
+          affiliate_id: affiliateId,
+          order_id: 'sim-' + Math.random().toString(36).substr(2, 9),
+          amount: amtVal,
+          status: 'paid',
+          channel: 'whatsapp',
+          created_at: new Date().toISOString()
+        });
+        db.setStorage('rengganis_affiliate_commissions', commissions);
       }
 
-      // Record a mock paid commission row to list in analytics
-      await db.recordAffiliateCommission(affiliateId, 'sim-order-' + Math.random().toString(36).substr(2, 9), amtVal, 'paid', 'whatsapp');
       return NextResponse.json({ success: true });
     }
 
