@@ -281,6 +281,36 @@ function RegisterAffiliateForm() {
 
       <div className="p-6 md:p-8 space-y-6 text-[#1E293B]">
 
+        {/* Premium highlighted Login Redirect Card */}
+        <div className="bg-gradient-to-r from-[#04342C] via-[#0b473d] to-[#04342C] border-2 border-[#F3C477]/40 rounded-3xl p-6 shadow-xl relative overflow-hidden group hover:border-[#F3C477] transition-all duration-300">
+          {/* Subtle gold decorative circle in background */}
+          <div className="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-[#F3C477]/5 blur-md pointer-events-none" />
+          
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
+            <div className="flex items-center gap-4 text-left">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FFF3D1] via-[#FCE4A6] to-[#F3C477] flex items-center justify-center text-xl shadow-md shrink-0">
+                🔑
+              </div>
+              <div>
+                <h4 className="text-sm font-serif font-bold text-white tracking-wide">
+                  Sudah Terdaftar Sebagai Mitra Afiliasi?
+                </h4>
+                <p className="text-xs text-[#9FD4BC] font-light mt-0.5">
+                  Akses instan ke saldo wallet, performa klik rujukan, dan outreach kit promosi Anda.
+                </p>
+              </div>
+            </div>
+            
+            <Link 
+              href="/affiliate/dashboard"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-br from-[#FFF3D1] via-[#FCE4A6] to-[#F3C477] hover:from-[#FFF3D1] hover:to-[#FFF3D1] active:scale-95 text-[#04342C] font-extrabold text-xs rounded-xl shadow-md transition-all shrink-0 uppercase tracking-widest cursor-pointer"
+            >
+              <span>Masuk ke Dashboard</span>
+              <span className="text-sm">&rarr;</span>
+            </Link>
+          </div>
+        </div>
+
         {/* Urgency Kuota Bar Widget */}
         <div className="bg-[#04342C] border border-[#D4A017] rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-4 justify-between shadow-lg">
           <div className="text-left flex-1 space-y-1">
@@ -566,17 +596,12 @@ function RegisterAffiliateForm() {
 
           <div className="text-center border-t border-white/10 pt-4 text-xs text-[#9FD4BC] font-light">
             Sudah terdaftar sebagai mitra?{' '}
-            <button 
-              onClick={() => {
-                const promptCode = prompt("Masukkan Kode Referral Anda:");
-                if (promptCode) {
-                  router.push(`/affiliate/dashboard?code=${promptCode.toUpperCase()}`);
-                }
-              }}
-              className="text-gold font-bold hover:underline cursor-pointer bg-transparent border-none"
+            <Link 
+              href="/affiliate/dashboard"
+              className="text-gold font-bold hover:underline"
             >
               Masuk ke Dashboard
-            </button>
+            </Link>
           </div>
         </div>
 
