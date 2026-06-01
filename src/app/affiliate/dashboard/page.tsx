@@ -360,6 +360,12 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
   const [isViewsModalOpen, setIsViewsModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
+  // Ledger Wizard state
+  const [activeLedgerTab, setActiveLedgerTab] = useState<'commissions' | 'withdrawals'>('commissions');
+  const [commissionFilter, setCommissionFilter] = useState<'all' | 'paid' | 'pending'>('all');
+  const [commissionPage, setCommissionPage] = useState(1);
+  const [withdrawalPage, setWithdrawalPage] = useState(1);
+
   // Profile edit form inputs
   const [profilePhone, setProfilePhone] = useState(profile.phone || '');
   const [profileEmail, setProfileEmail] = useState(profile.email || '');
@@ -604,6 +610,19 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
     );
   }
 
+  // ----------------------------------------------------
+  // Pagination & Filtering calculations for Ledger Wizard
+  // ----------------------------------------------------
+  const filteredCommissions = (analytics.commissions || []).filter((c: any) => {
+    if (commissionFilter === 'all') return true;
+    return c.status === commissionFilter;
+  });
+  const totalCommissionPages = Math.max(1, Math.ceil(filteredCommissions.length / 5));
+  const paginatedCommissions = filteredCommissions.slice((commissionPage - 1) * 5, commissionPage * 5);
+
+  const totalWithdrawalPages = Math.max(1, Math.ceil((analytics.withdrawals || []).length / 5));
+  const paginatedWithdrawals = (analytics.withdrawals || []).slice((withdrawalPage - 1) * 5, withdrawalPage * 5);
+
   return (
     <main className="min-h-screen bg-[#FDFBF7] p-4 sm:p-6 pb-20 relative font-sans">
       <div className="absolute inset-0 opacity-2 bg-[url('https://www.transparenttextures.com/patterns/batik-subtle.png')] pointer-events-none" />
@@ -658,49 +677,217 @@ function DashboardContent({ profile, onLogout }: DashboardContentProps) {
 
         {/* 4.5. SIMULATION INJECTOR TOOL & WITHDRAWALS LEDGER */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Withdrawals Ledger (Spans 2 cols) */}
-          <div id="riwayat-ledger-section" className="lg:col-span-2 bg-gradient-to-br from-white via-emerald-50/5 to-[#EAF4EE]/20 rounded-3xl p-6 border border-gray-150/50 shadow-sm space-y-4 transition-all duration-300 hover:shadow-md hover:border-primary/10">
-            <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2 border-[#04342C]/10">📋 Riwayat Pencairan Dana (Withdrawals Ledger)</h3>
-            <div className="overflow-x-auto rounded-2xl border border-gray-150/40">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="bg-[#04342C] text-white border-b border-[#04342C]/20">
-                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tanggal Pengajuan</th>
-                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">ID Pencairan</th>
-                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Metode</th>
-                    <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tujuan Transfer</th>
-                    <th className="p-4 text-right text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Jumlah</th>
-                    <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-150/30 text-gray-650">
-                  {!analytics.withdrawals || analytics.withdrawals.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs bg-white/50">Belum ada pengajuan pencairan dana.</td>
-                    </tr>
-                  ) : (
-                    analytics.withdrawals.map((w, idx) => (
-                      <tr key={idx} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white even:bg-[#FEF8EC] border-b border-gray-150/40">
-                        <td className="p-4 text-sm font-medium text-gray-700">{new Date(w.created_at).toLocaleString('id-ID')}</td>
-                        <td className="p-4 text-[11px] font-mono select-all text-gray-500 font-semibold max-w-[120px] truncate" title={w.id}>{w.id}</td>
-                        <td className="p-4 font-bold text-sm uppercase text-gray-700">{w.payment_method}</td>
-                        <td className="p-4 text-sm text-gray-800 font-semibold max-w-xs truncate">{w.account_details}</td>
-                        <td className="p-4 text-right font-mono font-bold text-[#04342C] text-sm">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
-                        <td className="p-4 text-center">
-                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                            w.status === 'approved' ? 'bg-green-50 text-green-800 border-green-200' :
-                            w.status === 'rejected' ? 'bg-red-50 text-red-800 border-red-200' :
-                            'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}>
-                            {w.status === 'approved' ? 'Disetujui' : w.status === 'rejected' ? 'Ditolak' : 'Proses'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+          {/* Interactive Tabbed Ledger Wizard (Spans 2 cols) */}
+          <div id="riwayat-ledger-section" className="lg:col-span-2 bg-gradient-to-br from-white via-emerald-50/5 to-[#EAF4EE]/20 rounded-3xl p-6 border border-gray-150/50 shadow-sm space-y-5 transition-all duration-300 hover:shadow-md hover:border-primary/10">
+            {/* Header Tabs */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-3 border-[#04342C]/10 gap-3">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setActiveLedgerTab('commissions')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    activeLedgerTab === 'commissions'
+                      ? 'bg-[#04342C] text-[#F3C477] border border-gold/30 shadow-md animate-fade-in'
+                      : 'bg-white text-gray-500 border border-gray-200 hover:bg-gray-50 hover:text-gray-700'
+                  }`}
+                >
+                  💰 Riwayat Komisi Afiliasi
+                </button>
+                <button
+                  onClick={() => setActiveLedgerTab('withdrawals')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    activeLedgerTab === 'withdrawals'
+                      ? 'bg-[#04342C] text-[#F3C477] border border-gold/30 shadow-md animate-fade-in'
+                      : 'bg-white text-gray-500 border border-gray-200 hover:bg-gray-50 hover:text-gray-700'
+                  }`}
+                >
+                  📋 Riwayat Pencairan Dana
+                </button>
+              </div>
+
+              {/* Commission-specific sub-filters */}
+              {activeLedgerTab === 'commissions' && (
+                <div className="flex items-center gap-1.5 self-stretch sm:self-auto bg-gray-100/50 p-1 rounded-xl border border-gray-250">
+                  {(['all', 'paid', 'pending'] as const).map((filter) => (
+                    <button
+                      key={filter}
+                      onClick={() => {
+                        setCommissionFilter(filter);
+                        setCommissionPage(1);
+                      }}
+                      className={`px-3 py-1 rounded-lg text-[10px] font-bold capitalize transition-all ${
+                        commissionFilter === filter
+                          ? 'bg-[#04342C] text-[#F3C477] shadow-sm'
+                          : 'text-gray-500 hover:text-gray-800'
+                      }`}
+                    >
+                      {filter === 'all' ? 'Semua' : filter === 'paid' ? 'Komisi Cair' : 'Tertunda'}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+
+            {/* Content for TAB 1: COMMISSIONS */}
+            {activeLedgerTab === 'commissions' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="overflow-x-auto rounded-2xl border border-gray-150/40">
+                  <table className="w-full text-left text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-[#04342C] text-white border-b border-[#04342C]/20">
+                        <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tanggal Komisi</th>
+                        <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Order Ref (Rujukan)</th>
+                        <th className="p-4 text-right text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Jumlah Komisi</th>
+                        <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-150/30 text-gray-650">
+                      {paginatedCommissions.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="p-8 text-center text-gray-400 font-light text-xs bg-white/50">
+                            Belum ada riwayat komisi yang cocok dengan kriteria filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        paginatedCommissions.map((c: any, idx: number) => (
+                          <tr key={idx} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white even:bg-[#FEF8EC] border-b border-gray-150/40">
+                            <td className="p-4 text-sm font-medium text-gray-700">
+                              {new Date(c.created_at).toLocaleString('id-ID')}
+                            </td>
+                            <td className="p-4 font-mono font-bold text-xs text-primary">
+                              {c.orderNumber}
+                            </td>
+                            <td className="p-4 text-right font-mono font-bold text-[#04342C] text-sm">
+                              Rp {Number(c.amount).toLocaleString('id-ID')}
+                            </td>
+                            <td className="p-4 text-center">
+                              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                c.status === 'paid'
+                                  ? 'bg-green-50 text-green-800 border-green-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200 animate-pulse'
+                              }`}>
+                                {c.status === 'paid' ? 'Komisi Cair' : 'Tertunda'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Controls */}
+                {filteredCommissions.length > 5 && (
+                  <div className="flex justify-between items-center text-xs text-gray-500 pt-2 border-t border-gray-100">
+                    <span>
+                      Halaman <strong>{commissionPage}</strong> dari <strong>{totalCommissionPages}</strong> ({filteredCommissions.length} total data)
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setCommissionPage(prev => Math.max(1, prev - 1))}
+                        disabled={commissionPage === 1}
+                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-95 ${
+                          commissionPage === 1
+                            ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
+                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        &larr; Sebelumnya
+                      </button>
+                      <button
+                        onClick={() => setCommissionPage(prev => Math.min(totalCommissionPages, prev + 1))}
+                        disabled={commissionPage === totalCommissionPages}
+                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-95 ${
+                          commissionPage === totalCommissionPages
+                            ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
+                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        Berikutnya &rarr;
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Content for TAB 2: WITHDRAWALS */}
+            {activeLedgerTab === 'withdrawals' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="overflow-x-auto rounded-2xl border border-gray-150/40">
+                  <table className="w-full text-left text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-[#04342C] text-white border-b border-[#04342C]/20">
+                        <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tanggal Pengajuan</th>
+                        <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">ID Pencairan</th>
+                        <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Metode</th>
+                        <th className="p-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Tujuan Transfer</th>
+                        <th className="p-4 text-right text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Jumlah</th>
+                        <th className="p-4 text-center text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F3C477]">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-150/30 text-gray-650">
+                      {paginatedWithdrawals.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="p-8 text-center text-gray-400 font-light text-xs bg-white/50">Belum ada pengajuan pencairan dana.</td>
+                        </tr>
+                      ) : (
+                        paginatedWithdrawals.map((w: any, idx: number) => (
+                          <tr key={idx} className="hover:bg-[#EAF4EE]/40 transition-colors odd:bg-white even:bg-[#FEF8EC] border-b border-gray-150/40">
+                            <td className="p-4 text-sm font-medium text-gray-700">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                            <td className="p-4 text-[11px] font-mono select-all text-gray-500 font-semibold max-w-[120px] truncate" title={w.id}>{w.id}</td>
+                            <td className="p-4 font-bold text-sm uppercase text-gray-700">{w.payment_method}</td>
+                            <td className="p-4 text-sm text-gray-800 font-semibold max-w-xs truncate">{w.account_details}</td>
+                            <td className="p-4 text-right font-mono font-bold text-[#04342C] text-sm">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
+                            <td className="p-4 text-center">
+                              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                w.status === 'approved' ? 'bg-green-50 text-green-800 border-green-200' :
+                                w.status === 'rejected' ? 'bg-red-50 text-red-800 border-red-200' :
+                                'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}>
+                                {w.status === 'approved' ? 'Disetujui' : w.status === 'rejected' ? 'Ditolak' : 'Proses'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Controls */}
+                {(analytics.withdrawals || []).length > 5 && (
+                  <div className="flex justify-between items-center text-xs text-gray-500 pt-2 border-t border-gray-100">
+                    <span>
+                      Halaman <strong>{withdrawalPage}</strong> dari <strong>{totalWithdrawalPages}</strong> ({(analytics.withdrawals || []).length} total data)
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setWithdrawalPage(prev => Math.max(1, prev - 1))}
+                        disabled={withdrawalPage === 1}
+                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-95 ${
+                          withdrawalPage === 1
+                            ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
+                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        &larr; Sebelumnya
+                      </button>
+                      <button
+                        onClick={() => setWithdrawalPage(prev => Math.min(totalWithdrawalPages, prev + 1))}
+                        disabled={withdrawalPage === totalWithdrawalPages}
+                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-95 ${
+                          withdrawalPage === totalWithdrawalPages
+                            ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
+                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        Berikutnya &rarr;
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right Sidebar: Profile details & Simulator Stack (Spans 1 col) */}

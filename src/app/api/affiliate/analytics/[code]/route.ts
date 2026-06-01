@@ -39,6 +39,7 @@ export async function GET(
     let targetAmount = 0;
     let selfReportedViews: any[] = [];
     let withdrawalsList: any[] = [];
+    let commissionsList: any[] = [];
     const channelClicksMap: Record<string, number> = {
       whatsapp: 0,
       instagram: 0,
@@ -155,6 +156,24 @@ export async function GET(
       if (withdrawalsData) {
         withdrawalsList = withdrawalsData;
       }
+
+      // 7. Fetch affiliate commissions history from Supabase with order details
+      const { data: commsData } = await supabase
+        .from('affiliate_commissions')
+        .select('*, orders(order_number)')
+        .eq('affiliate_id', affiliate.id)
+        .order('created_at', { ascending: false });
+      
+      if (commsData) {
+        commissionsList = commsData.map((c: any) => ({
+          id: c.id,
+          order_id: c.order_id,
+          orderNumber: c.orders?.order_number || `Order ID: ${c.order_id.slice(0, 8)}`,
+          amount: Number(c.amount || 0),
+          status: c.status,
+          created_at: c.created_at
+        }));
+      }
     } else {
       // Local fallback mock calculation
       const clicksList = db.getStorage<any[]>('rengganis_affiliate_clicks', []);
@@ -168,6 +187,8 @@ export async function GET(
 
       // Fetch fallback mock commissions
       const commissionList = db.getStorage<any[]>('rengganis_affiliate_commissions', []).filter(c => c.affiliate_id === affiliate.id);
+      const ordersList = db.getStorage<any[]>('rengganis_orders', []);
+      
       commissionList.forEach(c => {
         totalDeals++;
         totalCommission += Number(c.amount);
@@ -175,6 +196,20 @@ export async function GET(
         channelDealsMap[resolvedChan]++;
         channelCommissionMap[resolvedChan] += Number(c.amount);
       });
+
+      // Map orderNumber for fallback commissions
+      commissionsList = commissionList.map(c => {
+        const matchedOrder = ordersList.find(o => o.id === c.order_id);
+        return {
+          id: c.id,
+          order_id: c.order_id,
+          orderNumber: matchedOrder ? matchedOrder.orderNumber : `Order ID: ${c.order_id.slice(0, 8)}`,
+          amount: Number(c.amount || 0),
+          status: c.status,
+          created_at: c.created_at
+        };
+      });
+      commissionsList.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
       // Fetch fallback mock withdrawals
       withdrawalsList = db.getStorage<any[]>('rengganis_affiliate_withdrawals', []).filter(w => w.affiliate_id === affiliate.id);
@@ -294,6 +329,7 @@ export async function GET(
       channels: channelsList,
       selfReportedViews,
       withdrawals: withdrawalsList,
+      commissions: commissionsList,
       recommendations
     });
   } catch (err: any) {

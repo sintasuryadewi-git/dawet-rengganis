@@ -408,11 +408,11 @@ export default function OrderForm() {
         })
       });
 
-      // Record affiliate commission paid instantly if referred
+      // Record affiliate commission as pending initially
       if (affiliate) {
         const totalCups = cart.reduce((sum, item) => sum + item.quantity, 0);
         const commissionAmount = totalCups * 1500;
-        await db.recordAffiliateCommission(affiliate.id, createdOrder.id, commissionAmount, 'paid', channel);
+        await db.recordAffiliateCommission(affiliate.id, createdOrder.id, commissionAmount, 'pending', channel);
       }
 
       localStorage.removeItem('rengganis_active_cart');

@@ -39,16 +39,24 @@ export default function ManageOrders() {
     }
   };
 
-  const handleSendWA = (order: Order, type: 'process' | 'shipping' | 'ready') => {
+  const handleSendWA = async (order: Order, type: 'process' | 'shipping' | 'ready') => {
     // Generate text message based on type
     let messageText = '';
+    const updated = { ...order };
     if (type === 'process') {
       messageText = `Halo Kak *${order.customerName}*, terima kasih! Pembayaran Anda untuk pesanan *${order.orderNumber}* sebesar *Rp ${order.totalAmount.toLocaleString('id-ID')}* sudah *KAMI TERIMA* dengan baik. Pesanan Anda saat ini sedang dalam proses. Matur nuwun! 🥤🍃`;
+      updated.waConfirmPayCount = (order.waConfirmPayCount || 0) + 1;
     } else if (type === 'shipping') {
       messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* saat ini *SEDANG DIKIRIM* oleh kurir kami menuju alamat Anda. Mohon ditunggu ya! 🛵🍃`;
+      updated.waShippingCount = (order.waShippingCount || 0) + 1;
     } else if (type === 'ready') {
       messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* sudah *SIAP DIAMBIL* di outlet kami. Terima kasih! 🥤🍃`;
+      updated.waReadyPickupCount = (order.waReadyPickupCount || 0) + 1;
     }
+
+    // Update in database first so counters are accurate
+    await db.updateOrder(updated);
+    await loadOrders();
 
     // Format phone number to clean numeric format (ensuring Indonesian country code format if starting with 0)
     let formattedPhone = order.customerPhone.replace(/[^0-9]/g, '');
@@ -97,7 +105,7 @@ export default function ManageOrders() {
       <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3">Filter Status:</span>
-          {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai'].map((status) => (
+          {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai', 'dibatalkan', 'refund'].map((status) => (
             <button
               key={status}
               onClick={() => setFilterStatus(status)}
@@ -128,7 +136,18 @@ export default function ManageOrders() {
       ) : (
         <div className="space-y-6">
           {filteredOrders.map((order) => (
-            <div key={order.id} className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm relative overflow-hidden">
+            <div 
+              key={order.id} 
+              className={`rounded-3xl p-6 border shadow-sm relative overflow-hidden transition-all duration-300 ${
+                order.orderStatus === 'dibatalkan' 
+                  ? 'border-red-200 bg-red-50/30' 
+                  : order.orderStatus === 'refund' 
+                  ? 'border-amber-200 bg-amber-50/30' 
+                  : order.orderStatus === 'selesai' 
+                  ? 'border-emerald-200 bg-emerald-50/30' 
+                  : 'bg-white border-gray-100'
+              }`}
+            >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-100">
                 <div>
                   <span className="text-xs text-gray-400">Order Ref & Tanggal</span>
@@ -155,6 +174,8 @@ export default function ManageOrders() {
                       <option value="siap">Siap Diambil</option>
                       <option value="dikirim">Dikirim</option>
                       <option value="selesai">Selesai</option>
+                      <option value="dibatalkan">Dibatalkan</option>
+                      <option value="refund">Refund</option>
                     </select>
                   </div>
 
@@ -236,14 +257,14 @@ export default function ManageOrders() {
                     onClick={() => handleSendWA(order, 'process')}
                     className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
                   >
-                    💬 Kirim Konfirmasi Bayar
+                    💬 Kirim Konfirmasi Bayar {order.waConfirmPayCount && order.waConfirmPayCount > 0 ? `(${order.waConfirmPayCount}x)` : ''}
                   </button>
                   {order.fulfillmentType === 'delivery' && (
                     <button
                       onClick={() => handleSendWA(order, 'shipping')}
                       className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
                     >
-                      🛵 Kirim Status via WA
+                      🛵 Kirim Status via WA {order.waShippingCount && order.waShippingCount > 0 ? `(${order.waShippingCount}x)` : ''}
                     </button>
                   )}
                   {order.fulfillmentType === 'pickup' && (
@@ -251,7 +272,7 @@ export default function ManageOrders() {
                       onClick={() => handleSendWA(order, 'ready')}
                       className="flex-1 sm:flex-none bg-gold hover:bg-goldHover text-primary hover:text-primaryHover active:scale-95 text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-amber-950/10 flex items-center justify-center gap-2"
                     >
-                      🥤 Kirim Status Siap Ambil
+                      🥤 Kirim Status Siap Ambil {order.waReadyPickupCount && order.waReadyPickupCount > 0 ? `(${order.waReadyPickupCount}x)` : ''}
                     </button>
                   )}
                 </div>

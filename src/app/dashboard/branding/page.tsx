@@ -65,6 +65,7 @@ export default function BrandingSettingsCMS() {
   const [bannerSubtitle, setBannerSubtitle] = useState('');
   const [bannerTag, setBannerTag] = useState('');
   const [bannerImageUrl, setBannerImageUrl] = useState('');
+  const [bannerRedirectUrl, setBannerRedirectUrl] = useState('');
 
   // Multi-Bank Form State
   const [newBankName, setNewBankName] = useState('');
@@ -109,6 +110,7 @@ export default function BrandingSettingsCMS() {
     setBannerSubtitle(banner.subtitle);
     setBannerTag(banner.tag);
     setBannerImageUrl(banner.imageUrl);
+    setBannerRedirectUrl(banner.redirectUrl || '');
   };
 
   const handleActiveBannerChange = (idx: number) => {
@@ -163,7 +165,9 @@ export default function BrandingSettingsCMS() {
       title: bannerTitle,
       subtitle: bannerSubtitle,
       tag: bannerTag,
-      imageUrl: bannerImageUrl
+      imageUrl: bannerImageUrl,
+      couponCode: banners[activeBannerIdx].couponCode,
+      redirectUrl: bannerRedirectUrl
     };
     
     db.savePromoBanners(updatedBanners);
@@ -441,6 +445,13 @@ export default function BrandingSettingsCMS() {
                       onChange={(e) => setBannerSubtitle(e.target.value)}
                     />
                   </div>
+
+                  <Input
+                    label="Tautan Redirect Klik (Opsional)"
+                    placeholder="Contoh: /affiliate/daftar atau https://google.com"
+                    value={bannerRedirectUrl}
+                    onChange={(e) => setBannerRedirectUrl(e.target.value)}
+                  />
 
                   <div className="flex flex-col gap-2">
                     <label className="text-sm font-medium text-foreground">Foto/Gambar Promo (Slide)</label>

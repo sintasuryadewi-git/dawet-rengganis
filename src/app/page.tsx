@@ -394,6 +394,8 @@ export default function Home() {
                     if (isMaster) {
                       const el = document.getElementById('katalog-menu');
                       if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    } else if (banner.redirectUrl) {
+                      router.push(banner.redirectUrl);
                     } else {
                       handleBannerClick(banner.couponCode);
                     }

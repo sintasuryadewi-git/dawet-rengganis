@@ -63,7 +63,7 @@ export interface Order {
   subtotal: number;
   totalAmount: number;
   paymentStatus: 'pending' | 'paid' | 'expired' | 'cancelled';
-  orderStatus: 'diterima' | 'diproses' | 'siap' | 'dikirim' | 'selesai';
+  orderStatus: 'diterima' | 'diproses' | 'siap' | 'dikirim' | 'selesai' | 'dibatalkan' | 'refund';
   xenditInvoiceId?: string;
   xenditPaymentUrl?: string;
   notes?: string;
@@ -75,6 +75,9 @@ export interface Order {
   paymentMethod?: 'qris' | 'wallet';
   affiliateCode?: string;
   affiliateChannel?: string;
+  waConfirmPayCount?: number;
+  waReadyPickupCount?: number;
+  waShippingCount?: number;
 }
 
 export interface Member {
@@ -139,6 +142,7 @@ export interface PromoBanner {
   imageUrl: string;
   tag: string;
   couponCode?: string; // Bind coupon to banner
+  redirectUrl?: string; // Optional URL to redirect when clicked
 }
 
 const DEFAULT_BRANDING: BrandingSettings = {
@@ -690,6 +694,9 @@ export const db = {
             createdAt: ord.created_at,
             affiliateCode: ord.affiliate_code || undefined,
             affiliateChannel: ord.affiliate_channel || undefined,
+            waConfirmPayCount: ord.wa_confirm_pay_count || 0,
+            waReadyPickupCount: ord.wa_ready_pickup_count || 0,
+            waShippingCount: ord.wa_shipping_count || 0,
             items: itemsData ? itemsData.map(i => ({
               id: i.id,
               productId: i.product_id,
@@ -809,17 +816,19 @@ export const db = {
 
   async updateOrder(updated: Order): Promise<void> {
     let oldPaymentStatus: Order['paymentStatus'] | undefined;
+    let oldOrderStatus: Order['orderStatus'] | undefined;
     
     // Find old status to check transition
     if (hasSupabase()) {
       try {
         const { data } = await supabase
           .from('orders')
-          .select('payment_status')
+          .select('payment_status, order_status')
           .eq('id', updated.id)
           .single();
         if (data) {
           oldPaymentStatus = data.payment_status;
+          oldOrderStatus = data.order_status;
         }
       } catch (err) {
         console.error('[Supabase Get Old Order Error]', err);
@@ -832,6 +841,9 @@ export const db = {
       if (!oldPaymentStatus) {
         oldPaymentStatus = orders[index].paymentStatus;
       }
+      if (!oldOrderStatus) {
+        oldOrderStatus = orders[index].orderStatus;
+      }
       orders[index] = updated;
       await this.saveOrders(orders);
     }
@@ -841,14 +853,24 @@ export const db = {
          .from('orders')
          .update({
             order_status: updated.orderStatus,
-            payment_status: updated.paymentStatus
+            payment_status: updated.paymentStatus,
+            wa_confirm_pay_count: updated.waConfirmPayCount || 0,
+            wa_ready_pickup_count: updated.waReadyPickupCount || 0,
+            wa_shipping_count: updated.waShippingCount || 0
          })
          .eq('id', updated.id);
     }
 
-    // Trigger commission activation on transition to 'paid'
-    if (oldPaymentStatus !== 'paid' && updated.paymentStatus === 'paid') {
+    const wasFullyCompleted = oldPaymentStatus === 'paid' && oldOrderStatus === 'selesai';
+    const isFullyCompleted = updated.paymentStatus === 'paid' && updated.orderStatus === 'selesai';
+
+    // Trigger commission activation on transition to Lunas (paid) AND Selesai (selesai)
+    if (!wasFullyCompleted && isFullyCompleted) {
       await this.activatePendingCommission(updated.id);
+    } 
+    // Deactivate commission if it WAS active but now transitions AWAY from Lunas & Selesai
+    else if (wasFullyCompleted && !isFullyCompleted) {
+      await this.deactivateCommission(updated.id);
     }
   },
 
@@ -904,6 +926,58 @@ export const db = {
     }
   },
 
+  async deactivateCommission(orderId: string): Promise<void> {
+    if (hasSupabase()) {
+      // Find active (paid) commission
+      const { data: comm } = await supabase
+        .from('affiliate_commissions')
+        .select('*')
+        .eq('order_id', orderId)
+        .eq('status', 'paid')
+        .single();
+        
+      if (comm) {
+        // Revert commission status to pending
+        await supabase
+          .from('affiliate_commissions')
+          .update({ status: 'pending' })
+          .eq('id', comm.id);
+          
+        // Subtract from affiliate wallet
+        const { data: aff } = await supabase
+          .from('affiliates')
+          .select('wallet_balance')
+          .eq('id', comm.affiliate_id)
+          .single();
+          
+        if (aff) {
+          const newBalance = Math.max(0, Number(aff.wallet_balance) - Number(comm.amount));
+          await supabase
+            .from('affiliates')
+            .update({ wallet_balance: newBalance })
+            .eq('id', comm.affiliate_id);
+        }
+      }
+    } else {
+      const commissions = getStorage<any[]>('rengganis_affiliate_commissions', []);
+      const commIdx = commissions.findIndex(c => c.order_id === orderId && c.status === 'paid');
+      if (commIdx !== -1) {
+        commissions[commIdx].status = 'pending';
+        setStorage('rengganis_affiliate_commissions', commissions);
+        
+        const amount = commissions[commIdx].amount;
+        const affiliateId = commissions[commIdx].affiliate_id;
+        
+        const affiliates = getStorage<any[]>('rengganis_affiliates', []);
+        const affIdx = affiliates.findIndex(a => a.id === affiliateId);
+        if (affIdx !== -1) {
+          affiliates[affIdx].wallet_balance = Math.max(0, (affiliates[affIdx].wallet_balance || 0) - amount);
+          setStorage('rengganis_affiliates', affiliates);
+        }
+      }
+    }
+  },
+
   async getOrderById(id: string): Promise<Order | undefined> {
     if (hasSupabase()) {
       const { data: ord } = await supabase.from('orders').select('*').eq('id', id).single();
@@ -929,6 +1003,9 @@ export const db = {
           createdAt: ord.created_at,
           affiliateCode: ord.affiliate_code || undefined,
           affiliateChannel: ord.affiliate_channel || undefined,
+          waConfirmPayCount: ord.wa_confirm_pay_count || 0,
+          waReadyPickupCount: ord.wa_ready_pickup_count || 0,
+          waShippingCount: ord.wa_shipping_count || 0,
           items: itemsData ? itemsData.map(i => ({
             id: i.id,
             productId: i.product_id,
@@ -1078,7 +1155,8 @@ export const db = {
             subtitle: b.subtitle,
             imageUrl: b.image_url,
             tag: b.tag,
-            couponCode: b.coupon_code || ''
+            couponCode: b.coupon_code || '',
+            redirectUrl: b.redirect_url || ''
           }));
           
           setStorage('rengganis_banners', mapped);
@@ -1124,7 +1202,8 @@ export const db = {
             subtitle: b.subtitle,
             image_url: b.imageUrl,
             tag: b.tag,
-            coupon_code: b.couponCode || ''
+            coupon_code: b.couponCode || '',
+            redirect_url: b.redirectUrl || ''
           }));
           const { error } = await supabase.from('promo_banners').insert(insertData);
           if (error) console.error('[Supabase promo_banners Insert Error]', error);
