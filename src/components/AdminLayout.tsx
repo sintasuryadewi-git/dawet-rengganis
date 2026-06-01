@@ -108,13 +108,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 p-6 md:p-10 overflow-y-auto max-w-6xl mx-auto w-full">
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <main className="flex-1 p-6 md:p-8 overflow-y-auto max-w-[1360px] mx-auto w-full">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 pb-4 border-b border-gray-100">
           <div>
             <h1 className="text-4xl md:text-5xl font-serif font-black text-[#04342C] tracking-tight">{title}</h1>
             <p className="text-base text-gray-600 font-normal mt-2">Kelola operasional dan kembangkan Dawet Rengganis.</p>
           </div>
-          <div className="bg-white border border-gray-150 px-4.5 py-2.5 rounded-xl flex items-center gap-3 shadow-sm self-start">
+          <div className="bg-white border border-gray-150 px-4.5 py-2.5 rounded-xl flex items-center gap-3 shadow-sm self-start md:self-center shrink-0">
             <div className="w-3 h-3 rounded-full bg-green-500 animate-ping"></div>
             <span className="text-sm font-bold text-gray-800">Sistem Online (Simulasi)</span>
           </div>

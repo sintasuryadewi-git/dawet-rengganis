@@ -159,37 +159,37 @@ export default function AnalyticsDashboard() {
       </div>
 
       {/* KPI METRICS OVERVIEW CARDS GRID */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
         {[
           { title: 'Total Kunjungan (Sessions)', val: overview.totalSessions.toLocaleString('id-ID'), icon: '📈', desc: 'Sesi interaksi aktif', color: 'text-primary' },
           { title: 'Pengunjung Unik (UV)', val: overview.uniqueVisitors.toLocaleString('id-ID'), icon: '👤', desc: 'Pembeli unik terdeteksi', color: 'text-amber-600' },
           { title: 'Halaman Dilihat (PV)', val: overview.totalPageViews.toLocaleString('id-ID'), icon: '👁️', desc: 'Total load halaman web', color: 'text-emerald-600' },
           { title: 'Rasio Konversi (CVR)', val: `${overview.conversionRate}%`, icon: '🎯', desc: 'Pengunjung hingga menjadi Deal', color: 'text-gold' }
         ].map((kpi, idx) => (
-          <div key={idx} className="bg-white rounded-3xl p-5.5 border border-gray-150 shadow-sm flex flex-col justify-between min-h-[130px]">
-            <div className="flex justify-between items-start">
+          <div key={idx} className="bg-white rounded-3xl p-5 border border-gray-150 shadow-sm flex flex-col justify-between min-h-[120px] transition-all hover:shadow-md">
+            <div className="flex justify-between items-start gap-3">
               <div>
                 <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">{kpi.title}</span>
                 <h3 className={`text-2xl sm:text-3xl font-mono font-black mt-1.5 ${kpi.color}`}>{kpi.val}</h3>
               </div>
-              <span className="text-2xl p-2 bg-gray-50 rounded-xl">{kpi.icon}</span>
+              <span className="text-2xl p-2 bg-gray-50 rounded-xl shrink-0">{kpi.icon}</span>
             </div>
-            <span className="text-xs text-gray-500 font-medium italic mt-2">{kpi.desc}</span>
+            <span className="text-xs text-gray-500 font-medium italic mt-2.5">{kpi.desc}</span>
           </div>
         ))}
       </div>
 
       {/* 1. TREN KUNJUNGAN HARIAN (PV & UV) - FULL WIDTH CARD */}
-      <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm mb-6 space-y-4">
-        <div className="flex justify-between items-center border-b pb-3">
+      <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm mb-6 space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b pb-3.5">
           <div>
-            <h3 className="text-xs font-bold text-primary uppercase tracking-wider">📈 Tren Kunjungan Harian (PV & UV) - Nasional</h3>
-            <p className="text-[9px] text-gray-400 font-light mt-0.5">Statistik perbandingan load halaman website (Page Views) vs pengunjung unik (Unique Visitors) secara real-time.</p>
+            <h3 className="text-sm font-bold text-[#04342C] uppercase tracking-wider">📈 Tren Kunjungan Harian (PV & UV) - Nasional</h3>
+            <p className="text-xs text-gray-500 font-normal mt-1">Statistik perbandingan load halaman website (Page Views) vs pengunjung unik (Unique Visitors) secara real-time.</p>
           </div>
           {/* Chart Legend */}
-          <div className="flex gap-3 text-[9px] font-bold text-gray-500">
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500"></span> Page Views</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500"></span> Unique Visitors</span>
+          <div className="flex gap-3 text-xs font-bold text-gray-600 shrink-0">
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-emerald-500"></span> Page Views</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-500"></span> Unique Visitors</span>
           </div>
         </div>
 

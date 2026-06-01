@@ -267,13 +267,13 @@ export default function ManageProducts() {
                   <div className="flex gap-2 w-full sm:w-auto shrink-0 self-end sm:self-center">
                     <button
                       onClick={() => handleEdit(product)}
-                      className="flex-1 sm:flex-none px-4.5 py-2.5 bg-gray-50 hover:bg-gold/15 text-primary text-sm rounded-xl font-bold border border-gray-250 transition-all"
+                      className="flex-1 sm:flex-none px-3.5 py-1.5 bg-gray-50 hover:bg-gold/15 text-primary text-sm rounded-xl font-bold border border-gray-250 transition-all shadow-sm"
                     >
                       ✏️ Edit
                     </button>
                     <button
                       onClick={() => handleDelete(product.id)}
-                      className="flex-1 sm:flex-none px-4.5 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm rounded-xl font-bold border border-red-150 transition-all"
+                      className="flex-1 sm:flex-none px-3.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm rounded-xl font-bold border border-red-150 transition-all shadow-sm"
                     >
                       🗑️ Hapus
                     </button>
