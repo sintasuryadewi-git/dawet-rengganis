@@ -67,21 +67,21 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
         
         <div className="relative z-10">
           <div className="mb-8 text-center md:text-left">
-            <span className="font-serif italic text-gold text-sm">Dashboard Pengelola</span>
-            <h2 className="text-2xl font-serif font-bold text-white mt-1">{logoText}</h2>
+            <span className="font-serif italic text-gold text-base">Dashboard Pengelola</span>
+            <h2 className="text-3xl font-serif font-extrabold text-white mt-1.5">{logoText}</h2>
           </div>
 
-          <nav className="space-y-1">
+          <nav className="space-y-1.5">
             {navItems.map((item) => {
               const isActive = pathname === item.path;
               return (
                 <Link key={item.path} href={item.path}>
-                  <div className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  <div className={`flex items-center gap-3.5 px-4.5 py-3.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
                     isActive 
                       ? 'bg-[#0c4e40] text-white border-l-4 border-gold shadow-md' 
-                      : 'hover:bg-primaryHover text-white/80 hover:text-white'
+                      : 'hover:bg-primaryHover text-white/90 hover:text-white'
                   }`}>
-                    <span>{item.icon}</span>
+                    <span className="text-lg">{item.icon}</span>
                     <span>{item.name}</span>
                   </div>
                 </Link>
@@ -92,16 +92,16 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
 
         <div className="relative z-10 mt-8 pt-6 border-t border-white/10 space-y-3">
           <Link href="/">
-            <div className="flex items-center gap-3 px-4 py-2 text-xs text-white/70 hover:text-white transition-colors cursor-pointer font-medium">
-              <span>🌐</span>
+            <div className="flex items-center gap-3 px-4 py-2.5 text-sm text-white/85 hover:text-white transition-colors cursor-pointer font-semibold">
+              <span className="text-base">🌐</span>
               <span>Website Customer</span>
             </div>
           </Link>
           <button 
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold bg-red-800/40 text-red-100 hover:bg-red-800 hover:text-white rounded-xl transition-all"
+            className="w-full flex items-center gap-3.5 px-4.5 py-3.5 text-base font-bold bg-red-800/45 text-red-100 hover:bg-red-800 hover:text-white rounded-xl transition-all"
           >
-            <span>🚪</span>
+            <span className="text-lg">🚪</span>
             <span>Keluar Admin</span>
           </button>
         </div>
@@ -111,12 +111,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
       <main className="flex-1 p-6 md:p-10 overflow-y-auto max-w-6xl mx-auto w-full">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-serif font-bold text-primaryHover">{title}</h1>
-            <p className="text-sm text-gray-500 font-light mt-1">Kelola operasional dan kembangkan Dawet Rengganis.</p>
+            <h1 className="text-4xl md:text-5xl font-serif font-black text-[#04342C] tracking-tight">{title}</h1>
+            <p className="text-base text-gray-600 font-normal mt-2">Kelola operasional dan kembangkan Dawet Rengganis.</p>
           </div>
-          <div className="bg-white border border-gray-100 px-4 py-2 rounded-xl flex items-center gap-3 shadow-sm self-start">
-            <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-ping"></div>
-            <span className="text-xs font-semibold text-gray-700">Sistem Online (Simulasi)</span>
+          <div className="bg-white border border-gray-150 px-4.5 py-2.5 rounded-xl flex items-center gap-3 shadow-sm self-start">
+            <div className="w-3 h-3 rounded-full bg-green-500 animate-ping"></div>
+            <span className="text-sm font-bold text-gray-800">Sistem Online (Simulasi)</span>
           </div>
         </header>
 

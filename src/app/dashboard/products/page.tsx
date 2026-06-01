@@ -213,49 +213,49 @@ export default function ManageProducts() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Products List (Left Side, taking 2 cols) */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
-            <h3 className="text-lg font-serif font-bold text-primaryHover mb-4">Varian Menu Saat Ini</h3>
+          <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm">
+            <h3 className="text-xl font-serif font-black text-[#04342C] mb-5">Varian Menu Saat Ini</h3>
             
-            <div className="divide-y divide-gray-100">
+            <div className="divide-y divide-gray-150">
               {products.map((product) => (
-                <div key={product.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                  <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 border shrink-0">
+                <div key={product.id} className="py-5 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                  <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 border shrink-0">
                     <Image src={product.imageUrl} alt={product.name} fill className="object-cover" unoptimized />
                   </div>
 
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-semibold text-primary">{product.name}</h4>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                      <h4 className="font-bold text-primary text-base sm:text-lg">{product.name}</h4>
+                      <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase ${
                         product.isAvailable ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
                         {product.isAvailable ? 'Tersedia' : 'Habis'}
                       </span>
                       {product.promoType === 'discount' && product.discountPrice && (
-                        <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                        <span className="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold uppercase">
                           Diskon Toko
                         </span>
                       )}
                       {product.promoType === 'buy_get' && (
-                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                        <span className="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded text-xs font-bold uppercase">
                           Beli {product.buyQty} Gratis {product.getFreeQty}
                         </span>
                       )}
                     </div>
                     {product.tagline && (
-                      <p className="text-[11px] text-primaryHover/70 italic mt-0.5 font-medium">{product.tagline}</p>
+                      <p className="text-xs text-primaryHover/80 italic mt-1 font-semibold">{product.tagline}</p>
                     )}
-                    <p className="text-xs text-gray-500 font-light mt-1 line-clamp-2">{product.description}</p>
-                    <div className="flex items-center gap-4 mt-2 flex-wrap text-xs">
+                    <p className="text-sm text-gray-600 font-normal mt-1.5 line-clamp-2">{product.description}</p>
+                    <div className="flex items-center gap-4 mt-2.5 flex-wrap text-sm">
                       {product.promoType === 'discount' && product.discountPrice ? (
-                        <p className="font-bold text-sm text-goldHover">
+                        <p className="font-bold text-base text-goldHover">
                           Rp {product.discountPrice.toLocaleString('id-ID')}{' '}
-                          <span className="text-gray-400 line-through text-xs font-light ml-1">
+                          <span className="text-gray-400 line-through text-xs font-light ml-1.5">
                             Rp {product.price.toLocaleString('id-ID')}
                           </span>
                         </p>
                       ) : (
-                        <p className="font-bold text-sm text-goldHover">Rp {product.price.toLocaleString('id-ID')}</p>
+                        <p className="font-bold text-base text-goldHover">Rp {product.price.toLocaleString('id-ID')}</p>
                       )}
                       <span className="text-gray-400">|</span>
                       <span className="text-gray-600 font-semibold">
@@ -267,13 +267,13 @@ export default function ManageProducts() {
                   <div className="flex gap-2 w-full sm:w-auto shrink-0 self-end sm:self-center">
                     <button
                       onClick={() => handleEdit(product)}
-                      className="flex-1 sm:flex-none px-3.5 py-1.5 bg-gray-50 hover:bg-gold/15 text-primary text-xs rounded-xl font-medium border border-gray-200"
+                      className="flex-1 sm:flex-none px-4.5 py-2.5 bg-gray-50 hover:bg-gold/15 text-primary text-sm rounded-xl font-bold border border-gray-250 transition-all"
                     >
                       ✏️ Edit
                     </button>
                     <button
                       onClick={() => handleDelete(product.id)}
-                      className="flex-1 sm:flex-none px-3.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs rounded-xl font-medium border border-red-100"
+                      className="flex-1 sm:flex-none px-4.5 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm rounded-xl font-bold border border-red-150 transition-all"
                     >
                       🗑️ Hapus
                     </button>

@@ -148,27 +148,27 @@ export default function ManageMembers() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-gray-50 border-b border-gray-100 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                      <th className="py-4 px-5 font-semibold">Nama Lengkap</th>
+                    <tr className="bg-[#04342C] text-white text-sm font-bold uppercase tracking-wider">
+                      <th className="py-4 px-5 font-semibold rounded-l-xl">Nama Lengkap</th>
                       <th className="py-4 px-5 font-semibold">No. WhatsApp</th>
                       <th className="py-4 px-5 font-semibold">Email</th>
                       <th className="py-4 px-5 font-semibold">Saldo Wallet</th>
                       <th className="py-4 px-5 font-semibold">Bergabung</th>
-                      <th className="py-4 px-5 text-center font-semibold">Aksi Wallet</th>
+                      <th className="py-4 px-5 text-center font-semibold rounded-r-xl">Aksi Wallet</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 text-sm">
                     {filteredMembers.map((member) => (
-                      <tr key={member.id} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="py-4 px-5 font-semibold text-primary">{member.name}</td>
-                        <td className="py-4 px-5 text-gray-700 font-mono text-xs">{member.phone}</td>
-                        <td className="py-4 px-5 text-gray-600 text-xs">{member.email}</td>
+                      <tr key={member.id} className="hover:bg-gray-50/50 transition-colors text-sm">
+                        <td className="py-4 px-5 font-semibold text-primary text-base">{member.name}</td>
+                        <td className="py-4 px-5 text-gray-700 font-mono text-sm">{member.phone}</td>
+                        <td className="py-4 px-5 text-gray-650 text-sm">{member.email}</td>
                         <td className="py-4 px-5">
-                          <span className="font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg text-xs">
+                          <span className="font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg text-sm border border-emerald-100">
                             Rp {(member.balance || 0).toLocaleString('id-ID')}
                           </span>
                         </td>
-                        <td className="py-4 px-5 text-gray-500 text-xs">
+                        <td className="py-4 px-5 text-gray-550 text-sm">
                           {new Date(member.createdAt).toLocaleDateString('id-ID', {
                             year: 'numeric',
                             month: 'short',
@@ -179,19 +179,19 @@ export default function ManageMembers() {
                           <div className="flex items-center justify-center gap-2">
                             <button
                               onClick={() => { setWalletModal({ type: 'topup', member }); setWalletAmount(''); setWalletNote(''); }}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow-md"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-all shadow-sm hover:shadow-md"
                             >
                               💰 Top-Up
                             </button>
                             <button
                               onClick={() => { setWalletModal({ type: 'deduct', member }); setWalletAmount(''); setWalletNote(''); }}
-                              className="bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow-md"
+                              className="bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-lg transition-all shadow-sm hover:shadow-md"
                             >
                               ➖ Koreksi
                             </button>
                             <button
                               onClick={() => handleDeleteMember(member)}
-                              className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow-md"
+                              className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold px-3 py-2 rounded-lg transition-all shadow-sm hover:shadow-md"
                             >
                               🗑️ Hapus
                             </button>

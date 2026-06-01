@@ -203,18 +203,18 @@ export default function ManageStempel() {
         
         {/* LEFT COLUMN (2 COLS): Pending Requests Live Queue */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+          <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
             <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="text-sm font-bold text-primary uppercase tracking-wider">🏵️ Antrean Permintaan Stempel Masuk (Live)</h3>
+              <h3 className="text-base font-bold text-[#04342C] uppercase tracking-wider">🏵️ Antrean Permintaan Stempel Masuk (Live)</h3>
               <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-ping"></div>
             </div>
 
             {isLoadingQueue && requests.length === 0 ? (
-              <div className="text-center py-8 text-gray-400 font-light text-xs">Memuat antrean...</div>
+              <div className="text-center py-8 text-gray-400 font-light text-sm">Memuat antrean...</div>
             ) : requests.length === 0 ? (
               <div className="text-center py-10 space-y-2">
                 <span className="text-3xl block">✨</span>
-                <p className="text-gray-400 font-light text-xs">Belum ada permohonan stempel dari pelanggan saat ini.</p>
+                <p className="text-gray-400 font-light text-sm">Belum ada permohonan stempel dari pelanggan saat ini.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
@@ -224,18 +224,18 @@ export default function ManageStempel() {
                   return (
                     <div key={req.id} className="bg-gray-50 rounded-2xl p-5 border border-gray-150/20 flex flex-col justify-between space-y-4 relative overflow-hidden">
                       {/* Premium Red Unverified Accent Ribbon */}
-                      <div className="absolute top-0 right-0 bg-red-600 text-white font-sans text-[7px] font-bold px-2 py-0.5 uppercase tracking-widest rounded-bl-lg">
+                      <div className="absolute top-0 right-0 bg-red-600 text-white font-sans text-[8px] font-bold px-2 py-0.5 uppercase tracking-widest rounded-bl-lg">
                         Unverified
                       </div>
 
                       <div>
                         <div className="flex justify-between items-start">
                           <div>
-                            <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Pelanggan</span>
-                            <span className="font-bold text-gray-800 text-sm block mt-0.5">{custName}</span>
-                            <span className="text-xs text-gray-500 font-light block">{custPhone}</span>
+                            <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">Pelanggan</span>
+                            <span className="font-bold text-gray-800 text-base block mt-0.5">{custName}</span>
+                            <span className="text-sm text-gray-550 font-light block">{custPhone}</span>
                           </div>
-                          <span className="text-xs bg-[#EAF4EE] text-primary font-bold px-2.5 py-1 rounded-full shrink-0">
+                          <span className="text-sm bg-[#EAF4EE] text-primary font-bold px-3 py-1.5 rounded-full shrink-0">
                             🏵️ +{req.stamps_requested} Stamp
                           </span>
                         </div>
@@ -287,8 +287,8 @@ export default function ManageStempel() {
 
         {/* RIGHT COLUMN (1 COL): Manual Rewards Redemption Lookup */}
         <div className="space-y-6">
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-primary uppercase tracking-wider block border-b pb-2">🎁 Klaim / Penukaran Reward Gratis</h3>
+          <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
+            <h3 className="text-base font-bold text-[#04342C] uppercase tracking-wider block border-b pb-2">🎁 Klaim / Penukaran Reward Gratis</h3>
             
             <form onSubmit={(e) => handleSearchMember(e)} className="space-y-3">
               <div className="flex gap-2">
@@ -297,18 +297,18 @@ export default function ManageStempel() {
                   placeholder="No WhatsApp Member..."
                   value={searchPhone}
                   onChange={(e) => setSearchPhone(e.target.value)}
-                  className="flex-1 px-4 py-2.5 rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-primary border-gray-200 text-xs"
+                  className="flex-1 px-4 py-2.5 rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-primary border-gray-200 text-sm"
                 />
                 <button
                   type="submit"
                   disabled={searchLoading}
-                  className="bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0"
+                  className="bg-primary hover:bg-primaryHover text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shrink-0"
                 >
                   {searchLoading ? 'Cari...' : 'Cari'}
                 </button>
               </div>
               {searchError && (
-                <p className="text-red-600 text-[10px] font-medium leading-normal">⚠️ {searchError}</p>
+                <p className="text-red-600 text-xs font-semibold leading-normal">⚠️ {searchError}</p>
               )}
             </form>
 
@@ -316,25 +316,25 @@ export default function ManageStempel() {
             {searchedMemberProfile && searchedMemberCard && (
               <div className="bg-gray-50 rounded-2xl p-4 border border-gray-150/20 space-y-4 animate-fade-in">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 bg-primary text-white rounded-full flex items-center justify-center font-bold text-xs shrink-0">
+                  <div className="w-10 h-10 bg-primary text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0">
                     {searchedMemberProfile.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-bold text-gray-800 text-xs truncate">{searchedMemberProfile.name}</p>
-                    <p className="text-[9px] text-gray-500 font-light truncate">{searchedMemberProfile.phone}</p>
+                    <p className="font-bold text-gray-800 text-sm truncate">{searchedMemberProfile.name}</p>
+                    <p className="text-xs text-gray-550 font-light truncate">{searchedMemberProfile.phone}</p>
                   </div>
                 </div>
 
                 <div className="bg-white p-3.5 rounded-xl border border-gray-200/50 flex justify-between items-center">
                   <div>
-                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">Stempel Aktif</span>
-                    <span className="text-lg font-mono font-bold text-primary block mt-0.5">
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">Stempel Aktif</span>
+                    <span className="text-xl font-mono font-bold text-primary block mt-0.5">
                       {searchedMemberCard.current_stamps || 0} / {config.stamps_required}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block text-right">Total Akumulasi</span>
-                    <span className="text-lg font-mono font-bold text-gray-500 block mt-0.5 text-right">
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block text-right">Total Akumulasi</span>
+                    <span className="text-xl font-mono font-bold text-gray-500 block mt-0.5 text-right">
                       {searchedMemberCard.total_earned || 0}
                     </span>
                   </div>
@@ -344,13 +344,13 @@ export default function ManageStempel() {
                 {searchedMemberCard.current_stamps >= config.stamps_required ? (
                   <button
                     onClick={handleRedeemReward}
-                    className="w-full py-3 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 active:scale-[0.97] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
+                    className="w-full py-3.5 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 active:scale-[0.97] text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
                   >
                     🎉 Tukar Reward (Potong {config.stamps_required} Stamp)
                   </button>
                 ) : (
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center">
-                    <p className="text-amber-800 text-[10px] font-medium leading-relaxed">
+                    <p className="text-amber-800 text-xs font-semibold leading-relaxed">
                       ⚠️ Stempel belum penuh ({searchedMemberCard.current_stamps}/{config.stamps_required}). Butuh {config.stamps_required - searchedMemberCard.current_stamps} stempel lagi untuk menukarkan kupon gratis.
                     </p>
                   </div>
@@ -360,9 +360,9 @@ export default function ManageStempel() {
           </div>
 
           {/* NEW SECTION: GENERATE & PRINT BRAND STAMP QR CODE */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+          <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
             <div className="border-b pb-2 flex justify-between items-center">
-              <h3 className="text-sm font-bold text-primary uppercase tracking-wider block">🖨️ Cetak QR Code Loyalitas</h3>
+              <h3 className="text-base font-bold text-[#04342C] uppercase tracking-wider block">🖨️ Cetak QR Code Loyalitas</h3>
               <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">Siap Cetak</span>
             </div>
             

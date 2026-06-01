@@ -110,17 +110,17 @@ export default function ShippingSettings() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Zones List (Left, 2 cols) */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
+          <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-serif font-bold text-primaryHover">Zona Pengiriman Terdaftar</h3>
+              <h3 className="text-xl font-serif font-black text-[#04342C]">Zona Pengiriman Terdaftar</h3>
               <button 
                 onClick={handleOpenAdd}
-                className="bg-primary hover:bg-primaryHover text-white font-bold text-xs px-4 py-2 rounded-xl transition-all"
+                className="bg-primary hover:bg-primaryHover text-white font-bold text-sm px-5 py-2.5 rounded-xl transition-all"
               >
                 ➕ Tambah Zona Baru
               </button>
             </div>
-            <p className="text-xs text-gray-500 font-light mb-6">
+            <p className="text-sm text-gray-600 font-normal mb-6">
               Biaya pengiriman akan otomatis dikenakan kepada pelanggan berdasarkan zona kecamatan yang mereka pilih saat checkout.
             </p>
  
@@ -131,33 +131,33 @@ export default function ShippingSettings() {
                   className={`p-5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     editingId === zone.id 
                       ? 'border-gold bg-gold/5 shadow-md shadow-gold/5' 
-                      : 'border-gray-100 bg-gray-50/50 hover:bg-gray-50'
+                      : 'border-gray-150 bg-gray-50/50 hover:bg-gray-50'
                   }`}
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-primary">{zone.name}</h4>
-                      <span className="text-[10px] font-mono bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full font-bold">
+                      <h4 className="font-bold text-primary text-base">{zone.name}</h4>
+                      <span className="text-xs font-mono bg-gray-150 text-gray-550 px-2 py-0.5 rounded-full font-bold">
                         {zone.id.toUpperCase()}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 font-light mt-1">{zone.description}</p>
+                    <p className="text-sm text-gray-550 font-normal mt-1">{zone.description}</p>
                   </div>
  
                   <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
-                    <p className="text-lg font-bold text-goldHover">Rp {zone.cost.toLocaleString('id-ID')}</p>
+                    <p className="text-xl font-extrabold text-goldHover">Rp {zone.cost.toLocaleString('id-ID')}</p>
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleEdit(zone)}
                         disabled={editingId !== null && editingId !== zone.id}
-                        className="px-3 py-2 bg-white hover:bg-primary hover:text-ivory text-primary border border-gray-200 text-xs rounded-xl font-medium transition-all shadow-sm"
+                        className="px-3.5 py-2 bg-white hover:bg-primary hover:text-ivory text-primary border border-gray-250 text-sm rounded-xl font-bold transition-all shadow-sm"
                       >
                         ⚙️ Edit
                       </button>
                       <button
                         onClick={() => handleDelete(zone.id)}
                         disabled={editingId !== null}
-                        className="px-3 py-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-100 text-xs rounded-xl font-medium transition-all shadow-sm"
+                        className="px-3.5 py-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-150 text-sm rounded-xl font-bold transition-all shadow-sm"
                       >
                         🗑️ Hapus
                       </button>

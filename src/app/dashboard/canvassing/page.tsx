@@ -536,38 +536,38 @@ export default function CanvassingDashboard() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                    <th className="pb-3 pl-2">Nama Prospek</th>
-                    <th className="pb-3">Kategori & Lokasi</th>
-                    <th className="pb-3 text-center">Status</th>
-                    <th className="pb-3 pr-2 text-right">Outreach</th>
+                  <tr className="bg-[#04342C] text-white text-sm font-bold uppercase tracking-wider">
+                    <th className="py-4 px-5 rounded-l-xl">Nama Prospek</th>
+                    <th className="py-4 px-5">Kategori & Lokasi</th>
+                    <th className="py-4 px-5 text-center">Status</th>
+                    <th className="py-4 px-5 rounded-r-xl text-right">Outreach</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {filteredLeads.map(lead => (
                     <tr 
                       key={lead.id} 
-                      className={`text-xs hover:bg-gray-50/80 transition-colors cursor-pointer group`}
+                      className={`text-sm hover:bg-gray-50/80 transition-colors cursor-pointer group`}
                       onClick={() => {
                         setSelectedLead(lead);
                         setDrawerOpen(true);
                       }}
                     >
-                      <td className="py-4 pl-2 font-bold text-primary group-hover:text-goldHover">
+                      <td className="py-4 px-5 font-bold text-primary group-hover:text-goldHover">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span>{lead.name}</span>
                           {lead.phoneVerified && (
-                            <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-600 px-1 py-0.2 rounded text-[8px] font-bold border border-emerald-200 uppercase tracking-wider scale-90 origin-left">
+                            <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-600 px-1 py-0.2 rounded text-[10px] font-bold border border-emerald-200 uppercase tracking-wider scale-90 origin-left">
                               WA ✓
                             </span>
                           )}
                           {lead.instagramVerified && (
-                            <span className="inline-flex items-center gap-0.5 bg-purple-50 text-purple-600 px-1 py-0.2 rounded text-[8px] font-bold border border-purple-200 uppercase tracking-wider scale-90 origin-left">
+                            <span className="inline-flex items-center gap-0.5 bg-purple-50 text-purple-600 px-1 py-0.2 rounded text-[10px] font-bold border border-purple-200 uppercase tracking-wider scale-90 origin-left">
                               IG ✓
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-normal text-gray-400 mt-1">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-normal text-gray-400 mt-1">
                           <span className="flex items-center gap-0.5">
                             📞 {lead.phone}
                             {lead.phoneVerified ? (
@@ -588,22 +588,22 @@ export default function CanvassingDashboard() {
                           )}
                         </div>
                       </td>
-                      <td className="py-4">
-                        <span className="font-semibold text-gray-700">{getCategoryLabel(lead.category)}</span>
-                        <span className="block text-[10px] text-gray-400">{lead.city}</span>
+                      <td className="py-4 px-5">
+                        <span className="font-semibold text-gray-700 text-sm">{getCategoryLabel(lead.category)}</span>
+                        <span className="block text-xs text-gray-400">{lead.city}</span>
                       </td>
-                      <td className="py-4 text-center">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider ${getStatusBadgeClass(lead.status)}`}>
+                      <td className="py-4 px-5 text-center">
+                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold border uppercase tracking-wider ${getStatusBadgeClass(lead.status)}`}>
                           {getStatusLabel(lead.status)}
                         </span>
                       </td>
-                      <td className="py-4 pr-2 text-right" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-4 px-5 text-right" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => {
                             setSelectedLead(lead);
                             setDrawerOpen(true);
                           }}
-                          className="bg-primary hover:bg-primaryHover text-white px-3 py-1.5 rounded-xl font-bold text-[10px] transition-all shadow-sm"
+                          className="bg-primary hover:bg-primaryHover text-white px-4 py-2 rounded-xl font-bold text-xs transition-all shadow-sm"
                         >
                           Outreach 💬
                         </button>

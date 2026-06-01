@@ -42,36 +42,36 @@ export default function DashboardOverview() {
     <AdminLayout title="Ringkasan Bisnis">
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Omset (Lunas)</p>
-            <h3 className="text-2xl font-bold text-primary mt-1">Rp {stats.revenue.toLocaleString('id-ID')}</h3>
+            <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Total Omset (Lunas)</p>
+            <h3 className="text-3xl font-extrabold text-[#04342C] mt-1.5">Rp {stats.revenue.toLocaleString('id-ID')}</h3>
           </div>
-          <span className="text-2xl bg-primary/10 p-3 rounded-2xl">💰</span>
+          <span className="text-3xl bg-primary/10 p-3.5 rounded-2xl">💰</span>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Pesanan</p>
-            <h3 className="text-2xl font-bold text-primary mt-1">{stats.ordersCount} Transaksi</h3>
+            <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Total Pesanan</p>
+            <h3 className="text-3xl font-extrabold text-[#04342C] mt-1.5">{stats.ordersCount} Transaksi</h3>
           </div>
-          <span className="text-2xl bg-primary/10 p-3 rounded-2xl">📦</span>
+          <span className="text-3xl bg-primary/10 p-3.5 rounded-2xl">📦</span>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Database Member</p>
-            <h3 className="text-2xl font-bold text-primary mt-1">{stats.membersCount} Anggota</h3>
+            <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Database Member</p>
+            <h3 className="text-3xl font-extrabold text-[#04342C] mt-1.5">{stats.membersCount} Anggota</h3>
           </div>
-          <span className="text-2xl bg-primary/10 p-3 rounded-2xl">👥</span>
+          <span className="text-3xl bg-primary/10 p-3.5 rounded-2xl">👥</span>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Menu Aktif</p>
-            <h3 className="text-2xl font-bold text-primary mt-1">{stats.productsCount} Varian</h3>
+            <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Menu Aktif</p>
+            <h3 className="text-3xl font-extrabold text-[#04342C] mt-1.5">{stats.productsCount} Varian</h3>
           </div>
-          <span className="text-2xl bg-primary/10 p-3 rounded-2xl">🥤</span>
+          <span className="text-3xl bg-primary/10 p-3.5 rounded-2xl">🥤</span>
         </div>
       </div>
 

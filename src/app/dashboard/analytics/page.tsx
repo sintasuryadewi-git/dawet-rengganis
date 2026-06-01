@@ -123,10 +123,10 @@ export default function AnalyticsDashboard() {
       )}
 
       {/* Top Filter Panel */}
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-white p-5 rounded-3xl border border-gray-100 shadow-sm mb-6">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-white p-6 rounded-3xl border border-gray-150 shadow-sm mb-6">
         <div>
-          <h2 className="font-serif font-black text-primary text-base">Dashboard Lalu Lintas Pelanggan</h2>
-          <p className="text-[11px] text-gray-500 font-light mt-0.5">Analisis konversi dan demografi pengunjung Dawet Rengganis secara real-time.</p>
+          <h2 className="font-serif font-black text-[#04342C] text-xl">Dashboard Lalu Lintas Pelanggan</h2>
+          <p className="text-sm text-gray-600 font-normal mt-1.5">Analisis konversi dan demografi pengunjung Dawet Rengganis secara real-time.</p>
         </div>
         
         {/* Days range selector tabs and Reset button */}
@@ -166,15 +166,15 @@ export default function AnalyticsDashboard() {
           { title: 'Halaman Dilihat (PV)', val: overview.totalPageViews.toLocaleString('id-ID'), icon: '👁️', desc: 'Total load halaman web', color: 'text-emerald-600' },
           { title: 'Rasio Konversi (CVR)', val: `${overview.conversionRate}%`, icon: '🎯', desc: 'Pengunjung hingga menjadi Deal', color: 'text-gold' }
         ].map((kpi, idx) => (
-          <div key={idx} className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between min-h-[120px]">
+          <div key={idx} className="bg-white rounded-3xl p-5.5 border border-gray-150 shadow-sm flex flex-col justify-between min-h-[130px]">
             <div className="flex justify-between items-start">
               <div>
-                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block">{kpi.title}</span>
-                <h3 className={`text-xl sm:text-2xl font-mono font-black mt-1 ${kpi.color}`}>{kpi.val}</h3>
+                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">{kpi.title}</span>
+                <h3 className={`text-2xl sm:text-3xl font-mono font-black mt-1.5 ${kpi.color}`}>{kpi.val}</h3>
               </div>
-              <span className="text-xl p-2 bg-gray-50 rounded-xl">{kpi.icon}</span>
+              <span className="text-2xl p-2 bg-gray-50 rounded-xl">{kpi.icon}</span>
             </div>
-            <span className="text-[9px] text-gray-400 font-light italic mt-2">{kpi.desc}</span>
+            <span className="text-xs text-gray-500 font-medium italic mt-2">{kpi.desc}</span>
           </div>
         ))}
       </div>

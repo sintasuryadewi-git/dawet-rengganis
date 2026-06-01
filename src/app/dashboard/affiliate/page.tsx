@@ -199,18 +199,18 @@ export default function ManageAffiliates() {
               <div className="overflow-x-auto rounded-2xl border border-gray-100">
                 <table className="w-full text-left text-sm border-collapse">
                   <thead>
-                    <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
-                      <th className="p-4">Tanggal Diajukan</th>
+                    <tr className="bg-[#04342C] text-white text-sm font-bold uppercase">
+                      <th className="p-4 rounded-l-xl">Tanggal Diajukan</th>
                       <th className="p-4">ID Pencairan</th>
                       <th className="p-4">Nama Mitra</th>
                       <th className="p-4">Metode</th>
                       <th className="p-4">Detail Tujuan</th>
                       <th className="p-4 text-right">Jumlah</th>
                       <th className="p-4 text-center">Status</th>
-                      <th className="p-4 text-center">Konfirmasi WA</th>
+                      <th className="p-4 text-center rounded-r-xl">Konfirmasi WA</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 text-gray-655">
+                  <tbody className="divide-y divide-gray-100 text-gray-700 text-sm">
                     {processedWithdrawals.map((w, idx) => {
                       const affName = w.affiliates?.name || 'Unknown';
                       const affPhone = w.affiliates?.phone || '';
@@ -225,15 +225,15 @@ export default function ManageAffiliates() {
                           );
 
                       return (
-                        <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                          <td className="p-4 text-xs font-light text-gray-400">{new Date(w.created_at).toLocaleString('id-ID')}</td>
-                          <td className="p-4 text-[10px] font-mono select-all text-gray-500 max-w-[120px] truncate" title={w.id}>{w.id}</td>
-                          <td className="p-4 font-bold text-gray-800 text-xs">{affName}</td>
-                          <td className="p-4 font-bold text-xs uppercase text-gray-500">{w.payment_method}</td>
-                          <td className="p-4 text-xs text-gray-600 max-w-xs truncate">{w.account_details}</td>
-                          <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
+                        <tr key={idx} className="hover:bg-gray-50/50 transition-colors text-sm">
+                          <td className="p-4 text-sm font-light text-gray-550">{new Date(w.created_at).toLocaleString('id-ID')}</td>
+                          <td className="p-4 text-xs font-mono select-all text-gray-500 max-w-[120px] truncate" title={w.id}>{w.id}</td>
+                          <td className="p-4 font-bold text-gray-800 text-sm">{affName}</td>
+                          <td className="p-4 font-bold text-sm uppercase text-gray-500">{w.payment_method}</td>
+                          <td className="p-4 text-sm text-gray-600 max-w-xs truncate">{w.account_details}</td>
+                          <td className="p-4 text-right font-mono font-bold text-primary text-base">Rp {Number(w.amount).toLocaleString('id-ID')}</td>
                           <td className="p-4 text-center">
-                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                            <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                               w.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                             }`}>
                               {w.status === 'approved' ? 'Disetujui' : 'Ditolak'}
@@ -245,12 +245,12 @@ export default function ManageAffiliates() {
                                 href={`https://wa.me/${cleanedPhone}?text=${waNotifyText}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#25D366] hover:bg-[#128C7E] text-white text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#25D366] hover:bg-[#128C7E] text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95"
                               >
                                 💬 Kirim WA
                               </a>
                             ) : (
-                              <span className="text-gray-300 italic text-xs">No WA kosong</span>
+                              <span className="text-gray-400 italic text-xs">No WA kosong</span>
                             )}
                           </td>
                         </tr>
@@ -274,8 +274,8 @@ export default function ManageAffiliates() {
             <div className="overflow-x-auto rounded-2xl border border-gray-100">
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
-                  <tr className="bg-gray-50 text-gray-400 text-xs font-bold uppercase border-b border-gray-150">
-                    <th className="p-4">Tanggal Daftar</th>
+                  <tr className="bg-[#04342C] text-white text-sm font-bold uppercase">
+                    <th className="p-4 rounded-l-xl">Tanggal Daftar</th>
                     <th className="p-4">ID Agen</th>
                     <th className="p-4">Nama Lengkap</th>
                     <th className="p-4">Kontak Agen</th>
@@ -283,42 +283,42 @@ export default function ManageAffiliates() {
                     <th className="p-4 text-center">Kode Referral</th>
                     <th className="p-4 text-center">Kode Kupon</th>
                     <th className="p-4 text-right">Saldo Dompet</th>
-                    <th className="p-4 text-center">Status</th>
+                    <th className="p-4 text-center rounded-r-xl">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 text-gray-650">
+                <tbody className="divide-y divide-gray-100 text-gray-700 text-sm">
                   {affiliates.map((aff, idx) => (
-                    <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="p-4 text-xs font-light text-gray-400">{new Date(aff.created_at).toLocaleDateString('id-ID')}</td>
-                      <td className="p-4 text-[10px] font-mono select-all text-gray-500 max-w-[120px] truncate" title={aff.id}>{aff.id}</td>
-                      <td className="p-4 font-bold text-gray-800">{aff.name}</td>
-                      <td className="p-4 text-xs">
+                    <tr key={idx} className="hover:bg-gray-50/50 transition-colors text-sm">
+                      <td className="p-4 text-sm font-light text-gray-550">{new Date(aff.created_at).toLocaleDateString('id-ID')}</td>
+                      <td className="p-4 text-xs font-mono select-all text-gray-500 max-w-[120px] truncate" title={aff.id}>{aff.id}</td>
+                      <td className="p-4 font-bold text-gray-800 text-sm">{aff.name}</td>
+                      <td className="p-4 text-sm">
                         <div className="font-semibold text-gray-700">{aff.phone}</div>
                         <div className="text-gray-400 font-light">{aff.email}</div>
                       </td>
-                      <td className="p-4 text-xs">
+                      <td className="p-4 text-sm">
                         {aff.platform ? (
                           <div className="space-y-1">
                             <div className="flex gap-1.5 flex-wrap">
                               {aff.platform.split(', ').map((p: string) => (
-                                <span key={p} className="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100 uppercase">
+                                <span key={p} className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100 uppercase">
                                   {p === 'tiktok' ? '🎵 TikTok' : p === 'instagram' ? '📸 IG' : p === 'shopee' ? '🛍️ Shopee' : '📺 YT Shorts'}
                                 </span>
                               ))}
                             </div>
-                            <div className="text-[10px] text-gray-500 font-mono select-all bg-gray-50 p-1.5 rounded-lg border leading-normal break-all">
+                            <div className="text-xs text-gray-500 font-mono select-all bg-gray-50 p-1.5 rounded-lg border leading-normal break-all">
                               {aff.username || '-'}
                             </div>
                           </div>
                         ) : (
-                          <span className="text-gray-300 font-light italic">Belum diset</span>
+                          <span className="text-gray-400 font-light italic">Belum diset</span>
                         )}
                       </td>
-                      <td className="p-4 text-center font-mono font-bold text-primary">{aff.code}</td>
-                      <td className="p-4 text-center font-mono font-bold text-goldHover">{aff.coupon_code}</td>
-                      <td className="p-4 text-right font-mono font-bold text-primary">Rp {Number(aff.wallet_balance).toLocaleString('id-ID')}</td>
+                      <td className="p-4 text-center font-mono font-bold text-primary text-sm">{aff.code}</td>
+                      <td className="p-4 text-center font-mono font-bold text-goldHover text-sm">{aff.coupon_code}</td>
+                      <td className="p-4 text-right font-mono font-bold text-primary text-base">Rp {Number(aff.wallet_balance).toLocaleString('id-ID')}</td>
                       <td className="p-4 text-center">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 capitalize">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 capitalize">
                           {aff.status}
                         </span>
                       </td>

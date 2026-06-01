@@ -254,7 +254,7 @@ export default function BrandingSettingsCMS() {
             <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
               Identitas & Logogram
             </span>
-            <h3 className="text-xl font-serif font-bold text-primaryHover mb-6">Logo & Informasi Outlet</h3>
+            <h3 className="text-2xl font-serif font-black text-[#04342C] mb-6">Logo & Informasi Outlet</h3>
 
             <form onSubmit={handleSaveBranding} className="space-y-4">
               <div className="grid grid-cols-3 gap-4">
@@ -387,7 +387,7 @@ export default function BrandingSettingsCMS() {
             </div>
             
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-serif font-bold text-primaryHover">Kelola Banner Slider</h3>
+              <h3 className="text-2xl font-serif font-black text-[#04342C]">Kelola Banner Slider</h3>
               <button
                 type="button"
                 onClick={handleAddBanner}
@@ -549,13 +549,13 @@ export default function BrandingSettingsCMS() {
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-10 border-t border-gray-100 pt-10">
         
         {/* Card 1: Dynamic QRIS Uploader */}
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex flex-col justify-between">
           <div>
-            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+            <span className="text-xs font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
               Setelan Pembayaran QRIS
             </span>
-            <h3 className="text-xl font-serif font-bold text-primaryHover mb-2">Unggah Barcode QRIS</h3>
-            <p className="text-xs text-gray-500 font-light mb-6">
+            <h3 className="text-2xl font-serif font-black text-[#04342C] mb-2">Unggah Barcode QRIS</h3>
+            <p className="text-sm text-gray-600 font-normal mb-6">
               Unggah gambar barcode QRIS resmi Anda untuk dipindai otomatis oleh pembeli.
             </p>
 
@@ -645,13 +645,13 @@ export default function BrandingSettingsCMS() {
         </div>
 
         {/* Card 2: Multi-Bank Account Management */}
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex flex-col justify-between">
           <div>
-            <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+            <span className="text-xs font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
               Multi-Bank Transfer CMS
             </span>
-            <h3 className="text-xl font-serif font-bold text-primaryHover mb-2">Kelola Rekening Bank</h3>
-            <p className="text-xs text-gray-500 font-light mb-6">
+            <h3 className="text-2xl font-serif font-black text-[#04342C] mb-2">Kelola Rekening Bank</h3>
+            <p className="text-sm text-gray-600 font-normal mb-6">
               Atur daftar bank tujuan transfer manual. Pembeli akan melihat dan dapat memilih rekening ini saat checkout.
             </p>
 
@@ -721,14 +721,14 @@ export default function BrandingSettingsCMS() {
 
       {/* New Section: Affiliate Landing Page Banner settings */}
       <div className="mt-10 border-t border-gray-100 pt-10">
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm max-w-4xl">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm max-w-4xl">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4">
             <div>
-              <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-2.5 inline-block">
+              <span className="text-xs font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-2.5 inline-block">
                 Kemitraan Afiliasi Banner
               </span>
-              <h3 className="text-xl font-serif font-bold text-primaryHover mb-1">Setelan Gambar Banner Halaman Afiliasi</h3>
-              <p className="text-xs text-gray-500 font-light">
+              <h3 className="text-2xl font-serif font-black text-[#04342C] mb-1">Setelan Gambar Banner Halaman Afiliasi</h3>
+              <p className="text-sm text-gray-600 font-normal">
                 Unggah spanduk promo/banner untuk menghiasi bagian atas halaman pendaftaran afiliasi Anda.
               </p>
             </div>
@@ -807,12 +807,12 @@ export default function BrandingSettingsCMS() {
 
       {/* New Section: Security & Credentials Settings */}
       <div className="mt-10 border-t border-gray-100 pt-10">
-        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm max-w-2xl">
-          <span className="text-[10px] font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
+        <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm max-w-2xl">
+          <span className="text-xs font-bold text-goldHover uppercase tracking-wider bg-gold/10 px-3 py-1 rounded-full mb-3 inline-block">
             Keamanan & Akses Pengelola
           </span>
-          <h3 className="text-xl font-serif font-bold text-primaryHover mb-2">Ubah Kredensial Login</h3>
-          <p className="text-xs text-gray-500 font-light mb-6">
+          <h3 className="text-2xl font-serif font-black text-[#04342C] mb-2">Ubah Kredensial Login</h3>
+          <p className="text-sm text-gray-600 font-normal mb-6">
             Demi keamanan, ubah kredensial default untuk mengakses dashboard pengelola Dawet Rengganis.
           </p>
 

@@ -120,32 +120,32 @@ export default function PromoCMS() {
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-gray-50 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase tracking-wider">
-              <th className="px-6 py-4">Kode Kupon</th>
+            <tr className="bg-[#04342C] text-white text-sm font-bold uppercase tracking-wider">
+              <th className="px-6 py-4 rounded-l-xl">Kode Kupon</th>
               <th className="px-6 py-4">Tipe Diskon</th>
               <th className="px-6 py-4">Nilai Potongan</th>
               <th className="px-6 py-4">Min. Pembelian</th>
               <th className="px-6 py-4">Deskripsi Promo</th>
               <th className="px-6 py-4 text-center">Status</th>
-              <th className="px-6 py-4 text-center">Aksi</th>
+              <th className="px-6 py-4 text-center rounded-r-xl">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 text-sm">
             {coupons.map((c) => (
-              <tr key={c.id} className="hover:bg-gray-50 transition-colors">
-                <td className="px-6 py-4 font-mono font-bold text-primary">{c.code}</td>
-                <td className="px-6 py-4 capitalize font-medium">{c.discountType === 'percentage' ? 'Persentase (%)' : 'Potongan Tetap (Rp)'}</td>
-                <td className="px-6 py-4 font-bold text-primaryHover">
+              <tr key={c.id} className="hover:bg-gray-50 transition-colors text-sm">
+                <td className="px-6 py-4 font-mono font-bold text-primary text-base">{c.code}</td>
+                <td className="px-6 py-4 capitalize font-semibold">{c.discountType === 'percentage' ? 'Persentase (%)' : 'Potongan Tetap (Rp)'}</td>
+                <td className="px-6 py-4 font-bold text-primaryHover text-base">
                   {c.discountType === 'percentage' ? `${c.discountValue}%` : `Rp ${c.discountValue.toLocaleString('id-ID')}`}
                 </td>
-                <td className="px-6 py-4 font-medium text-gray-600">
+                <td className="px-6 py-4 font-semibold text-gray-600">
                   {c.minPurchase ? `Rp ${c.minPurchase.toLocaleString('id-ID')}` : 'Tidak Ada'}
                 </td>
-                <td className="px-6 py-4 text-xs font-light text-gray-500 max-w-xs truncate">{c.description}</td>
+                <td className="px-6 py-4 text-sm font-light text-gray-500 max-w-xs truncate">{c.description}</td>
                 <td className="px-6 py-4 text-center">
                   <button 
                     onClick={() => handleToggleActive(c)}
-                    className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                       c.isActive 
                         ? 'bg-green-100 text-green-800 border border-green-200' 
                         : 'bg-red-100 text-red-800 border border-red-200'
@@ -157,13 +157,13 @@ export default function PromoCMS() {
                 <td className="px-6 py-4 text-center space-x-2">
                   <button 
                     onClick={() => handleOpenEdit(c)}
-                    className="text-xs bg-gray-100 hover:bg-gold/20 hover:text-primary font-bold px-3 py-1.5 rounded-lg transition-all"
+                    className="text-xs bg-gray-150 hover:bg-gold/20 hover:text-primary font-bold px-3 py-2 rounded-lg transition-all"
                   >
                     Edit
                   </button>
                   <button 
                     onClick={() => handleDelete(c.id)}
-                    className="text-xs bg-red-50 hover:bg-red-600 hover:text-white text-red-700 font-bold px-3 py-1.5 rounded-lg transition-all"
+                    className="text-xs bg-red-50 hover:bg-red-600 hover:text-white text-red-700 font-bold px-3 py-2 rounded-lg transition-all"
                   >
                     Hapus
                   </button>

@@ -102,17 +102,17 @@ export default function ManageOrders() {
       )}
 
       {/* Filters & Actions */}
-      <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3">Filter Status:</span>
+      <div className="bg-white rounded-3xl p-5 border border-gray-150 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-sm font-bold text-gray-450 uppercase tracking-wider px-3">Filter Status:</span>
           {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai', 'dibatalkan', 'refund'].map((status) => (
             <button
               key={status}
               onClick={() => setFilterStatus(status)}
-              className={`px-4 py-2 rounded-xl text-xs font-medium capitalize transition-all ${
+              className={`px-4.5 py-2.5 rounded-xl text-sm font-bold capitalize transition-all ${
                 filterStatus === status 
-                  ? 'bg-primary text-ivory shadow-sm' 
-                  : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                  ? 'bg-primary text-ivory shadow-md scale-105' 
+                  : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
               }`}
             >
               {status}
@@ -122,7 +122,7 @@ export default function ManageOrders() {
 
         <button
           onClick={handleResetOrders}
-          className="bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 border border-red-200 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0"
+          className="bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 border border-red-200 px-5 py-3 rounded-xl text-sm font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0"
         >
           🗑️ Reset Semua Pesanan
         </button>
@@ -130,34 +130,34 @@ export default function ManageOrders() {
 
       {/* Orders List */}
       {filteredOrders.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
-          <p className="text-gray-400 font-light text-sm">Tidak ditemukan pesanan dengan status &ldquo;{filterStatus}&rdquo;.</p>
+        <div className="bg-white rounded-3xl p-12 text-center border border-gray-150 shadow-sm">
+          <p className="text-gray-500 font-normal text-base">Tidak ditemukan pesanan dengan status &ldquo;{filterStatus}&rdquo;.</p>
         </div>
       ) : (
         <div className="space-y-6">
           {filteredOrders.map((order) => (
             <div 
               key={order.id} 
-              className={`rounded-3xl p-6 border shadow-sm relative overflow-hidden transition-all duration-300 ${
+              className={`rounded-3xl p-6.5 border shadow-sm relative overflow-hidden transition-all duration-300 ${
                 order.orderStatus === 'dibatalkan' 
-                  ? 'border-red-200 bg-red-50/30' 
+                  ? 'border-red-250 bg-red-50/40' 
                   : order.orderStatus === 'refund' 
-                  ? 'border-amber-200 bg-amber-50/30' 
+                  ? 'border-amber-250 bg-amber-50/40' 
                   : order.orderStatus === 'selesai' 
-                  ? 'border-emerald-200 bg-emerald-50/30' 
-                  : 'bg-white border-gray-100'
+                  ? 'border-emerald-250 bg-emerald-50/40' 
+                  : 'bg-white border-gray-150'
               }`}
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-100">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-150">
                 <div>
-                  <span className="text-xs text-gray-400">Order Ref & Tanggal</span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <h3 className="font-bold text-primary text-lg">{order.orderNumber}</h3>
-                    <span className="text-xs bg-gray-100 px-2.5 py-0.5 rounded-full text-gray-600 font-medium capitalize">
+                  <span className="text-sm text-gray-450 font-medium">Order Ref & Tanggal</span>
+                  <div className="flex items-center gap-2.5 mt-1">
+                    <h3 className="font-extrabold text-[#04342C] text-xl">{order.orderNumber}</h3>
+                    <span className="text-xs bg-gray-150 px-3 py-1 rounded-full text-gray-700 font-bold capitalize">
                       {order.fulfillmentType}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">{new Date(order.createdAt).toLocaleString('id-ID')} WIB</p>
+                  <p className="text-sm text-gray-450 mt-1.5 font-normal">{new Date(order.createdAt).toLocaleString('id-ID')} WIB</p>
                 </div>
 
                 {/* Status Controls */}
