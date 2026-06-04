@@ -20,22 +20,42 @@ export default function ManageOrders() {
   };
 
   const handleUpdateStatus = async (id: string, newStatus: Order['orderStatus']) => {
-    const order = await db.getOrderById(id);
-    if (order) {
-      const updated = { ...order, orderStatus: newStatus };
+    // Optimistic UI update — instantly reflect in the dropdown & card styling
+    const orderSnapshot = orders.find(o => o.id === id);
+    if (!orderSnapshot) return;
+    
+    setOrders(prev => prev.map(o => o.id === id ? { ...o, orderStatus: newStatus } : o));
+    showToast(`Status pesanan ${orderSnapshot.orderNumber} berhasil diupdate ke "${newStatus}"!`);
+
+    // Persist to database in background (no re-fetch needed)
+    try {
+      const updated = { ...orderSnapshot, orderStatus: newStatus };
       await db.updateOrder(updated);
-      await loadOrders();
-      showToast(`Status pesanan ${order.orderNumber} berhasil diupdate ke "${newStatus}"!`);
+    } catch (err) {
+      console.error('[Order Status Update Error]', err);
+      // Rollback on failure
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, orderStatus: orderSnapshot.orderStatus } : o));
+      showToast(`⚠️ Gagal update status pesanan ${orderSnapshot.orderNumber}. Silakan coba lagi.`);
     }
   };
 
   const handleUpdatePayment = async (id: string, newPayment: Order['paymentStatus']) => {
-    const order = await db.getOrderById(id);
-    if (order) {
-      const updated = { ...order, paymentStatus: newPayment };
+    // Optimistic UI update
+    const orderSnapshot = orders.find(o => o.id === id);
+    if (!orderSnapshot) return;
+
+    setOrders(prev => prev.map(o => o.id === id ? { ...o, paymentStatus: newPayment } : o));
+    showToast(`Status pembayaran ${orderSnapshot.orderNumber} berhasil diupdate ke "${newPayment}"!`);
+
+    // Persist to database in background
+    try {
+      const updated = { ...orderSnapshot, paymentStatus: newPayment };
       await db.updateOrder(updated);
-      await loadOrders();
-      showToast(`Status pembayaran ${order.orderNumber} berhasil diupdate ke "${newPayment}"!`);
+    } catch (err) {
+      console.error('[Payment Status Update Error]', err);
+      // Rollback on failure
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, paymentStatus: orderSnapshot.paymentStatus } : o));
+      showToast(`⚠️ Gagal update status pembayaran ${orderSnapshot.orderNumber}. Silakan coba lagi.`);
     }
   };
 

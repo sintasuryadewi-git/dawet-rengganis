@@ -78,6 +78,12 @@ export interface Order {
   waConfirmPayCount?: number;
   waReadyPickupCount?: number;
   waShippingCount?: number;
+  deliveryLat?: number;
+  deliveryLng?: number;
+  deliveryDistanceKm?: number;
+  deliveryCity?: string;
+  deliveryDistrict?: string;
+  deliveryVillage?: string;
 }
 
 export interface Member {
@@ -117,6 +123,17 @@ export interface ShippingZone {
   cost: number;
 }
 
+export interface DeliveryConfig {
+  storeLat: number;
+  storeLng: number;
+  storeAddress: string;
+  costPerKm: number;
+  minDeliveryCost: number;
+  maxDistanceKm: number;
+  isActive: boolean;
+  whatsappNumber: string;
+}
+
 export interface BankAccount {
   id: string;
   bankName: string;
@@ -144,6 +161,17 @@ export interface PromoBanner {
   couponCode?: string; // Bind coupon to banner
   redirectUrl?: string; // Optional URL to redirect when clicked
 }
+
+const DEFAULT_DELIVERY_CONFIG: DeliveryConfig = {
+  storeLat: -7.2905,
+  storeLng: 112.7565,
+  storeAddress: 'Jl Bratang Gede No.30, Surabaya',
+  costPerKm: 3000,
+  minDeliveryCost: 5000,
+  maxDistanceKm: 25,
+  isActive: true,
+  whatsappNumber: '6285231954540'
+};
 
 const DEFAULT_BRANDING: BrandingSettings = {
   logoText: 'Dawet Rengganis',
@@ -697,13 +725,20 @@ export const db = {
             waConfirmPayCount: ord.wa_confirm_pay_count || 0,
             waReadyPickupCount: ord.wa_ready_pickup_count || 0,
             waShippingCount: ord.wa_shipping_count || 0,
+            deliveryLat: ord.delivery_lat !== null && ord.delivery_lat !== undefined ? Number(ord.delivery_lat) : undefined,
+            deliveryLng: ord.delivery_lng !== null && ord.delivery_lng !== undefined ? Number(ord.delivery_lng) : undefined,
+            deliveryDistanceKm: ord.delivery_distance_km !== null && ord.delivery_distance_km !== undefined ? Number(ord.delivery_distance_km) : undefined,
+            deliveryCity: ord.delivery_city || undefined,
+            deliveryDistrict: ord.delivery_district || undefined,
+            deliveryVillage: ord.delivery_village || undefined,
             items: itemsData ? itemsData.map(i => ({
               id: i.id,
               productId: i.product_id,
               productName: i.product_name,
               productPrice: i.product_price,
               quantity: i.quantity,
-              subtotal: i.subtotal
+              subtotal: i.subtotal,
+              freeQuantity: i.free_quantity || 0
             })) : []
           } as Order;
         }));
@@ -722,33 +757,62 @@ export const db = {
     const orderNumber = 'RG-' + Math.floor(100000 + Math.random() * 900000);
     const paymentStatus = order.paymentStatus || 'pending';
     const createdAt = new Date().toISOString();
-
     if (hasSupabase()) {
-      const { data: ordData, error: ordError } = await supabase
-        .from('orders')
-        .insert({
-          order_number: orderNumber,
-          customer_name: order.customerName,
-          customer_phone: order.customerPhone,
-          fulfillment_type: order.fulfillmentType,
-          delivery_address: order.deliveryAddress,
-          delivery_zone: order.deliveryZone,
-          shipping_cost: order.shippingCost,
-          subtotal: order.subtotal,
-          total_amount: order.totalAmount,
-          payment_status: paymentStatus,
-          order_status: 'diterima',
-          notes: order.notes,
-          xendit_invoice_id: order.xenditInvoiceId,
-          xendit_payment_url: order.xenditPaymentUrl,
-          coupon_code: order.couponCode,
-          coupon_discount: order.couponDiscount,
-          affiliate_code: order.affiliateCode || null,
-          affiliate_channel: order.affiliateChannel || null
-        })
-        .select()
-        .single();
-      
+      const orderPayload = {
+        order_number: orderNumber,
+        customer_name: order.customerName,
+        customer_phone: order.customerPhone,
+        fulfillment_type: order.fulfillmentType,
+        delivery_address: order.deliveryAddress,
+        delivery_zone: order.deliveryZone,
+        shipping_cost: order.shippingCost,
+        subtotal: order.subtotal,
+        total_amount: order.totalAmount,
+        payment_status: paymentStatus,
+        order_status: 'diterima',
+        notes: order.notes,
+        xendit_invoice_id: order.xenditInvoiceId,
+        xendit_payment_url: order.xenditPaymentUrl,
+        coupon_code: order.couponCode,
+        coupon_discount: order.couponDiscount,
+        affiliate_code: order.affiliateCode || null,
+        affiliate_channel: order.affiliateChannel || null
+      };
+
+      let ordData: any = null;
+      let ordError: any = null;
+
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .insert({
+            ...orderPayload,
+            delivery_lat: order.deliveryLat,
+            delivery_lng: order.deliveryLng,
+            delivery_distance_km: order.deliveryDistanceKm,
+            delivery_city: order.deliveryCity,
+            delivery_district: order.deliveryDistrict,
+            delivery_village: order.deliveryVillage,
+          })
+          .select()
+          .single();
+        ordData = data;
+        ordError = error;
+      } catch (err) {
+        ordError = err;
+      }
+
+      if (ordError && (ordError.code === '42703' || String(ordError.message).includes('column') || String(ordError).includes('column'))) {
+        console.warn('Orders table missing columns, falling back to standard insert');
+        const { data, error } = await supabase
+          .from('orders')
+          .insert(orderPayload)
+          .select()
+          .single();
+        ordData = data;
+        ordError = error;
+      }
+
       if (!ordError && ordData) {
         // Insert items
         const itemsToInsert = order.items.map(i => ({
@@ -1006,13 +1070,20 @@ export const db = {
           waConfirmPayCount: ord.wa_confirm_pay_count || 0,
           waReadyPickupCount: ord.wa_ready_pickup_count || 0,
           waShippingCount: ord.wa_shipping_count || 0,
+          deliveryLat: ord.delivery_lat !== null && ord.delivery_lat !== undefined ? Number(ord.delivery_lat) : undefined,
+          deliveryLng: ord.delivery_lng !== null && ord.delivery_lng !== undefined ? Number(ord.delivery_lng) : undefined,
+          deliveryDistanceKm: ord.delivery_distance_km !== null && ord.delivery_distance_km !== undefined ? Number(ord.delivery_distance_km) : undefined,
+          deliveryCity: ord.delivery_city || undefined,
+          deliveryDistrict: ord.delivery_district || undefined,
+          deliveryVillage: ord.delivery_village || undefined,
           items: itemsData ? itemsData.map(i => ({
             id: i.id,
             productId: i.product_id,
             productName: i.product_name,
             productPrice: i.product_price,
             quantity: i.quantity,
-            subtotal: i.subtotal
+            subtotal: i.subtotal,
+            freeQuantity: i.free_quantity || 0
           })) : []
         } as Order;
       }
@@ -1342,6 +1413,64 @@ export const db = {
 
   saveShippingDiscountConfig(config: ShippingDiscountConfig): void {
     setStorage('rengganis_shipping_discount_config', config);
+  },
+
+  getDeliveryConfig(): DeliveryConfig {
+    const config = getStorage<DeliveryConfig>('rengganis_delivery_config', DEFAULT_DELIVERY_CONFIG);
+    
+    if (hasSupabase()) {
+      supabase
+        .from('store_settings')
+        .select('store_lat, store_lng, delivery_cost_per_km, delivery_min_cost, delivery_max_distance_km, delivery_is_active, delivery_whatsapp_number')
+        .eq('id', 1)
+        .single()
+        .then(({ data, error }) => {
+          if (!error && data) {
+            const mapped: DeliveryConfig = {
+              storeLat: data.store_lat !== null && data.store_lat !== undefined ? Number(data.store_lat) : DEFAULT_DELIVERY_CONFIG.storeLat,
+              storeLng: data.store_lng !== null && data.store_lng !== undefined ? Number(data.store_lng) : DEFAULT_DELIVERY_CONFIG.storeLng,
+              storeAddress: config.storeAddress || DEFAULT_DELIVERY_CONFIG.storeAddress,
+              costPerKm: data.delivery_cost_per_km !== null && data.delivery_cost_per_km !== undefined ? Number(data.delivery_cost_per_km) : DEFAULT_DELIVERY_CONFIG.costPerKm,
+              minDeliveryCost: data.delivery_min_cost !== null && data.delivery_min_cost !== undefined ? Number(data.delivery_min_cost) : DEFAULT_DELIVERY_CONFIG.minDeliveryCost,
+              maxDistanceKm: data.delivery_max_distance_km !== null && data.delivery_max_distance_km !== undefined ? Number(data.delivery_max_distance_km) : DEFAULT_DELIVERY_CONFIG.maxDistanceKm,
+              isActive: data.delivery_is_active !== null && data.delivery_is_active !== undefined ? Boolean(data.delivery_is_active) : DEFAULT_DELIVERY_CONFIG.isActive,
+              whatsappNumber: data.delivery_whatsapp_number || DEFAULT_DELIVERY_CONFIG.whatsappNumber
+            };
+            if (JSON.stringify(mapped) !== JSON.stringify(config)) {
+              setStorage('rengganis_delivery_config', mapped);
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('rengganis_delivery_config_synced'));
+              }
+            }
+          }
+        })
+        .catch(err => console.error('[Supabase delivery_config Sync Background Error]', err));
+    }
+    
+    return config;
+  },
+
+  async saveDeliveryConfig(config: DeliveryConfig): Promise<void> {
+    setStorage('rengganis_delivery_config', config);
+    
+    if (hasSupabase()) {
+      try {
+        await supabase
+          .from('store_settings')
+          .update({
+            store_lat: config.storeLat,
+            store_lng: config.storeLng,
+            delivery_cost_per_km: config.costPerKm,
+            delivery_min_cost: config.minDeliveryCost,
+            delivery_max_distance_km: config.maxDistanceKm,
+            delivery_is_active: config.isActive,
+            delivery_whatsapp_number: config.whatsappNumber
+          })
+          .eq('id', 1);
+      } catch (err) {
+        console.error('[Supabase saveDeliveryConfig Error]', err);
+      }
+    }
   },
 
   // Wallet Balance Management

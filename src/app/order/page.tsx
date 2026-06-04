@@ -1,12 +1,17 @@
 'use client';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, Product, ShippingZone, Member, ShippingDiscountConfig } from '@/lib/db';
+import { db, supabase, Product, ShippingZone, Member, ShippingDiscountConfig } from '@/lib/db';
 import Link from 'next/link';
 import Image from 'next/image';
 import PaymentSheet from '@/components/PaymentSheet';
+import { calculateDistance, calculateDeliveryCost } from '@/lib/haversine';
+import { COVERAGE_CITIES } from '@/lib/coverageAreas';
+import dynamic from 'next/dynamic';
+
+const DeliveryMap = dynamic(() => import('@/components/DeliveryMap'), { ssr: false });
 
 export interface Coupon {
   id: string;
@@ -24,11 +29,21 @@ interface CartItem {
   freeQuantity?: number;
   pricePayable?: number;
 }
-
 export default function OrderForm() {
   const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [zones, setZones] = useState<ShippingZone[]>([]);
+  
+  // Distance-based Delivery States
+  const [deliveryConfig, setDeliveryConfig] = useState<any>(null);
+  const [selectedCity, setSelectedCity] = useState<string>('');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('');
+  const [selectedVillage, setSelectedVillage] = useState<string>('');
+  const [villages, setVillages] = useState<any[]>([]);
+  const [loadingVillages, setLoadingVillages] = useState(false);
+  const [customerLat, setCustomerLat] = useState<number | null>(null);
+  const [customerLng, setCustomerLng] = useState<number | null>(null);
+  const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number | null>(null);
   
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -52,10 +67,17 @@ export default function OrderForm() {
   const [showPaymentSheet, setShowPaymentSheet] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Effortless Member Sign-Up States
+  const [memberCheckStatus, setMemberCheckStatus] = useState<'idle' | 'checking' | 'found' | 'not_found'>('idle');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('rengganis123');
+  const [agreeToSignup, setAgreeToSignup] = useState(true);
+  const [signupError, setSignupError] = useState<string | null>(null);
+  const phoneCheckTimer = useRef<NodeJS.Timeout | null>(null);
+
   // Products List & Accordion Widget States
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
-
   useEffect(() => {
     const loadData = async () => {
       const activeZones = await db.getZones();
@@ -63,9 +85,10 @@ export default function OrderForm() {
       if (activeZones.length > 0) {
         setZoneId(activeZones[0].id);
       }
+      const config = db.getDeliveryConfig();
+      setDeliveryConfig(config);
     };
     loadData();
-
     // Prefill if member is logged in
     const activeMember = db.getCurrentMember();
     if (activeMember) {
@@ -76,10 +99,12 @@ export default function OrderForm() {
           setMember(latest);
           setCustomerName(latest.name);
           setCustomerPhone(latest.phone);
+          setMemberCheckStatus('found');
         } else {
           setMember(activeMember);
           setCustomerName(activeMember.name);
           setCustomerPhone(activeMember.phone);
+          setMemberCheckStatus('found');
         }
       };
       loadMemberDetails();
@@ -117,7 +142,92 @@ export default function OrderForm() {
       }
     };
     loadProductsData();
+
+    // Cleanup debounce timer
+    return () => {
+      if (phoneCheckTimer.current) clearTimeout(phoneCheckTimer.current);
+    };
   }, []);
+
+  // Fetch villages when district changes
+  useEffect(() => {
+    if (!selectedDistrict) {
+      setVillages([]);
+      setSelectedVillage('');
+      return;
+    }
+
+    const fetchVillages = async () => {
+      setLoadingVillages(true);
+      try {
+        const res = await fetch(`https://emsifa.github.io/api-wilayah-indonesia/api/villages/${selectedDistrict}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          const formatted = data.map((v: any) => ({
+            id: v.id,
+            name: v.name.replace(/\w\S*/g, (txt: string) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase())
+          }));
+          setVillages(formatted);
+          if (formatted.length > 0) {
+            setSelectedVillage(formatted[0].name);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching villages:', err);
+      } finally {
+        setLoadingVillages(false);
+      }
+    };
+
+    fetchVillages();
+  }, [selectedDistrict]);
+
+  // Recalculate distance when customer coordinates change
+  useEffect(() => {
+    if (customerLat !== null && customerLng !== null && deliveryConfig) {
+      const distance = calculateDistance(deliveryConfig.storeLat, deliveryConfig.storeLng, customerLat, customerLng);
+      setDeliveryDistanceKm(distance);
+    } else {
+      setDeliveryDistanceKm(null);
+    }
+  }, [customerLat, customerLng, deliveryConfig]);
+
+  // Debounced phone number member auto-check
+  const handlePhoneChange = useCallback((value: string) => {
+    setCustomerPhone(value);
+    
+    // Clear previous timer
+    if (phoneCheckTimer.current) clearTimeout(phoneCheckTimer.current);
+    
+    const cleanPhone = value.replace(/[^0-9]/g, '');
+    if (cleanPhone.length < 9) {
+      setMemberCheckStatus('idle');
+      return;
+    }
+
+    setMemberCheckStatus('checking');
+    phoneCheckTimer.current = setTimeout(async () => {
+      try {
+        const members = await db.getMembers();
+        const found = members.find(m => m.phone === value || m.phone === cleanPhone);
+        if (found) {
+          setMember(found);
+          db.setCurrentMember(found);
+          setCustomerName(found.name);
+          setMemberCheckStatus('found');
+          setSignupError(null);
+        } else {
+          // Only reset member if it was auto-detected (not pre-logged in)
+          if (memberCheckStatus !== 'found' || !member) {
+            setMemberCheckStatus('not_found');
+          }
+        }
+      } catch (err) {
+        console.error('[Member Check Error]', err);
+        setMemberCheckStatus('not_found');
+      }
+    }, 800);
+  }, [member, memberCheckStatus]);
 
   const handleAutoApplyCoupon = async (code: string, currentCart: CartItem[]) => {
     if (!currentCart || currentCart.length === 0) return;
@@ -302,11 +412,20 @@ export default function OrderForm() {
       return 'Delivery tersedia mulai jam 08.00. Order sekarang untuk pengiriman besok pagi.';
     }
   };
-
-  // Validate form before submission - proof is no longer required on checkout page!
+  // Validate form before submission - must be member or agree to sign up
   const isFormValid = () => {
     if (!customerName.trim() || !customerPhone.trim()) return false;
-    if (fulfillment === 'delivery' && (!address.trim() || !zoneId)) return false;
+    
+    if (fulfillment === 'delivery') {
+      const isCoveredCity = ['3578', '3515', '3525'].includes(selectedCity);
+      if (!isCoveredCity) return false;
+      if (!selectedDistrict || !selectedVillage || !address.trim()) return false;
+      if (customerLat === null || customerLng === null || deliveryDistanceKm === null) return false;
+      if (deliveryConfig && deliveryConfig.maxDistanceKm > 0 && deliveryDistanceKm > deliveryConfig.maxDistanceKm) return false;
+    }
+
+    // Must be a member or willing to sign up with valid email
+    if (!member && (!agreeToSignup || !signupEmail.trim())) return false;
     return true;
   };
 
@@ -321,12 +440,121 @@ export default function OrderForm() {
       alert('Mohon masukkan nomor WhatsApp yang valid (minimal 9 digit angka untuk kelancaran konfirmasi via WA).');
       return;
     }
-    if (fulfillment === 'delivery' && !address.trim()) { alert('Mohon isi alamat pengiriman.'); return; }
+    if (fulfillment === 'delivery') {
+      if (!selectedCity) { alert('Mohon pilih Kota/Kabupaten pengiriman.'); return; }
+      const isCoveredCity = ['3578', '3515', '3525'].includes(selectedCity);
+      if (!isCoveredCity) {
+        alert('Maaf, pengiriman otomatis saat ini hanya melayani area Surabaya, Sidoarjo, dan Gresik.');
+        return;
+      }
+      if (!selectedDistrict) { alert('Mohon pilih Kecamatan pengiriman.'); return; }
+      if (!selectedVillage) { alert('Mohon pilih Kelurahan pengiriman.'); return; }
+      if (!address.trim()) { alert('Mohon isi alamat pengiriman lengkap.'); return; }
+      if (customerLat === null || customerLng === null || deliveryDistanceKm === null) {
+        alert('Mohon tandai koordinat alamat Anda di peta dengan benar.');
+        return;
+      }
+      if (deliveryConfig && deliveryConfig.maxDistanceKm > 0 && deliveryDistanceKm > deliveryConfig.maxDistanceKm) {
+        alert(`Maaf, jarak pengiriman Anda (${deliveryDistanceKm.toFixed(1)} km) melebihi batas jangkauan maksimal kedai (${deliveryConfig.maxDistanceKm} km). Silakan pesan manual melalui WhatsApp.`);
+        return;
+      }
+    }
     
     setIsSubmitting(true);
+    setSignupError(null);
 
-    const selectedZone = zones.find(z => z.id === zoneId);
-    const shippingCost = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
+    // ── Effortless Auto Sign-Up: Create member account if user is not a member ──
+    let activeMember = member;
+    if (!activeMember && agreeToSignup && signupEmail.trim()) {
+      try {
+        // 1. Check uniqueness
+        const existingMembers = await db.getMembers();
+        const alreadyExists = existingMembers.find(m => m.phone === customerPhone || m.email === signupEmail);
+        if (alreadyExists) {
+          // Phone already registered but wasn't auto-detected — just login
+          activeMember = alreadyExists;
+          db.setCurrentMember(alreadyExists);
+          setMember(alreadyExists);
+          setMemberCheckStatus('found');
+        } else {
+          // 2. Supabase Auth sign-up
+          const { data: authData, error: signupErr } = await supabase.auth.signUp({
+            email: signupEmail,
+            password: signupPassword,
+          });
+
+          if (signupErr) {
+            setSignupError(signupErr.message);
+            setIsSubmitting(false);
+            return;
+          }
+
+          if (!authData.user) {
+            setSignupError('Pendaftaran gagal. Silakan coba kembali.');
+            setIsSubmitting(false);
+            return;
+          }
+
+          // 3. Write to Supabase members table
+          const { error: dbError } = await supabase
+            .from('members')
+            .insert({
+              id: authData.user.id,
+              name: customerName,
+              phone: customerPhone,
+              email: signupEmail,
+              balance: 0
+            });
+
+          if (dbError) {
+            setSignupError(dbError.message);
+            setIsSubmitting(false);
+            return;
+          }
+
+          // 4. Create local member object
+          const newMember = {
+            id: authData.user.id,
+            name: customerName,
+            phone: customerPhone,
+            email: signupEmail,
+            balance: 0,
+            createdAt: new Date().toISOString()
+          };
+
+          // Save to localStorage fallback
+          const updatedMembers = [...existingMembers, newMember];
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('rengganis_members', JSON.stringify(updatedMembers));
+          }
+          
+          db.setCurrentMember(newMember);
+          activeMember = newMember as Member;
+          setMember(newMember as Member);
+          setMemberCheckStatus('found');
+        }
+      } catch (err: any) {
+        setSignupError(err?.message || 'Gagal mendaftar member. Silakan coba lagi.');
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    // If still not a member and didn't agree to sign up, block
+    if (!activeMember) {
+      alert('Untuk melakukan pemesanan, kamu perlu terdaftar sebagai member Rengganis. Silakan centang persetujuan dan isi email.');
+      setIsSubmitting(false);
+      return;
+    }
+    const cityObj = COVERAGE_CITIES.find(c => c.id === selectedCity);
+    const cityName = cityObj ? cityObj.name : '';
+    const distObj = cityObj?.districts.find(d => d.id === selectedDistrict);
+    const districtName = distObj ? distObj.name : '';
+    const deliveryZoneText = fulfillment === 'delivery' ? `${cityName} - ${districtName} - ${selectedVillage}` : '';
+
+    const shippingCost = fulfillment === 'delivery' && deliveryDistanceKm !== null && deliveryConfig
+      ? calculateDeliveryCost(deliveryDistanceKm, deliveryConfig.costPerKm, deliveryConfig.minDeliveryCost)
+      : 0;
     
     const subtotal = cart.reduce((sum, item) => {
       const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
@@ -339,7 +567,7 @@ export default function OrderForm() {
     }
 
     let shipDisc = 0;
-    if (fulfillment === 'delivery' && selectedZone && member && shippingConfig && shippingConfig.type !== 'none') {
+    if (fulfillment === 'delivery' && activeMember && shippingConfig && shippingConfig.type !== 'none') {
       if (subtotal >= (shippingConfig.minPurchase || 0)) {
         shipDisc = shippingConfig.type === 'percentage' ? (shippingCost * shippingConfig.value) / 100 : Math.min(shippingCost, shippingConfig.value);
       }
@@ -347,7 +575,6 @@ export default function OrderForm() {
 
     const netShipping = Math.max(0, shippingCost - shipDisc);
     const totalAmount = Math.max(0, subtotal - couponDisc + netShipping);
-
     // Check affiliate referral at checkout
     let affiliate = null;
     let channel = 'other';
@@ -378,25 +605,30 @@ export default function OrderForm() {
 
     // Wallet payment path
     if (paymentMethod === 'wallet') {
-      if (!member) { alert('Anda harus login sebagai member untuk membayar dengan Saldo Wallet.'); setIsSubmitting(false); return; }
-      const balance = member.balance || 0;
+      if (!activeMember) { alert('Anda harus login sebagai member untuk membayar dengan Saldo Wallet.'); setIsSubmitting(false); return; }
+      const balance = activeMember.balance || 0;
       if (balance < totalAmount) {
         alert(`Saldo Wallet kurang (Saldo: Rp ${balance.toLocaleString('id-ID')}, Tagihan: Rp ${totalAmount.toLocaleString('id-ID')}). Silakan top-up terlebih dahulu.`);
         setIsSubmitting(false);
         return;
       }
 
-      await db.updateMemberBalance(member.id, -totalAmount, `Pembelian pesanan`, 'purchase');
-
+      await db.updateMemberBalance(activeMember.id, -totalAmount, `Pembelian pesanan`, 'purchase');
       const createdOrder = await db.addOrder({
         customerName, customerPhone, fulfillmentType: fulfillment,
         deliveryAddress: fulfillment === 'delivery' ? address : '',
-        deliveryZone: fulfillment === 'delivery' ? selectedZone?.name : '',
+        deliveryZone: deliveryZoneText,
         shippingCost: netShipping, subtotal, totalAmount, notes,
         couponCode: appliedCoupon?.code || '', couponDiscount: couponDisc,
         shippingDiscountAmount: shipDisc, paymentMethod: 'wallet', paymentStatus: 'paid',
         affiliateCode: affiliate?.code || undefined,
         affiliateChannel: channel || undefined,
+        deliveryLat: fulfillment === 'delivery' && customerLat !== null ? customerLat : undefined,
+        deliveryLng: fulfillment === 'delivery' && customerLng !== null ? customerLng : undefined,
+        deliveryDistanceKm: fulfillment === 'delivery' && deliveryDistanceKm !== null ? deliveryDistanceKm : undefined,
+        deliveryCity: fulfillment === 'delivery' ? cityName : undefined,
+        deliveryDistrict: fulfillment === 'delivery' ? districtName : undefined,
+        deliveryVillage: fulfillment === 'delivery' ? selectedVillage : undefined,
         items: cart.map(item => {
           const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
           return {
@@ -422,17 +654,22 @@ export default function OrderForm() {
       router.push(`/order/sukses/${createdOrder.id}`);
       return;
     }
-
     // QRIS/Transfer payment path — creates pending order WITHOUT receipt file now!
     const createdOrder = await db.addOrder({
       customerName, customerPhone, fulfillmentType: fulfillment,
       deliveryAddress: fulfillment === 'delivery' ? address : '',
-      deliveryZone: fulfillment === 'delivery' ? selectedZone?.name : '',
+      deliveryZone: deliveryZoneText,
       shippingCost: netShipping, subtotal, totalAmount, notes,
       couponCode: appliedCoupon?.code || '', couponDiscount: couponDisc,
       shippingDiscountAmount: shipDisc, paymentMethod, paymentStatus: 'pending',
       affiliateCode: affiliate?.code || undefined,
       affiliateChannel: channel || undefined,
+      deliveryLat: fulfillment === 'delivery' && customerLat !== null ? customerLat : undefined,
+      deliveryLng: fulfillment === 'delivery' && customerLng !== null ? customerLng : undefined,
+      deliveryDistanceKm: fulfillment === 'delivery' && deliveryDistanceKm !== null ? deliveryDistanceKm : undefined,
+      deliveryCity: fulfillment === 'delivery' ? cityName : undefined,
+      deliveryDistrict: fulfillment === 'delivery' ? districtName : undefined,
+      deliveryVillage: fulfillment === 'delivery' ? selectedVillage : undefined,
       items: cart.map(item => {
         const itemPrice = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
         return {
@@ -473,13 +710,15 @@ export default function OrderForm() {
       </main>
     );
   }
-
-  const selectedZone = zones.find(z => z.id === zoneId);
   const subtotal = cart.reduce((sum, item) => {
     const price = item.pricePayable ?? (item.product.discountPrice ?? item.product.price);
     return sum + (price * item.quantity);
   }, 0);
-  const shippingCost = fulfillment === 'delivery' ? (selectedZone?.cost || 0) : 0;
+
+  const isCoveredCity = ['3578', '3515', '3525'].includes(selectedCity);
+  const shippingCost = fulfillment === 'delivery' && deliveryDistanceKm !== null && deliveryConfig && isCoveredCity
+    ? calculateDeliveryCost(deliveryDistanceKm, deliveryConfig.costPerKm, deliveryConfig.minDeliveryCost)
+    : 0;
 
   let couponDiscount = 0;
   if (appliedCoupon) {
@@ -491,7 +730,7 @@ export default function OrderForm() {
   }
 
   let shippingDiscount = 0;
-  if (fulfillment === 'delivery' && selectedZone && member && shippingConfig && shippingConfig.type !== 'none') {
+  if (fulfillment === 'delivery' && member && shippingConfig && shippingConfig.type !== 'none') {
     if (subtotal >= (shippingConfig.minPurchase || 0)) {
       if (shippingConfig.type === 'percentage') {
         shippingDiscount = (shippingCost * shippingConfig.value) / 100;
@@ -500,9 +739,28 @@ export default function OrderForm() {
       }
     }
   }
-
   const netShippingCost = Math.max(0, shippingCost - shippingDiscount);
   const finalTotalAmount = Math.max(0, subtotal - couponDiscount + netShippingCost);
+
+  const getWhatsAppManualOrderLink = () => {
+    const cityObj = COVERAGE_CITIES.find(c => c.id === selectedCity);
+    const cityName = cityObj ? cityObj.name : 'Lainnya';
+    const distObj = cityObj?.districts.find(d => d.id === selectedDistrict);
+    const districtName = distObj ? distObj.name : '';
+    
+    const waNum = deliveryConfig?.whatsappNumber || '6285231954540';
+    const text = `Halo Admin Rengganis, saya ingin melakukan pemesanan manual karena alamat pengiriman saya di luar jangkauan pengiriman otomatis.
+
+Detail Alamat:
+- Nama: ${customerName}
+- Telepon: ${customerPhone}
+- Kota/Kab: ${cityName}
+- Kecamatan: ${districtName}
+- Kelurahan: ${selectedVillage}
+- Alamat Lengkap: ${address}`;
+
+    return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
+  };
 
   return (
     <main className="min-h-screen bg-ivory py-6 px-4 pb-32">
@@ -681,8 +939,113 @@ export default function OrderForm() {
             required 
             type="tel" 
             value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
+            onChange={(e) => handlePhoneChange(e.target.value)}
           />
+
+          {/* Member Auto-Detection Status */}
+          {memberCheckStatus === 'checking' && (
+            <div className="mb-4 p-3 bg-gray-50 border border-gray-100 rounded-2xl flex items-center gap-2 animate-pulse">
+              <span className="text-sm">🔍</span>
+              <span className="text-xs text-gray-500 font-medium">Mengecek data member...</span>
+            </div>
+          )}
+
+          {/* ✅ Member Found — Welcome Back */}
+          {memberCheckStatus === 'found' && member && (
+            <div className="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl animate-in fade-in slide-in-from-top-2 duration-300">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-lg">🎉</span>
+                <span className="text-sm font-bold text-emerald-800">Selamat datang kembali, {member.name}!</span>
+              </div>
+              <p className="text-xs text-emerald-600 font-light">
+                Kamu sudah terdaftar sebagai member Rengganis. Data profil otomatis terisi.
+              </p>
+              {member.balance !== undefined && member.balance > 0 && (
+                <p className="text-xs text-emerald-700 font-semibold mt-1.5">
+                  💳 Saldo Wallet: Rp {member.balance.toLocaleString('id-ID')}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* 🆕 Not a Member — Inline Effortless Sign-Up Panel */}
+          {memberCheckStatus === 'not_found' && !member && (
+            <div className="mb-4 bg-gradient-to-br from-[#EAF4EE] to-[#F0F9F4] border-2 border-primary/20 rounded-2xl p-5 animate-in fade-in slide-in-from-top-4 duration-300 relative overflow-hidden">
+              {/* Decorative accent */}
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-gold to-primary"></div>
+              
+              <div className="flex items-start gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <span className="text-lg">🥤</span>
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-[#04342C]">Daftar Member Gratis — Pantau Status Pesananmu!</h4>
+                  <p className="text-xs text-gray-500 font-light mt-0.5 leading-relaxed">
+                    Untuk melakukan pemesanan, kamu perlu mendaftar sebagai member Rengganis. Hanya butuh 1 langkah tambahan — isi email di bawah ini.
+                  </p>
+                </div>
+              </div>
+
+              {signupError && (
+                <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl mb-3 border border-red-100 font-medium">
+                  ⚠️ {signupError}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">Alamat Email <span className="text-red-500">*</span></label>
+                  <input
+                    type="email"
+                    placeholder="contoh@email.com"
+                    value={signupEmail}
+                    onChange={(e) => setSignupEmail(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Kata Sandi 
+                    <span className="text-gray-400 font-normal ml-1">(default: rengganis123, bisa diubah nanti)</span>
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Minimal 6 karakter"
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm font-medium"
+                  />
+                </div>
+                <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={agreeToSignup}
+                    onChange={(e) => setAgreeToSignup(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary"
+                  />
+                  <span className="text-xs text-gray-600 leading-relaxed">
+                    Saya setuju menjadi <strong className="text-[#04342C]">Member Rengganis</strong> dan mendapatkan akses untuk melacak status pesanan, promo eksklusif, serta loyalty stempel.
+                  </span>
+                </label>
+              </div>
+
+              {/* Benefits mini-list */}
+              <div className="mt-4 pt-3 border-t border-primary/10 grid grid-cols-3 gap-2 text-center">
+                <div className="p-2 rounded-xl bg-white/60">
+                  <span className="text-base block mb-0.5">📦</span>
+                  <span className="text-[10px] text-gray-500 font-medium block">Lacak Order</span>
+                </div>
+                <div className="p-2 rounded-xl bg-white/60">
+                  <span className="text-base block mb-0.5">🎁</span>
+                  <span className="text-[10px] text-gray-500 font-medium block">Promo Eksklusif</span>
+                </div>
+                <div className="p-2 rounded-xl bg-white/60">
+                  <span className="text-base block mb-0.5">⭐</span>
+                  <span className="text-[10px] text-gray-500 font-medium block">Loyalty Stempel</span>
+                </div>
+              </div>
+            </div>
+          )}
           
           {/* Fulfillment Toggle — Gojek-style Pill Selector */}
           <div className="mb-4">
@@ -719,39 +1082,164 @@ export default function OrderForm() {
               🕐 {getDeliveryEstimation()}
             </div>
           )}
-  
-          {fulfillment === 'delivery' && (
+            {fulfillment === 'delivery' && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
-              <Input 
-                label="Alamat pengiriman" 
-                placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan..." 
-                required 
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-              
-              <div className="flex flex-col mb-4">
-                <label className="mb-2 text-sm font-medium text-foreground">Pilih area kamu</label>
-                <select 
-                  className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm"
-                  value={zoneId}
-                  onChange={(e) => setZoneId(e.target.value)}
-                >
-                  {zones.map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.name}
-                    </option>
-                  ))}
-                </select>
-                {selectedZone && (
-                  <div className="mt-3 p-3.5 bg-[#EAF4EE] border border-primary/10 rounded-xl flex justify-between items-center animate-in fade-in duration-200">
-                    <span className="text-xs text-gray-500 font-light flex items-center gap-1">🛵 Ongkos kirim area kamu:</span>
-                    <span className="font-bold text-primary text-sm">
-                      Rp {selectedZone.cost.toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col">
+                  <label className="mb-2 text-sm font-medium text-foreground">Kota / Kabupaten</label>
+                  <select 
+                    className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm"
+                    value={selectedCity}
+                    onChange={(e) => {
+                      setSelectedCity(e.target.value);
+                      setSelectedDistrict('');
+                      setSelectedVillage('');
+                      setVillages([]);
+                      setCustomerLat(null);
+                      setCustomerLng(null);
+                    }}
+                    required
+                  >
+                    <option value="">Pilih Kota/Kab...</option>
+                    <option value="3578">Kota Surabaya</option>
+                    <option value="3515">Kabupaten Sidoarjo</option>
+                    <option value="3525">Kabupaten Gresik</option>
+                    <option value="other">Kota Lainnya (Luar Wilayah)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-col">
+                  <label className="mb-2 text-sm font-medium text-foreground">Kecamatan</label>
+                  <select 
+                    className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                    value={selectedDistrict}
+                    onChange={(e) => {
+                      setSelectedDistrict(e.target.value);
+                      setSelectedVillage('');
+                      setCustomerLat(null);
+                      setCustomerLng(null);
+                    }}
+                    disabled={!selectedCity || selectedCity === 'other'}
+                    required
+                  >
+                    <option value="">Pilih Kecamatan...</option>
+                    {selectedCity && selectedCity !== 'other' && COVERAGE_CITIES.find(c => c.id === selectedCity)?.districts.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col">
+                  <label className="mb-2 text-sm font-medium text-foreground">
+                    Kelurahan {loadingVillages && <span className="animate-pulse text-xs text-primary font-normal">(...)</span>}
+                  </label>
+                  <select 
+                    className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                    value={selectedVillage}
+                    onChange={(e) => setSelectedVillage(e.target.value)}
+                    disabled={!selectedDistrict || loadingVillages}
+                    required
+                  >
+                    <option value="">Pilih Kelurahan...</option>
+                    {villages.map((v) => (
+                      <option key={v.id} value={v.name}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {selectedCity === 'other' ? (
+                <div className="p-5 bg-amber-50 border border-amber-250 rounded-2xl flex flex-col items-center text-center gap-3 animate-in fade-in duration-200">
+                  <span className="text-2xl">⚠️</span>
+                  <div>
+                    <h4 className="font-bold text-amber-900 text-sm">Alamat Anda di Luar Jangkauan</h4>
+                    <p className="text-xs text-amber-700 font-light mt-1 max-w-sm">
+                      Maaf, pengiriman otomatis saat ini hanya melayani area **Surabaya, Sidoarjo, dan Gresik**. Anda dapat memesan secara manual dengan menghubungi admin kami via WhatsApp.
+                    </p>
+                  </div>
+                  <a
+                    href={getWhatsAppManualOrderLink()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md"
+                  >
+                    💬 Order Manual via WhatsApp
+                  </a>
+                </div>
+              ) : (
+                selectedCity && selectedDistrict && selectedVillage && (
+                  <div className="space-y-4 animate-in fade-in duration-200">
+                    <Input 
+                      label="Alamat lengkap pengiriman" 
+                      placeholder="Nama jalan, nomor rumah, RT/RW, detail blok/apartemen..." 
+                      required 
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                    />
+
+                    {/* Interactive Delivery Map */}
+                    {deliveryConfig && (
+                      <div className="space-y-3">
+                        <label className="text-sm font-medium text-foreground block">Tandai Lokasi Anda di Peta</label>
+                        <DeliveryMap 
+                          storeLat={deliveryConfig.storeLat}
+                          storeLng={deliveryConfig.storeLng}
+                          customerLat={customerLat}
+                          customerLng={customerLng}
+                          onChange={(lat, lng) => {
+                            setCustomerLat(lat);
+                            setCustomerLng(lng);
+                          }}
+                        />
+
+                        {/* Live Distance and Shipping Cost Badge */}
+                        {deliveryDistanceKm !== null && (
+                          <div className="p-4 bg-[#EAF4EE] border border-primary/10 rounded-2xl flex flex-col sm:flex-row justify-between sm:items-center gap-3 animate-in fade-in duration-200">
+                            <div>
+                              <p className="text-xs text-gray-500 font-light">Estimasi Jarak Pengiriman:</p>
+                              <p className="font-extrabold text-primary text-base mt-0.5">
+                                📍 {deliveryDistanceKm.toFixed(1)} km dari kedai
+                              </p>
+                            </div>
+                            
+                            <div className="sm:text-right">
+                              <p className="text-xs text-gray-500 font-light">Ongkos Kirim:</p>
+                              <p className="font-extrabold text-[#D4AF37] text-base mt-0.5">
+                                Rp {shippingCost.toLocaleString('id-ID')}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Distance Exceeds Limit Warning */}
+                        {deliveryDistanceKm !== null && deliveryConfig.maxDistanceKm > 0 && deliveryDistanceKm > deliveryConfig.maxDistanceKm && (
+                          <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex flex-col items-center text-center gap-2 animate-in fade-in duration-200">
+                            <span className="text-xl">🚨</span>
+                            <div>
+                              <h4 className="font-bold text-red-900 text-xs">Jarak Terlalu Jauh</h4>
+                              <p className="text-[10px] text-red-700 font-light mt-0.5 max-w-sm">
+                                Alamat Anda berjarak **{deliveryDistanceKm.toFixed(1)} km**, melebihi jangkauan maksimal pengiriman otomatis kami yaitu **{deliveryConfig.maxDistanceKm} km**. Silakan pesan manual melalui WhatsApp admin.
+                              </p>
+                            </div>
+                            <a
+                              href={getWhatsAppManualOrderLink()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-1 inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold text-[10px] px-4 py-2 rounded-lg transition-all shadow-sm"
+                            >
+                              💬 Hubungi WhatsApp Admin
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
             </div>
           )}
 
@@ -848,7 +1336,7 @@ export default function OrderForm() {
                 </span>
               </div>
             )}
-            {fulfillment === 'delivery' && selectedZone && (
+            {fulfillment === 'delivery' && (
               <>
                 <div className="flex justify-between items-center text-xs text-gray-500 font-light">
                   <span>Biaya Pengiriman:</span>
