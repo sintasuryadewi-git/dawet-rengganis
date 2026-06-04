@@ -44,7 +44,7 @@ export default function OrderForm() {
   const [customerLat, setCustomerLat] = useState<number | null>(null);
   const [customerLng, setCustomerLng] = useState<number | null>(null);
   const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number | null>(null);
-  
+  const [apiFailed, setApiFailed] = useState<boolean>(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [fulfillment, setFulfillment] = useState<'pickup' | 'delivery'>('delivery');
@@ -156,11 +156,11 @@ export default function OrderForm() {
       setSelectedVillage('');
       return;
     }
-
     const fetchVillages = async () => {
       setLoadingVillages(true);
+      setApiFailed(false);
       try {
-        const res = await fetch(`https://emsifa.github.io/api-wilayah-indonesia/api/villages/${selectedDistrict}.json`);
+        const res = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${selectedDistrict}.json`);
         if (res.ok) {
           const data = await res.json();
           const formatted = data.map((v: any) => ({
@@ -171,14 +171,18 @@ export default function OrderForm() {
           if (formatted.length > 0) {
             setSelectedVillage(formatted[0].name);
           }
+        } else {
+          setApiFailed(true);
+          setSelectedVillage('');
         }
       } catch (err) {
         console.error('Error fetching villages:', err);
+        setApiFailed(true);
+        setSelectedVillage('');
       } finally {
         setLoadingVillages(false);
       }
     };
-
     fetchVillages();
   }, [selectedDistrict]);
 
@@ -1078,12 +1082,12 @@ Detail Alamat:
           </div>
 
           {fulfillment === 'delivery' && (
-            <div className="mb-4 p-3.5 bg-[#EAF4EE] border-l-4 border-primary rounded-r-xl text-xs text-gray-600 font-light flex items-center gap-2 animate-in fade-in duration-200">
+            <div className="mb-6 p-3.5 bg-[#EAF4EE] border-l-4 border-primary rounded-r-xl text-xs text-gray-600 font-light flex items-center gap-2 animate-in fade-in duration-200">
               🕐 {getDeliveryEstimation()}
             </div>
           )}
             {fulfillment === 'delivery' && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
+            <div className="space-y-6 mb-8 animate-in fade-in slide-in-from-top-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col">
                   <label className="mb-2 text-sm font-medium text-foreground">Kota / Kabupaten</label>
@@ -1135,20 +1139,31 @@ Detail Alamat:
                   <label className="mb-2 text-sm font-medium text-foreground">
                     Kelurahan {loadingVillages && <span className="animate-pulse text-xs text-primary font-normal">(...)</span>}
                   </label>
-                  <select 
-                    className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm disabled:bg-gray-50 disabled:text-gray-400"
-                    value={selectedVillage}
-                    onChange={(e) => setSelectedVillage(e.target.value)}
-                    disabled={!selectedDistrict || loadingVillages}
-                    required
-                  >
-                    <option value="">Pilih Kelurahan...</option>
-                    {villages.map((v) => (
-                      <option key={v.id} value={v.name}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
+                  {apiFailed || (!loadingVillages && selectedDistrict && villages.length === 0) ? (
+                    <input
+                      type="text"
+                      placeholder="Ketik Kelurahan Anda..."
+                      className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm"
+                      value={selectedVillage}
+                      onChange={(e) => setSelectedVillage(e.target.value)}
+                      required
+                    />
+                  ) : (
+                    <select 
+                      className="px-4 py-3 rounded-lg border bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent border-gray-200 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                      value={selectedVillage}
+                      onChange={(e) => setSelectedVillage(e.target.value)}
+                      disabled={!selectedDistrict || loadingVillages}
+                      required
+                    >
+                      <option value="">Pilih Kelurahan...</option>
+                      {villages.map((v) => (
+                        <option key={v.id} value={v.name}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 
