@@ -651,6 +651,25 @@ export default function OrderForm() {
         await db.recordAffiliateCommission(affiliate.id, createdOrder.id, commissionAmount, 'pending', channel);
       }
 
+      // Trigger new order push notification to Admin
+      try {
+        await fetch('/api/push/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'new_order',
+            orderDetails: {
+              id: createdOrder.id,
+              orderNumber: createdOrder.orderNumber,
+              customerName: customerName,
+              totalAmount: totalAmount
+            }
+          })
+        });
+      } catch (err) {
+        console.error('[Push Alert Admin Error]', err);
+      }
+
       localStorage.removeItem('rengganis_active_cart');
       localStorage.removeItem('rengganis_pending_order');
       localStorage.removeItem('rengganis_active_coupon');
@@ -690,6 +709,25 @@ export default function OrderForm() {
       const totalCups = cart.reduce((sum, item) => sum + item.quantity, 0);
       const commissionAmount = totalCups * 1500;
       await db.recordAffiliateCommission(affiliate.id, createdOrder.id, commissionAmount, 'pending', channel);
+    }
+
+    // Trigger new order push notification to Admin
+    try {
+      await fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'new_order',
+          orderDetails: {
+            id: createdOrder.id,
+            orderNumber: createdOrder.orderNumber,
+            customerName: customerName,
+            totalAmount: totalAmount
+          }
+        })
+      });
+    } catch (err) {
+      console.error('[Push Alert Admin Error]', err);
     }
 
     localStorage.removeItem('rengganis_active_cart');

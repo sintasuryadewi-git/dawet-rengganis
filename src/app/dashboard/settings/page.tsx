@@ -6,6 +6,7 @@ import { db, DeliveryConfig } from '@/lib/db';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import dynamic from 'next/dynamic';
+import { isPushSupported, subscribeUserToPush, unsubscribeUserFromPush } from '@/lib/pushNotifications';
 
 const DeliveryMap = dynamic(() => import('@/components/DeliveryMap'), { ssr: false });
 
@@ -20,6 +21,11 @@ export default function ShippingSettings() {
   const [whatsappNumber, setWhatsappNumber] = useState<string>('6285231954540');
   const [isActive, setIsActive] = useState<boolean>(true);
 
+  // Push Notification States
+  const [pushSupported, setPushSupported] = useState<boolean>(false);
+  const [pushSubscribed, setPushSubscribed] = useState<boolean>(false);
+  const [checkingPush, setCheckingPush] = useState<boolean>(true);
+
   // Simulator States
   const [simDistance, setSimDistance] = useState<string>('5');
   const [simCost, setSimCost] = useState<number>(15000);
@@ -29,7 +35,33 @@ export default function ShippingSettings() {
 
   useEffect(() => {
     loadConfig();
+    if (isPushSupported()) {
+      setPushSupported(true);
+      const isSubbed = localStorage.getItem('rengganis_push_subscribed') === 'true' && Notification.permission === 'granted';
+      setPushSubscribed(isSubbed);
+    }
+    setCheckingPush(false);
   }, []);
+
+  const handleTogglePush = async () => {
+    if (pushSubscribed) {
+      const ok = await unsubscribeUserFromPush();
+      if (ok) {
+        setPushSubscribed(false);
+        showToast('Notifikasi dinonaktifkan di perangkat ini.');
+      } else {
+        alert('Gagal menonaktifkan notifikasi.');
+      }
+    } else {
+      const ok = await subscribeUserToPush({ isAdmin: true });
+      if (ok) {
+        setPushSubscribed(true);
+        showToast('Notifikasi berhasil diaktifkan untuk perangkat ini!');
+      } else {
+        alert('Gagal mengaktifkan notifikasi. Harap berikan izin notifikasi di browser Anda.');
+      }
+    }
+  };
 
   const loadConfig = async () => {
     const deliveryCfg = db.getDeliveryConfig();
@@ -253,6 +285,40 @@ export default function ShippingSettings() {
 
         {/* Map Picker and Simulator (Right, 1 col) */}
         <div className="space-y-6">
+          {/* Push Notification Panel */}
+          {pushSupported && (
+            <div className="bg-white rounded-3xl p-6 border border-[#EAF4EE] shadow-sm space-y-4 relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary to-gold"></div>
+              <h4 className="font-bold text-[#04342C] text-sm uppercase tracking-wider flex items-center gap-1.5">
+                <span>🔔</span> Notifikasi Order Masuk
+              </h4>
+              <p className="text-xs text-gray-500 font-light leading-relaxed">
+                Aktifkan push notification di browser ini untuk mendapatkan notifikasi instan berupa pesan dan suara di perangkat Anda ketika ada orderan baru yang masuk.
+              </p>
+              
+              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
+                <span className="text-[11px] font-semibold text-gray-600">Status Perangkat:</span>
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+                  pushSubscribed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-500'
+                }`}>
+                  {pushSubscribed ? 'TERDAFTAR' : 'TIDAK AKTIF'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleTogglePush}
+                className={`w-full py-3 px-4 font-bold text-xs rounded-2xl transition-all flex items-center justify-center gap-2 border shadow-sm ${
+                  pushSubscribed
+                    ? 'bg-red-50 hover:bg-red-100 text-red-700 border-red-200 active:scale-[0.98]'
+                    : 'bg-[#EAF4EE] hover:bg-[#DDF0E4] text-primary border-primary/10 active:scale-[0.98]'
+                }`}
+              >
+                {pushSubscribed ? '🔕 Matikan Notifikasi di Perangkat Ini' : '🔔 Aktifkan Notifikasi di Perangkat Ini'}
+              </button>
+            </div>
+          )}
+
           {/* Map Preview Location Picker */}
           <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
             <h4 className="font-bold text-[#04342C] text-sm uppercase tracking-wider">🗺️ Pratinjau Peta</h4>

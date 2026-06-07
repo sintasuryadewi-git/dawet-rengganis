@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { db, Order, Member, BrandingSettings } from '@/lib/db';
 import { generateInvoicePDF } from '@/lib/generateInvoicePDF';
+import { isPushSupported, subscribeUserToPush } from '@/lib/pushNotifications';
 
 export default function OrderSuccess({ params }: { params: { id: string } }) {
   const [order, setOrder] = useState<Order | null>(null);
@@ -21,6 +22,14 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
   const [paymentType, setPaymentType] = useState<'qris' | 'transfer'>('qris');
   const [selectedBankIdx, setSelectedBankIdx] = useState(0);
 
+  // Push Notification States
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+
+  // Receipt Confirmation & Complaint States
+  const [confirmSuccess, setConfirmSuccess] = useState(false);
+  const [waNumber, setWaNumber] = useState('6285231954540');
+
   useEffect(() => {
     const loadData = async () => {
       const activeOrder = await db.getOrderById(params.id);
@@ -35,8 +44,86 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
     loadData();
     setMember(db.getCurrentMember());
     setBranding(db.getBranding());
+
+    // Load delivery config for WhatsApp complaint number
+    const deliveryCfg = db.getDeliveryConfig();
+    if (deliveryCfg && deliveryCfg.whatsappNumber) {
+      setWaNumber(deliveryCfg.whatsappNumber);
+    }
+
+    // Check push support
+    if (isPushSupported()) {
+      setPushSupported(true);
+      const isSubbed = localStorage.getItem('rengganis_push_subscribed') === 'true' && Notification.permission === 'granted';
+      setPushSubscribed(isSubbed);
+    }
+
     console.log('[Mock Fonnte API] WhatsApp Notification Sent: Order Confirmed for Order ID ' + params.id);
   }, [params.id]);
+
+  const handleSubscribePush = async () => {
+    const ok = await subscribeUserToPush({ memberId: member?.id });
+    if (ok) {
+      setPushSubscribed(true);
+    } else {
+      alert('Gagal mengaktifkan notifikasi. Pastikan Anda memberikan izin notifikasi di browser Anda.');
+    }
+  };
+
+  const handleConfirmReceipt = async () => {
+    if (!order) return;
+    try {
+      const updatedOrder: Order = {
+        ...order,
+        orderStatus: 'selesai',
+        paymentStatus: 'paid'
+      };
+      await db.updateOrder(updatedOrder);
+      setOrder(updatedOrder);
+      setConfirmSuccess(true);
+
+      // Trigger push notify broadcast to backend if member is logged in
+      if (member) {
+        await fetch('/api/push/notify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            action: 'update_status',
+            orderDetails: {
+              id: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: 'selesai',
+              memberId: member.id
+            }
+          })
+        });
+      }
+    } catch (err) {
+      console.error('[Confirm Receipt Error]', err);
+      alert('Gagal mengonfirmasi penerimaan barang. Silakan coba lagi.');
+    }
+  };
+
+  const handleReportComplaint = () => {
+    if (!order) return;
+    const text = `Halo Admin Rengganis, saya ingin mengajukan komplain terkait Pesanan *${order.orderNumber}*.
+
+Detail Akun:
+- Nama: ${order.customerName}
+- Telepon: ${order.customerPhone}
+
+Detail Masalah (mohon isi/edit di bawah ini):
+[Tuliskan masalah Anda di sini, misalnya: cup pecah / dawet tumpah / menu tidak lengkap]
+
+(Saya akan melampirkan foto/video bukti setelah ini)`;
+
+    const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
+    if (typeof window !== 'undefined') {
+      window.open(waUrl, '_blank');
+    }
+  };
 
   const handleDownloadPDF = async () => {
     if (!order) return;
@@ -256,10 +343,67 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
               ✓
             </div>
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-primaryHover mb-2 animate-pulse">Pesanan Berhasil!</h1>
-            <p className="text-gray-500 text-xs sm:text-sm mb-2">
+            <p className="text-gray-500 text-xs sm:text-sm mb-4">
               Order Number: <strong className="text-primary">{order?.orderNumber || params.id}</strong>
             </p>
             
+            {order && (
+              <div className="mb-6 flex flex-col items-center">
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Status Pesanan</span>
+                <span className={`mt-1 text-xs font-extrabold px-3 py-1 rounded-full border ${
+                  order.orderStatus === 'selesai'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : order.orderStatus === 'dikirim'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200 animate-pulse'
+                    : order.orderStatus === 'siap'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse'
+                    : order.orderStatus === 'diproses'
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-gray-50 text-gray-600 border-gray-200'
+                }`}>
+                  {order.orderStatus.toUpperCase()}
+                </span>
+              </div>
+            )}
+            
+            {order && (order.orderStatus === 'dikirim' || order.orderStatus === 'siap') && !confirmSuccess && (
+              <div className="mb-6 p-5 bg-gradient-to-br from-[#EAF4EE] to-[#F0F9F4] border-2 border-primary/20 rounded-3xl text-left animate-in zoom-in-95 duration-300">
+                <h4 className="font-bold text-[#04342C] text-sm flex items-center gap-1.5">
+                  <span>🎉</span> Konfirmasi Penerimaan Dawet
+                </h4>
+                <p className="text-xs text-gray-500 font-light mt-1 leading-relaxed">
+                  Apakah pesanan Dawet Rengganis Anda sudah diterima di tempat dengan aman dan sesuai pesanan?
+                </p>
+                <div className="grid grid-cols-2 gap-3 mt-4">
+                  <button
+                    type="button"
+                    onClick={handleConfirmReceipt}
+                    className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-3 rounded-xl transition-all shadow-sm text-center flex items-center justify-center gap-1 active:scale-[0.98]"
+                  >
+                    ✔️ Ya, Sudah Diterima
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReportComplaint}
+                    className="bg-white hover:bg-gray-50 border border-gray-250 text-gray-700 font-bold text-xs py-3 rounded-xl transition-all text-center flex items-center justify-center gap-1 active:scale-[0.98]"
+                  >
+                    ⚠️ Laporkan Masalah
+                  </button>
+                </div>
+              </div>
+            )}
+            
+            {confirmSuccess && (
+              <div className="mb-6 p-5 bg-emerald-50 border-2 border-emerald-200 rounded-3xl text-left animate-in fade-in duration-300">
+                <h4 className="font-bold text-emerald-800 text-sm flex items-center gap-1.5">
+                  <span>💚</span> Konfirmasi Sukses!
+                </h4>
+                <p className="text-xs text-emerald-600 font-light mt-1 leading-relaxed">
+                  Terima kasih! Pesanan Anda telah ditandai sebagai selesai. Stempel digital loyalty Anda otomatis ditambahkan ke membership jika terdaftar. Selamat menikmati Dawet Rengganis!
+                </p>
+              </div>
+            )}
+
             <p className="text-gray-600 text-xs sm:text-sm mb-8 font-light leading-relaxed bg-[#EAF4EE] border border-primary/20 p-5 rounded-3xl text-left">
               ✨ <strong>Pesan Sukses Diterima!</strong> Admin Rengganis sedang menyiapkan rincian belanja Anda dan akan segera menghubungi Anda di WhatsApp nomor <strong className="text-primary">{order?.customerPhone || '0812-xxxx'}</strong> untuk konfirmasi pembayaran Anda sudah kami terima.
               <br /><br />
@@ -287,6 +431,28 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
                 >
                   🖨️ Lihat Nota
                 </a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Push Notification Promotion Card */}
+        {pushSupported && !pushSubscribed && (
+          <div className="bg-[#EAF4EE] border border-primary/20 rounded-2xl p-5 mb-8 text-left animate-in fade-in duration-300">
+            <div className="flex items-start gap-3">
+              <span className="text-xl mt-0.5">🔔</span>
+              <div>
+                <h4 className="font-bold text-sm text-[#04342C]">Pantau Status Pesananmu via Notifikasi!</h4>
+                <p className="text-xs text-gray-500 font-light mt-0.5 leading-relaxed">
+                  Dapatkan notifikasi push langsung di layar HP/browser kamu ketika status pesananmu berubah menjadi Diproses, Siap Diambil, atau Dikirim.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleSubscribePush}
+                  className="mt-3 bg-primary hover:bg-primaryHover text-white font-bold text-xs py-2.5 px-4 rounded-xl transition-all shadow-sm active:scale-95"
+                >
+                  🔔 Aktifkan Notifikasi Pesanan
+                </button>
               </div>
             </div>
           </div>

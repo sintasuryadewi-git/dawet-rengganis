@@ -31,6 +31,25 @@ export default function ManageOrders() {
     try {
       const updated = { ...orderSnapshot, orderStatus: newStatus };
       await db.updateOrder(updated);
+
+      // Trigger push notification to buyer
+      try {
+        await fetch('/api/push/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_status',
+            orderDetails: {
+              id: orderSnapshot.id,
+              orderNumber: orderSnapshot.orderNumber,
+              orderStatus: newStatus,
+              customerPhone: orderSnapshot.customerPhone
+            }
+          })
+        });
+      } catch (pushErr) {
+        console.error('[Push Notify Error]', pushErr);
+      }
     } catch (err) {
       console.error('[Order Status Update Error]', err);
       // Rollback on failure
