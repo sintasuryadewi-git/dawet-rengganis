@@ -27,6 +27,17 @@ export default function CanvassingDashboard() {
   const [toastMessage, setToastMessage] = useState('');
   const [customBrief, setCustomBrief] = useState('');
   const [canvassingLogs, setCanvassingLogs] = useState<any[]>([]);
+
+  // Manual Add Lead states
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newLeadName, setNewLeadName] = useState('');
+  const [newLeadCategory, setNewLeadCategory] = useState<'wedding_organizer' | 'dinas_government' | 'corporate' | 'school'>('wedding_organizer');
+  const [newLeadCity, setNewLeadCity] = useState<'Surabaya' | 'Sidoarjo' | 'Gresik'>('Surabaya');
+  const [newLeadPhone, setNewLeadPhone] = useState('');
+  const [newLeadInstagram, setNewLeadInstagram] = useState('');
+  const [newLeadEmail, setNewLeadEmail] = useState('');
+  const [newLeadAddress, setNewLeadAddress] = useState('');
+  const [newLeadNotes, setNewLeadNotes] = useState('');
  
   // Contact Verification & Inline Edit States
   const [isEditingContact, setIsEditingContact] = useState(false);
@@ -166,6 +177,49 @@ export default function CanvassingDashboard() {
       setCustomBrief('');
     }
   }, [selectedLead]);
+
+  // Submit manual new prospect
+  const handleAddLeadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLeadName.trim() || !newLeadPhone.trim()) {
+      alert('Nama prospek dan nomor telepon wajib diisi.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/canvassing/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newLeadName,
+          category: newLeadCategory,
+          city: newLeadCity,
+          phone: newLeadPhone,
+          instagram: newLeadInstagram,
+          email: newLeadEmail,
+          address: newLeadAddress,
+          notes: newLeadNotes
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        triggerToast('Prospek baru berhasil ditambahkan! ➕');
+        fetchLeads(); // Reload pipeline list
+        setIsAddModalOpen(false);
+        // Reset form inputs
+        setNewLeadName('');
+        setNewLeadPhone('');
+        setNewLeadInstagram('');
+        setNewLeadEmail('');
+        setNewLeadAddress('');
+        setNewLeadNotes('');
+      } else {
+        alert(data.error || 'Gagal menambahkan prospek baru.');
+      }
+    } catch (err) {
+      console.error('Error adding lead:', err);
+      alert('Terjadi kesalahan koneksi saat mengirim data.');
+    }
+  };
 
   // Trigger simulated scraper
   const handleScrape = async () => {
@@ -490,12 +544,26 @@ export default function CanvassingDashboard() {
                 </div>
               </div>
             ) : (
-              <button
-                onClick={handleScrape}
-                className="w-full bg-gold hover:bg-goldHover text-primary font-bold py-4 rounded-2xl transition-all shadow-md flex items-center justify-center gap-2 text-xs"
-              >
-                <span>🚀</span> Muat Prospek Kemitraan
-              </button>
+              <div className="space-y-2">
+                <button
+                  onClick={handleScrape}
+                  className="w-full bg-gold hover:bg-goldHover text-primary font-bold py-4 rounded-2xl transition-all shadow-md flex items-center justify-center gap-2 text-xs"
+                >
+                  <span>🚀</span> Muat Prospek Kemitraan
+                </button>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    (scanCategory === 'wedding_organizer' ? 'Wedding Organizer' : 
+                     scanCategory === 'dinas_government' ? 'Kantor Dinas Pemerintah' : 
+                     scanCategory === 'corporate' ? 'Perusahaan Kantor' : 'Sekolah SMA Universitas') + ' ' + scanCity
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/50 font-bold py-3 rounded-2xl transition-all flex items-center justify-center gap-2 text-xs shadow-sm"
+                >
+                  <span>🌐</span> Cari Prospek di Google Maps
+                </a>
+              </div>
             )}
           </div>
 
@@ -507,18 +575,34 @@ export default function CanvassingDashboard() {
         {/* Right Column: CRM Leads Pipeline Database */}
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-gray-100">
-            <h3 className="text-lg font-serif font-bold text-primary">Database & Pipeline Prospek</h3>
+            <div>
+              <h3 className="text-lg font-serif font-bold text-primary">Database & Pipeline Prospek</h3>
+              <p className="text-[10px] text-gray-400 font-light mt-0.5">Kelola dan hubungi prospek kemitraan B2B Anda.</p>
+            </div>
             
-            {/* Search Input */}
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Cari prospek..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-gray-50 border border-gray-100 rounded-2xl pl-10 pr-4 py-2 text-xs w-full sm:w-56 focus:outline-none focus:ring-1 focus:ring-gold"
-              />
-              <span className="absolute left-3.5 top-2.5 text-gray-400 text-xs">🔍</span>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <button
+                onClick={() => {
+                  setNewLeadCategory(scanCategory);
+                  setNewLeadCity(scanCity);
+                  setIsAddModalOpen(true);
+                }}
+                className="bg-primary hover:bg-primaryHover text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 shrink-0"
+              >
+                <span>➕</span> Tambah Prospek
+              </button>
+              
+              {/* Search Input */}
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Cari prospek..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="bg-gray-50 border border-gray-100 rounded-2xl pl-10 pr-4 py-2.5 text-xs w-full sm:w-56 focus:outline-none focus:ring-1 focus:ring-gold"
+                />
+                <span className="absolute left-3.5 top-2.5 text-gray-400 text-xs">🔍</span>
+              </div>
             </div>
           </div>
 
@@ -996,10 +1080,167 @@ export default function CanvassingDashboard() {
                 )}
               </div>
 
+             </div>
+           </div>
+         </div>
+       )}
+
+      {/* Add Lead Manual Modal Dialog */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+          {/* Backdrop overlay */}
+          <div 
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+            onClick={() => setIsAddModalOpen(false)}
+          ></div>
+
+          {/* Modal Container */}
+          <div className="bg-white rounded-[32px] max-w-lg w-full p-6 shadow-2xl relative border border-gray-100 animate-in fade-in zoom-in-95 duration-200 z-10 flex flex-col max-h-[90vh]">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
+              <div>
+                <span className="text-[10px] font-bold text-gold uppercase tracking-wider">Registrasi Prospek B2B</span>
+                <h3 className="text-lg font-serif font-black text-primary mt-0.5">Tambah Prospek Baru</h3>
+              </div>
+              <button 
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-gray-400 hover:text-gray-600 bg-gray-50 hover:bg-gray-100 p-2 rounded-full transition-all text-xs"
+              >
+                ✕
+              </button>
             </div>
+
+            {/* Scrollable Form */}
+            <form onSubmit={handleAddLeadSubmit} className="flex-1 overflow-y-auto pr-1 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Nama Prospek */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-semibold text-gray-600">Nama Prospek/Instansi <span className="text-red-500">*</span></label>
+                  <input
+                    type="text"
+                    required
+                    value={newLeadName}
+                    onChange={(e) => setNewLeadName(e.target.value)}
+                    placeholder="Contoh: Majesty WO / Dinas Kesehatan"
+                    className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                  />
+                </div>
+
+                {/* No Telepon */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-semibold text-gray-600">No. WhatsApp/Telepon <span className="text-red-500">*</span></label>
+                  <input
+                    type="text"
+                    required
+                    value={newLeadPhone}
+                    onChange={(e) => setNewLeadPhone(e.target.value)}
+                    placeholder="Contoh: 0852xxxxxxxx"
+                    className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Kategori */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-semibold text-gray-600">Kategori</label>
+                  <select
+                    value={newLeadCategory}
+                    onChange={(e) => setNewLeadCategory(e.target.value as any)}
+                    className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                  >
+                    <option value="wedding_organizer">Wedding Organizer (WO)</option>
+                    <option value="dinas_government">Dinas / Instansi Kedinasan</option>
+                    <option value="corporate">Perusahaan (Corporate B2B)</option>
+                    <option value="school">Sekolah & Universitas</option>
+                  </select>
+                </div>
+
+                {/* Kota */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-semibold text-gray-600">Kota Wilayah</label>
+                  <select
+                    value={newLeadCity}
+                    onChange={(e) => setNewLeadCity(e.target.value as any)}
+                    className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                  >
+                    <option value="Surabaya">Surabaya</option>
+                    <option value="Sidoarjo">Sidoarjo</option>
+                    <option value="Gresik">Gresik</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Instagram */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-semibold text-gray-600">Instagram Handle (tanpa @)</label>
+                  <input
+                    type="text"
+                    value={newLeadInstagram}
+                    onChange={(e) => setNewLeadInstagram(e.target.value)}
+                    placeholder="Contoh: majesty.organizer"
+                    className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                  />
+                </div>
+
+                {/* Email */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-semibold text-gray-600">Email Resmi</label>
+                  <input
+                    type="email"
+                    value={newLeadEmail}
+                    onChange={(e) => setNewLeadEmail(e.target.value)}
+                    placeholder="Contoh: info@majesty.com"
+                    className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Alamat Lengkap */}
+              <div className="flex flex-col gap-1.5">
+                <label className="font-semibold text-gray-600">Alamat Lengkap</label>
+                <input
+                  type="text"
+                  value={newLeadAddress}
+                  onChange={(e) => setNewLeadAddress(e.target.value)}
+                  placeholder="Contoh: Jl. Manyar Kertoarjo No. 45, Surabaya"
+                  className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-gold text-xs"
+                />
+              </div>
+
+              {/* Catatan / Keterangan */}
+              <div className="flex flex-col gap-1.5">
+                <label className="font-semibold text-gray-600">Catatan Khusus Prospek</label>
+                <textarea
+                  rows={3}
+                  value={newLeadNotes}
+                  onChange={(e) => setNewLeadNotes(e.target.value)}
+                  placeholder="Masukkan detail tambahan, misalnya: PIC Bpk. Budi, sering memesan dawet pondokan untuk resepsi gedung..."
+                  className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-1 focus:ring-gold text-xs resize-none"
+                />
+              </div>
+
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-600 px-5 py-3 rounded-2xl font-bold text-xs transition-all"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="bg-gold hover:bg-goldHover text-primary px-6 py-3 rounded-2xl font-bold text-xs transition-all shadow-md"
+                >
+                  💾 Simpan Prospek
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
-    </AdminLayout>
-  );
-}
+     </AdminLayout>
+   );
+ }
