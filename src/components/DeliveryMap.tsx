@@ -24,6 +24,10 @@ interface DeliveryMapProps {
   onChange: (lat: number, lng: number) => void;
   height?: string;
   readOnly?: boolean;
+  cityName?: string;
+  districtName?: string;
+  villageName?: string;
+  defaultSearchQuery?: string;
 }
 
 // Inner helper to update map center and handle map clicks
@@ -60,13 +64,26 @@ export default function DeliveryMap({
   customerLng,
   onChange,
   height = '350px',
-  readOnly = false
+  readOnly = false,
+  cityName,
+  districtName,
+  villageName,
+  defaultSearchQuery
 }: DeliveryMapProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([storeLat, storeLng]);
   const markerRef = useRef<L.Marker | null>(null);
+
+  // Sync searchQuery with defaultSearchQuery when it changes
+  useEffect(() => {
+    if (defaultSearchQuery) {
+      setSearchQuery(defaultSearchQuery);
+      setHasSearched(false);
+    }
+  }, [defaultSearchQuery]);
 
   // Set map center to customer position if exists, otherwise store position
   useEffect(() => {
@@ -82,19 +99,61 @@ export default function DeliveryMap({
     if (!searchQuery.trim()) return;
 
     setIsSearching(true);
+    setHasSearched(false);
     try {
-      // Nominatim search biased to Surabaya region
-      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-        searchQuery + ', Surabaya, Jawa Timur, Indonesia'
+      // 1. Try highly specific search (with village, district, city)
+      let bias = '';
+      if (villageName) bias += `, ${villageName}`;
+      if (districtName) bias += `, ${districtName}`;
+      if (cityName) {
+        bias += `, ${cityName}`;
+      } else {
+        bias += `, Surabaya`;
+      }
+      bias += `, Jawa Timur, Indonesia`;
+
+      let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+        searchQuery + bias
       )}&limit=5`;
       
-      const res = await fetch(url, {
+      let res = await fetch(url, {
         headers: {
           'User-Agent': 'DawetRengganisApp/1.0'
         }
       });
-      const data = await res.json();
+      let data = await res.json();
+
+      // 2. If no results, try broader search (district & city only)
+      if ((!data || data.length === 0) && districtName) {
+        const broadBias = `, ${districtName}, ${cityName || 'Surabaya'}, Jawa Timur, Indonesia`;
+        url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+          searchQuery + broadBias
+        )}&limit=5`;
+        res = await fetch(url, { headers: { 'User-Agent': 'DawetRengganisApp/1.0' } });
+        data = await res.json();
+      }
+
+      // 3. If still no results, try city only
+      if (!data || data.length === 0) {
+        const cityBias = `, ${cityName || 'Surabaya'}, Jawa Timur, Indonesia`;
+        url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+          searchQuery + cityBias
+        )}&limit=5`;
+        res = await fetch(url, { headers: { 'User-Agent': 'DawetRengganisApp/1.0' } });
+        data = await res.json();
+      }
+
+      // 4. If still no results, try general search inside East Java
+      if (!data || data.length === 0) {
+        url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+          searchQuery + ', Jawa Timur, Indonesia'
+        )}&limit=5`;
+        res = await fetch(url, { headers: { 'User-Agent': 'DawetRengganisApp/1.0' } });
+        data = await res.json();
+      }
+
       setSearchResults(data);
+      setHasSearched(true);
     } catch (err) {
       console.error('Error geocoding:', err);
     } finally {
@@ -108,6 +167,7 @@ export default function DeliveryMap({
     setMapCenter([lat, lng]);
     onChange(lat, lng);
     setSearchResults([]);
+    setHasSearched(false);
     setSearchQuery(item.display_name);
   };
 
@@ -160,7 +220,10 @@ export default function DeliveryMap({
               type="text"
               placeholder="🔍 Cari lokasi Anda di sini..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setHasSearched(false);
+              }}
               className="flex-1 px-3 py-2 text-xs rounded-lg border-0 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#04342C]/10 text-gray-800"
             />
             <button
@@ -173,7 +236,7 @@ export default function DeliveryMap({
           </form>
 
           {/* Search Dropdown Results */}
-          {searchResults.length > 0 && (
+          {searchResults.length > 0 ? (
             <div className="mt-1 bg-white border-t border-gray-100 rounded-lg max-h-48 overflow-y-auto divide-y divide-gray-50 shadow-lg">
               {searchResults.map((item) => (
                 <button
@@ -186,6 +249,15 @@ export default function DeliveryMap({
                 </button>
               ))}
             </div>
+          ) : (
+            hasSearched && (
+              <div className="mt-1.5 bg-amber-50 border border-amber-200/50 rounded-lg p-2.5 text-[10px] text-amber-850 font-medium flex items-start gap-1.5 shadow-sm animate-in fade-in duration-200 leading-normal">
+                <span>⚠️</span>
+                <span>
+                  Lokasi tidak ditemukan. Karena data perumahan baru/kecil mungkin belum tercatat di peta, silakan cari nama Kelurahan Anda (misal: <strong>"{villageName || 'Laban'}"</strong>) atau jalan utama terdekat, lalu geser pin merah 📍 ke arah rumah Anda.
+                </span>
+              </div>
+            )
           )}
         </div>
       )}

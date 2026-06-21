@@ -186,6 +186,39 @@ export default function OrderForm() {
     fetchVillages();
   }, [selectedDistrict]);
 
+  // Auto-focus map when village is selected
+  useEffect(() => {
+    if (selectedCity && selectedDistrict && selectedVillage && selectedCity !== 'other') {
+      const cityName = COVERAGE_CITIES.find(c => c.id === selectedCity)?.name || '';
+      const districtObj = COVERAGE_CITIES.find(c => c.id === selectedCity)?.districts.find(d => d.id === selectedDistrict);
+      const districtName = districtObj?.name || '';
+      
+      const query = `${selectedVillage}, ${districtName}, ${cityName}, Jawa Timur, Indonesia`;
+      
+      const timer = setTimeout(async () => {
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
+          const res = await fetch(url, {
+            headers: {
+              'User-Agent': 'DawetRengganisApp/1.0'
+            }
+          });
+          const data = await res.json();
+          if (data && data.length > 0) {
+            const lat = parseFloat(data[0].lat);
+            const lng = parseFloat(data[0].lon);
+            setCustomerLat(lat);
+            setCustomerLng(lng);
+          }
+        } catch (err) {
+          console.error('Error auto-geocoding village:', err);
+        }
+      }, 500); // 500ms debounce to prevent hitting rate limits during selection transitions
+
+      return () => clearTimeout(timer);
+    }
+  }, [selectedCity, selectedDistrict, selectedVillage]);
+
   // Recalculate distance when customer coordinates change
   useEffect(() => {
     if (customerLat !== null && customerLng !== null && deliveryConfig) {
@@ -1247,7 +1280,27 @@ Detail Alamat:
                             setCustomerLat(lat);
                             setCustomerLng(lng);
                           }}
+                          cityName={COVERAGE_CITIES.find(c => c.id === selectedCity)?.name}
+                          districtName={COVERAGE_CITIES.find(c => c.id === selectedCity)?.districts.find(d => d.id === selectedDistrict)?.name}
+                          villageName={selectedVillage}
+                          defaultSearchQuery={
+                            selectedVillage
+                              ? `${selectedVillage}, ${
+                                  COVERAGE_CITIES.find(c => c.id === selectedCity)?.districts.find(
+                                    d => d.id === selectedDistrict
+                                  )?.name || ''
+                                }, ${COVERAGE_CITIES.find(c => c.id === selectedCity)?.name || ''}`
+                              : ''
+                          }
                         />
+
+                        {/* Map Guidance Alert */}
+                        <div className="p-3.5 bg-amber-50/75 border border-amber-200/40 rounded-2xl text-[11px] text-amber-800 font-light leading-relaxed flex items-start gap-2 animate-in fade-in duration-200">
+                          <span className="text-sm mt-0.5">💡</span>
+                          <div>
+                            <strong>Petunjuk Pencarian Lokasi:</strong> Jika perumahan atau alamat Anda tidak ditemukan (karena data perumahan baru mungkin belum tercatat di peta OpenStreetMap), Anda cukup mencari menggunakan nama <strong>Kelurahan</strong> Anda (seperti <em>"{selectedVillage}"</em>), lalu geser pin merah 📍 di peta secara manual untuk menunjuk ke rumah Anda.
+                          </div>
+                        </div>
 
                         {/* Live Distance and Shipping Cost Badge */}
                         {deliveryDistanceKm !== null && (
