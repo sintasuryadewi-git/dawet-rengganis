@@ -6,7 +6,7 @@ import { db, DeliveryConfig } from '@/lib/db';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import dynamic from 'next/dynamic';
-import { isPushSupported, subscribeUserToPush, unsubscribeUserFromPush } from '@/lib/pushNotifications';
+import { isPushSupported, getNotificationPermissionState, subscribeUserToPush, unsubscribeUserFromPush } from '@/lib/pushNotifications';
 
 const DeliveryMap = dynamic(() => import('@/components/DeliveryMap'), { ssr: false });
 
@@ -37,7 +37,7 @@ export default function ShippingSettings() {
     loadConfig();
     if (isPushSupported()) {
       setPushSupported(true);
-      const isSubbed = localStorage.getItem('rengganis_push_subscribed') === 'true' && Notification.permission === 'granted';
+      const isSubbed = localStorage.getItem('rengganis_push_subscribed') === 'true' && getNotificationPermissionState() === 'granted';
       setPushSubscribed(isSubbed);
     }
     setCheckingPush(false);

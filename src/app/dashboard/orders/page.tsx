@@ -6,6 +6,7 @@ import { db, Order } from '@/lib/db';
 export default function ManageOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -82,20 +83,59 @@ export default function ManageOrders() {
     // Generate text message based on type
     let messageText = '';
     const updated = { ...order };
+    const origin = typeof window !== 'undefined' && !window.location.hostname.includes('localhost') 
+      ? window.location.origin 
+      : 'https://dawetrengganis.com';
+    const trackUrl = `${origin}/order/sukses/${order.id}`;
+
+    let newStatus: Order['orderStatus'] | null = null;
+    let newPaymentStatus: Order['paymentStatus'] | null = null;
+
     if (type === 'process') {
       messageText = `Halo Kak *${order.customerName}*, terima kasih! Pembayaran Anda untuk pesanan *${order.orderNumber}* sebesar *Rp ${order.totalAmount.toLocaleString('id-ID')}* sudah *KAMI TERIMA* dengan baik. Pesanan Anda saat ini sedang dalam proses. Matur nuwun! 🥤🍃`;
       updated.waConfirmPayCount = (order.waConfirmPayCount || 0) + 1;
+      updated.paymentStatus = 'paid';
+      updated.orderStatus = 'diproses';
+      newStatus = 'diproses';
+      newPaymentStatus = 'paid';
     } else if (type === 'shipping') {
-      messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* saat ini *SEDANG DIKIRIM* oleh kurir kami menuju alamat Anda. Mohon ditunggu ya! 🛵🍃`;
+      messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* saat ini *SEDANG DIKIRIM* oleh kurir kami menuju alamat Anda. Kakak bisa pantau status & konfirmasi penerimaan di sini: ${trackUrl} Mohon ditunggu ya! 🛵🍃`;
       updated.waShippingCount = (order.waShippingCount || 0) + 1;
+      updated.orderStatus = 'dikirim';
+      newStatus = 'dikirim';
     } else if (type === 'ready') {
-      messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* sudah *SIAP DIAMBIL* di outlet kami. Terima kasih! 🥤🍃`;
+      messageText = `Halo Kak *${order.customerName}*, pesanan Dawet Rengganis Anda nomor *${order.orderNumber}* sudah *SIAP DIAMBIL* di outlet kami. Kakak bisa lihat detail pesanannya di sini: ${trackUrl} Terima kasih! 🥤🍃`;
       updated.waReadyPickupCount = (order.waReadyPickupCount || 0) + 1;
+      updated.orderStatus = 'siap';
+      newStatus = 'siap';
     }
 
     // Update in database first so counters are accurate
     await db.updateOrder(updated);
-    await loadOrders();
+    
+    // Update UI state directly to prevent stale database cache/fetch reversion
+    setOrders(prev => prev.map(o => o.id === order.id ? updated : o));
+
+    // Trigger push notification to buyer in background for auto-updated status
+    if (newStatus) {
+      try {
+        fetch('/api/push/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_status',
+            orderDetails: {
+              id: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: newStatus,
+              customerPhone: order.customerPhone
+            }
+          })
+        }).catch(err => console.error('[Push Auto-Notify Error]', err));
+      } catch (pushErr) {
+        console.error('[Push Auto-Notify Exception]', pushErr);
+      }
+    }
 
     // Format phone number to clean numeric format (ensuring Indonesian country code format if starting with 0)
     let formattedPhone = order.customerPhone.replace(/[^0-9]/g, '');
@@ -109,7 +149,14 @@ export default function ManageOrders() {
       window.open(waUrl, '_blank');
     }
 
-    showToast(`🟢 Membuka WhatsApp untuk ${order.customerName} (${order.customerPhone})`);
+    let toastMsg = `🟢 Membuka WhatsApp untuk ${order.customerName}`;
+    if (newStatus) {
+      toastMsg += ` & status diperbarui ke "${newStatus}"`;
+    }
+    if (newPaymentStatus) {
+      toastMsg += ` & pembayaran ke "${newPaymentStatus}"`;
+    }
+    showToast(toastMsg);
   };
 
   const showToast = (msg: string) => {
@@ -127,9 +174,67 @@ export default function ManageOrders() {
     }
   };
 
-  const filteredOrders = filterStatus === 'all' 
-    ? orders 
-    : orders.filter(o => o.orderStatus === filterStatus);
+  const handleDeleteOrder = async (id: string, orderNumber: string) => {
+    if (confirm(`Apakah Anda yakin ingin menghapus data pesanan ${orderNumber}? Tindakan ini tidak dapat dibatalkan!`)) {
+      try {
+        await db.deleteOrder(id);
+        await loadOrders();
+        showToast(`🗑️ Pesanan ${orderNumber} berhasil dihapus.`);
+      } catch (err) {
+        console.error('[Delete Order Error]', err);
+        showToast('⚠️ Gagal menghapus pesanan. Silakan coba lagi.');
+      }
+    }
+  };
+
+  const handleCompleteAndLock = async (id: string, orderNumber: string) => {
+    if (confirm(`⚠️ PERINGATAN: Apakah Anda yakin ingin MENYELESAIKAN & MENGUNCI pesanan ${orderNumber}? Setelah dikunci, status pesanan dan pembayaran tidak dapat diubah lagi.`)) {
+      try {
+        const orderSnapshot = orders.find(o => o.id === id);
+        if (!orderSnapshot) return;
+
+        const updated = {
+          ...orderSnapshot,
+          orderStatus: 'selesai' as const,
+          paymentStatus: 'paid' as const
+        };
+
+        // Update UI state directly
+        setOrders(prev => prev.map(o => o.id === id ? updated : o));
+        showToast(`🔒 Pesanan ${orderNumber} telah selesai dan transaksi dikunci.`);
+
+        await db.updateOrder(updated);
+
+        // Optional: Trigger Telegram notification
+        try {
+          const caption = `✅ <b>PESANAN SELESAI / DITERIMA (ADMIN LOCK)</b>\n\n` +
+            `<b>No Order</b>: #${updated.orderNumber}\n` +
+            `<b>Pelanggan</b>: ${updated.customerName}\n` +
+            `<b>Metode</b>: ${updated.fulfillmentType === 'pickup' ? 'Ambil di Kedai (Pickup)' : 'Kirim Kurir (Delivery)'}\n` +
+            `<b>Total Transaksi</b>: Rp ${updated.totalAmount.toLocaleString('id-ID')}\n\n` +
+            `Admin telah menandai pesanan ini selesai dan mengunci transaksi. 🥤🍃`;
+          
+          await fetch('/api/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: caption }),
+          });
+        } catch (teleErr) {
+          console.error('[Telegram Admin Completed Alert Error]', teleErr);
+        }
+      } catch (err) {
+        console.error('[Complete and Lock Error]', err);
+        showToast('⚠️ Gagal menyelesaikan pesanan. Silakan coba lagi.');
+      }
+    }
+  };
+
+  const filteredOrders = orders.filter(o => {
+    const matchesStatus = filterStatus === 'all' || o.orderStatus === filterStatus;
+    const matchesSearch = o.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          o.customerName.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
 
   return (
     <AdminLayout title="Manajemen Pesanan">
@@ -141,7 +246,7 @@ export default function ManageOrders() {
       )}
 
       {/* Filters & Actions */}
-      <div className="bg-white rounded-3xl p-5 border border-gray-150 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-3xl p-5 border border-gray-150 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-sm font-bold text-gray-450 uppercase tracking-wider px-3">Filter Status:</span>
           {['all', 'diterima', 'diproses', 'siap', 'dikirim', 'selesai', 'dibatalkan', 'refund'].map((status) => (
@@ -167,10 +272,35 @@ export default function ManageOrders() {
         </button>
       </div>
 
+      {/* Search Input Bar */}
+      <div className="bg-white rounded-3xl p-4.5 border border-gray-150 shadow-sm mb-8 flex items-center gap-3">
+        <span className="text-lg pl-2">🔍</span>
+        <input
+          type="text"
+          placeholder="Cari nomor order (contoh: RG-123456) atau nama pembeli..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="flex-1 text-sm bg-transparent border-none outline-none text-gray-700 placeholder-gray-450 font-sans focus:ring-0"
+        />
+        {searchQuery && (
+          <button 
+            onClick={() => setSearchQuery('')}
+            className="text-xs font-bold text-gray-400 hover:text-gray-600 px-3 py-1.5 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all border border-gray-200"
+          >
+            Bersihkan
+          </button>
+        )}
+      </div>
+
       {/* Orders List */}
       {filteredOrders.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-gray-150 shadow-sm">
-          <p className="text-gray-500 font-normal text-base">Tidak ditemukan pesanan dengan status &ldquo;{filterStatus}&rdquo;.</p>
+          <p className="text-gray-500 font-normal text-base">
+            {searchQuery 
+              ? `Tidak ditemukan pesanan yang cocok dengan pencarian "${searchQuery}".` 
+              : `Tidak ditemukan pesanan dengan status "${filterStatus}".`
+            }
+          </p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -204,9 +334,10 @@ export default function ManageOrders() {
                   <div className="flex flex-col">
                     <label className="text-[10px] text-gray-400 font-semibold mb-1 uppercase tracking-wider">Status Order</label>
                     <select
-                      className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-gray-100 disabled:text-gray-400"
                       value={order.orderStatus}
                       onChange={(e) => handleUpdateStatus(order.id, e.target.value as any)}
+                      disabled={order.orderStatus === 'selesai'}
                     >
                       <option value="diterima">Diterima</option>
                       <option value="diproses">Diproses</option>
@@ -221,15 +352,45 @@ export default function ManageOrders() {
                   <div className="flex flex-col">
                     <label className="text-[10px] text-gray-400 font-semibold mb-1 uppercase tracking-wider">Pembayaran</label>
                     <select
-                      className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-gray-100 disabled:text-gray-400"
                       value={order.paymentStatus}
                       onChange={(e) => handleUpdatePayment(order.id, e.target.value as any)}
+                      disabled={order.orderStatus === 'selesai'}
                     >
                       <option value="pending">Pending</option>
                       <option value="paid">Lunas (Paid)</option>
                       <option value="cancelled">Dibatalkan</option>
                       <option value="expired">Expired</option>
                     </select>
+                  </div>
+
+                  {order.orderStatus === 'selesai' ? (
+                    <div className="flex items-center gap-1.5 bg-emerald-100/70 border border-emerald-300 text-emerald-800 px-4 py-2 rounded-xl shadow-sm text-xs font-bold uppercase tracking-wider h-[38px] mt-[14px]">
+                      🔒 Selesai & Terkunci
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 border border-gray-200 hover:bg-gray-50 bg-white px-3 py-1.5 rounded-xl cursor-pointer active:scale-95 transition-all shadow-sm h-[38px] mt-[14px]">
+                      <input
+                        type="checkbox"
+                        id={`check-selesai-${order.id}`}
+                        checked={false}
+                        onChange={() => handleCompleteAndLock(order.id, order.orderNumber)}
+                        className="rounded text-primary focus:ring-primary w-4 h-4 cursor-pointer"
+                      />
+                      <label htmlFor={`check-selesai-${order.id}`} className="text-xs font-bold text-gray-700 cursor-pointer select-none">
+                        ✔️ Selesaikan & Kunci
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col justify-end">
+                    <span className="text-[10px] text-transparent select-none font-semibold mb-1 uppercase tracking-wider block">Aksi</span>
+                    <button
+                      onClick={() => handleDeleteOrder(order.id, order.orderNumber)}
+                      className="px-3.5 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      🗑️ Hapus
+                    </button>
                   </div>
                 </div>
               </div>
@@ -292,27 +453,35 @@ export default function ManageOrders() {
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    onClick={() => handleSendWA(order, 'process')}
-                    className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
-                  >
-                    💬 Kirim Konfirmasi Bayar {order.waConfirmPayCount && order.waConfirmPayCount > 0 ? `(${order.waConfirmPayCount}x)` : ''}
-                  </button>
-                  {order.fulfillmentType === 'delivery' && (
-                    <button
-                      onClick={() => handleSendWA(order, 'shipping')}
-                      className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
-                    >
-                      🛵 Kirim Status via WA {order.waShippingCount && order.waShippingCount > 0 ? `(${order.waShippingCount}x)` : ''}
-                    </button>
-                  )}
-                  {order.fulfillmentType === 'pickup' && (
-                    <button
-                      onClick={() => handleSendWA(order, 'ready')}
-                      className="flex-1 sm:flex-none bg-gold hover:bg-goldHover text-primary hover:text-primaryHover active:scale-95 text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-amber-950/10 flex items-center justify-center gap-2"
-                    >
-                      🥤 Kirim Status Siap Ambil {order.waReadyPickupCount && order.waReadyPickupCount > 0 ? `(${order.waReadyPickupCount}x)` : ''}
-                    </button>
+                  {order.orderStatus === 'selesai' ? (
+                    <span className="text-xs text-gray-400 font-semibold italic bg-gray-100 px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm">
+                      🔒 Transaksi Selesai & Kirim Notifikasi Dinonaktifkan
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => handleSendWA(order, 'process')}
+                        className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
+                      >
+                        💬 Kirim Konfirmasi Bayar {order.waConfirmPayCount && order.waConfirmPayCount > 0 ? `(${order.waConfirmPayCount}x)` : ''}
+                      </button>
+                      {order.fulfillmentType === 'delivery' && (
+                        <button
+                          onClick={() => handleSendWA(order, 'shipping')}
+                          className="flex-1 sm:flex-none bg-[#144d2d] hover:bg-[#0c311c] active:scale-95 text-white text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
+                        >
+                          🛵 Kirim Status via WA {order.waShippingCount && order.waShippingCount > 0 ? `(${order.waShippingCount}x)` : ''}
+                        </button>
+                      )}
+                      {order.fulfillmentType === 'pickup' && (
+                        <button
+                          onClick={() => handleSendWA(order, 'ready')}
+                          className="flex-1 sm:flex-none bg-gold hover:bg-goldHover text-primary hover:text-primaryHover active:scale-95 text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-md shadow-amber-950/10 flex items-center justify-center gap-2"
+                        >
+                          🥤 Kirim Status Siap Ambil {order.waReadyPickupCount && order.waReadyPickupCount > 0 ? `(${order.waReadyPickupCount}x)` : ''}
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

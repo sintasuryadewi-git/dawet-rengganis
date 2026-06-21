@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { sendTelegramNotification } from './telegram';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
@@ -757,6 +758,9 @@ export const db = {
     const orderNumber = 'RG-' + Math.floor(100000 + Math.random() * 900000);
     const paymentStatus = order.paymentStatus || 'pending';
     const createdAt = new Date().toISOString();
+    
+    let createdOrder: Order | null = null;
+
     if (hasSupabase()) {
       const orderPayload = {
         order_number: orderNumber,
@@ -821,7 +825,7 @@ export const db = {
           product_price: i.productPrice,
           quantity: i.quantity,
           subtotal: i.subtotal,
-          free_quantity: i.freeQuantity || 0
+          free_quantity: i.free_quantity || 0
         }));
         await supabase.from('order_items').insert(itemsToInsert);
 
@@ -838,7 +842,7 @@ export const db = {
           }
         }
         
-        return {
+        createdOrder = {
           ...order,
           id: ordData.id,
           orderNumber: ordData.order_number,
@@ -849,33 +853,74 @@ export const db = {
       }
     }
 
-    const orders = await this.getOrders();
-    const newOrder: Order = {
-      ...order,
-      id: newId,
-      orderNumber,
-      orderStatus: 'diterima',
-      paymentStatus,
-      createdAt
-    };
-    orders.push(newOrder);
-    await this.saveOrders(orders);
+    if (!createdOrder) {
+      const orders = await this.getOrders();
+      createdOrder = {
+        ...order,
+        id: newId,
+        orderNumber,
+        orderStatus: 'diterima',
+        paymentStatus,
+        createdAt
+      };
+      orders.push(createdOrder);
+      await this.saveOrders(orders);
 
-    // Deduct stock for items ordered
-    const products = await this.getProducts();
-    const updatedProducts = products.map(p => {
-      const ordItem = order.items.find(item => item.productId === p.id || item.productName === p.name);
-      if (ordItem && p.stock !== undefined) {
-        return {
-          ...p,
-          stock: Math.max(0, p.stock - ordItem.quantity)
-        };
-      }
-      return p;
-    });
-    await this.saveProducts(updatedProducts);
+      // Deduct stock for items ordered
+      const products = await this.getProducts();
+      const updatedProducts = products.map(p => {
+        const ordItem = order.items.find(item => item.productId === p.id || item.productName === p.name);
+        if (ordItem && p.stock !== undefined) {
+          return {
+            ...p,
+            stock: Math.max(0, p.stock - ordItem.quantity)
+          };
+        }
+        return p;
+      });
+      await this.saveProducts(updatedProducts);
+    }
 
-    return newOrder;
+    // Trigger Telegram Notification
+    this.triggerTelegramNewOrder(createdOrder);
+
+    return createdOrder;
+  },
+
+  // Helper functions for Telegram notifications
+  triggerTelegramNewOrder(order: Order) {
+    try {
+      const serviceType = order.fulfillmentType === 'pickup' ? 'Ambil Sendiri 🥤' : 'Delivery 🛵';
+      const msg = `🔔 <b>ADA PESANAN BARU MASUK!</b>\n\n` +
+        `<b>No Order</b>: #${order.orderNumber}\n` +
+        `<b>Pelanggan</b>: ${order.customerName}\n` +
+        `<b>WhatsApp</b>: ${order.customerPhone}\n` +
+        `<b>Layanan</b>: ${serviceType}\n` +
+        `${order.deliveryAddress ? `<b>Alamat</b>: ${order.deliveryAddress}\n` : ''}` +
+        `<b>Total Bayar</b>: Rp ${order.totalAmount.toLocaleString('id-ID')}\n\n` +
+        `<b>Daftar Menu</b>:\n` +
+        order.items.map(item => `• ${item.productName} (${item.quantity}x)`).join('\n') +
+        `\n\n<a href="https://dawetrengganis.com/dashboard/orders">Kelola Pesanan di Dashboard</a>`;
+
+      sendTelegramNotification(msg);
+    } catch (err) {
+      console.error('[Telegram New Order Notification Error]', err);
+    }
+  },
+
+  triggerTelegramOrderCompleted(order: Order) {
+    try {
+      const msg = `✅ <b>PESANAN SELESAI (DITERIMA)</b>\n\n` +
+        `<b>No Order</b>: #${order.orderNumber}\n` +
+        `<b>Pelanggan</b>: ${order.customerName}\n` +
+        `<b>WhatsApp</b>: ${order.customerPhone}\n` +
+        `<b>Total Belanja</b>: Rp ${order.totalAmount.toLocaleString('id-ID')}\n\n` +
+        `Status pesanan telah dikonfirmasi <b>Diterima</b> oleh pelanggan. Transaksi selesai! 🎉`;
+
+      sendTelegramNotification(msg);
+    } catch (err) {
+      console.error('[Telegram Order Completed Notification Error]', err);
+    }
   },
 
   async updateOrder(updated: Order): Promise<void> {
@@ -913,7 +958,7 @@ export const db = {
     }
 
     if (hasSupabase()) {
-      await supabase
+      let { data, error } = await supabase
          .from('orders')
          .update({
             order_status: updated.orderStatus,
@@ -923,6 +968,24 @@ export const db = {
             wa_shipping_count: updated.waShippingCount || 0
          })
          .eq('id', updated.id);
+
+      // Fallback if columns don't exist in Supabase yet
+      if (error && (error.code === '42703' || String(error.message).includes('column') || String(error.message).includes('wa_confirm_pay_count'))) {
+        console.warn('Orders table missing WA counter columns, falling back to standard status update');
+        const fallbackResult = await supabase
+           .from('orders')
+           .update({
+              order_status: updated.orderStatus,
+              payment_status: updated.paymentStatus
+           })
+           .eq('id', updated.id);
+        error = fallbackResult.error;
+      }
+
+      if (error) {
+        console.error('[Supabase Update Order Error]', error);
+        throw new Error(`Gagal update pesanan di Supabase: ${error.message}`);
+      }
     }
 
     const wasFullyCompleted = oldPaymentStatus === 'paid' && oldOrderStatus === 'selesai';
@@ -931,6 +994,7 @@ export const db = {
     // Trigger commission activation on transition to Lunas (paid) AND Selesai (selesai)
     if (!wasFullyCompleted && isFullyCompleted) {
       await this.activatePendingCommission(updated.id);
+      this.triggerTelegramOrderCompleted(updated);
     } 
     // Deactivate commission if it WAS active but now transitions AWAY from Lunas & Selesai
     else if (wasFullyCompleted && !isFullyCompleted) {
@@ -1100,6 +1164,20 @@ export const db = {
       const { error: ordersError } = await supabase.from('orders').delete().neq('id', 'a0000000-0000-0000-0000-000000000000');
       if (itemsError) console.error('[Supabase Clear Order Items Error]', itemsError);
       if (ordersError) console.error('[Supabase Clear Orders Error]', ordersError);
+    }
+  },
+
+  async deleteOrder(id: string): Promise<void> {
+    const orders = await this.getOrders();
+    const updated = orders.filter(o => o.id !== id);
+    await this.saveOrders(updated);
+    if (hasSupabase()) {
+      // Delete order items first due to foreign key
+      const { error: itemsError } = await supabase.from('order_items').delete().eq('order_id', id);
+      if (itemsError) console.error('[Supabase Delete Order Items Error]', itemsError);
+      
+      const { error: ordersError } = await supabase.from('orders').delete().eq('id', id);
+      if (ordersError) console.error('[Supabase Delete Order Error]', ordersError);
     }
   },
 

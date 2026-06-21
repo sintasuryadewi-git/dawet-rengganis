@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { db, Order, Member, BrandingSettings } from '@/lib/db';
 import { generateInvoicePDF } from '@/lib/generateInvoicePDF';
-import { isPushSupported, subscribeUserToPush } from '@/lib/pushNotifications';
+import { isPushSupported, getNotificationPermissionState, subscribeUserToPush } from '@/lib/pushNotifications';
+import { sendTelegramNotification, sendTelegramPhoto } from '@/lib/telegram';
 
 export default function OrderSuccess({ params }: { params: { id: string } }) {
   const [order, setOrder] = useState<Order | null>(null);
@@ -16,6 +17,7 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
 
   // Uploader & Payment Status States
   const [proofFile, setProofFile] = useState<string | null>(null);
+  const [proofFileObject, setProofFileObject] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isUploaded, setIsUploaded] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -54,7 +56,7 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
     // Check push support
     if (isPushSupported()) {
       setPushSupported(true);
-      const isSubbed = localStorage.getItem('rengganis_push_subscribed') === 'true' && Notification.permission === 'granted';
+      const isSubbed = localStorage.getItem('rengganis_push_subscribed') === 'true' && getNotificationPermissionState() === 'granted';
       setPushSubscribed(isSubbed);
     }
 
@@ -70,6 +72,74 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
     }
   };
 
+  const getStatusIcon = () => {
+    if (!order) return '✓';
+    switch (order.orderStatus) {
+      case 'siap':
+        return '🥤';
+      case 'dikirim':
+        return '🛵';
+      case 'selesai':
+        return '🎉';
+      case 'diproses':
+        return '👩‍🍳';
+      default:
+        return '✓';
+    }
+  };
+
+  const getStatusHeading = () => {
+    if (!order) return 'Pesanan Berhasil!';
+    switch (order.orderStatus) {
+      case 'siap':
+        return 'Pesanan Siap Diambil!';
+      case 'dikirim':
+        return 'Pesanan Sedang Dikirim!';
+      case 'selesai':
+        return 'Pesanan Selesai!';
+      case 'diproses':
+        return 'Pesanan Sedang Diproses!';
+      default:
+        return 'Pesanan Berhasil!';
+    }
+  };
+
+  const getStatusDescription = () => {
+    if (!order) return null;
+    switch (order.orderStatus) {
+      case 'siap':
+        return (
+          <>
+            🥤 <strong>Order Anda Siap Diambil di Kedai!</strong> Halo Kak <strong>{order.customerName}</strong>, pesanan Dawet Rengganis Anda nomor <strong className="text-primary">{order.orderNumber}</strong> sudah siap di kedai kami. Kami tunggu kedatangan Kakak di kedai ya! Matur nuwun. 🍃
+          </>
+        );
+      case 'dikirim':
+        return (
+          <>
+            🛵 <strong>Pesanan Sedang Dikirim!</strong> Halo Kak <strong>{order.customerName}</strong>, pesanan Dawet Rengganis Anda nomor <strong className="text-primary">{order.orderNumber}</strong> saat ini sedang diantar oleh kurir kami menuju alamat Anda. Silakan klik tombol <strong>Ya, Sudah Diterima</strong> di bawah ini jika pesanan telah sampai dengan aman. Matur nuwun! 🍃
+          </>
+        );
+      case 'selesai':
+        return (
+          <>
+            🎉 <strong>Pesanan Selesai!</strong> Halo Kak <strong>{order.customerName}</strong>, pesanan Anda nomor <strong className="text-primary">{order.orderNumber}</strong> telah selesai dan terkonfirmasi diterima dengan baik. Terima kasih banyak telah berbelanja di Dawet Rengganis! Semoga segar selalu. 🍃
+          </>
+        );
+      case 'diproses':
+        return (
+          <>
+            👩‍🍳 <strong>Pesanan Sedang Diproses!</strong> Halo Kak <strong>{order.customerName}</strong>, pembayaran untuk pesanan nomor <strong className="text-primary">{order.orderNumber}</strong> telah berhasil dikonfirmasi. Saat ini pesanan Anda sedang kami siapkan/buat dengan bahan-bahan segar terbaik. Kami akan mengabari Kakak segera setelah pesanan siap/dikirim! 🍃
+          </>
+        );
+      default:
+        return (
+          <>
+            ✨ <strong>Pesanan Berhasil Diterima!</strong> Admin Rengganis sedang menyiapkan rincian belanja Anda dan akan segera memverifikasi pembayaran Anda. Setelah dikonfirmasi, pesanan Anda akan langsung diproses dan statusnya akan diperbarui di halaman pelacakan ini.
+          </>
+        );
+    }
+  };
+
   const handleConfirmReceipt = async () => {
     if (!order) return;
     try {
@@ -81,6 +151,20 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
       await db.updateOrder(updatedOrder);
       setOrder(updatedOrder);
       setConfirmSuccess(true);
+
+      // Trigger Telegram notification to admin about completed order
+      try {
+        const caption = `✅ <b>PESANAN SELESAI / DITERIMA</b>\n\n` +
+          `<b>No Order</b>: #${order.orderNumber}\n` +
+          `<b>Pelanggan</b>: ${order.customerName}\n` +
+          `<b>Metode</b>: ${order.fulfillmentType === 'pickup' ? 'Ambil di Kedai (Pickup)' : 'Kirim Kurir (Delivery)'}\n` +
+          `<b>Total Transaksi</b>: Rp ${order.totalAmount.toLocaleString('id-ID')}\n\n` +
+          `Pelanggan telah mengonfirmasi bahwa pesanan sudah diterima/diambil dengan baik. Matur nuwun! 🥤🍃`;
+        
+        await sendTelegramNotification(caption);
+      } catch (err) {
+        console.error('[Telegram Order Completed Alert Error]', err);
+      }
 
       // Trigger push notify broadcast to backend if member is logged in
       if (member) {
@@ -139,6 +223,7 @@ Detail Masalah (mohon isi/edit di bawah ini):
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setProofFile(e.target.files[0].name);
+      setProofFileObject(e.target.files[0]);
     }
   };
 
@@ -159,8 +244,24 @@ Detail Masalah (mohon isi/edit di bawah ini):
       setIsUploading(false);
       setIsUploaded(true);
 
-      // Trigger fonnte mock confirmation alert
-      console.log('[Mock Fonnte API] WhatsApp Notification Sent: Proof uploaded for Order ID ' + params.id);
+      // Send Telegram notification to admin about uploaded proof
+      try {
+        const caption = `💸 <b>BUKTI PEMBAYARAN DIUNGGAH</b>\n\n` +
+          `<b>No Order</b>: #${order.orderNumber}\n` +
+          `<b>Pelanggan</b>: ${order.customerName}\n` +
+          `<b>Total Bayar</b>: Rp ${order.totalAmount.toLocaleString('id-ID')}\n` +
+          `<b>Nama Struk</b>: <code>${proofFile}</code>\n\n` +
+          `Admin mohon cek mutasi uang masuk di rekening/QRIS. Jika sudah masuk, silakan proses order di dashboard admin.\n\n` +
+          `<a href="https://dawetrengganis.com/dashboard/orders">Kelola & Konfirmasi Order</a>`;
+        
+        if (proofFileObject) {
+          sendTelegramPhoto(proofFileObject, caption);
+        } else {
+          sendTelegramNotification(caption);
+        }
+      } catch (err) {
+        console.error('[Telegram Proof Upload Alert Error]', err);
+      }
     }, 1200);
   };
 
@@ -169,7 +270,7 @@ Detail Masalah (mohon isi/edit di bawah ini):
       <div className="max-w-xl mx-auto bg-white rounded-3xl shadow-sm p-8 sm:p-10 border border-gray-100 text-center">
         
         {/* State 1: Order Placed but Proof NOT Uploaded Yet (And it is a manual payment method) */}
-        {!isUploaded && order?.paymentMethod !== 'wallet' ? (
+        {order?.orderStatus === 'diterima' && order?.paymentStatus === 'pending' && !isUploaded && order?.paymentMethod !== 'wallet' ? (
           <div className="animate-in fade-in duration-300">
             <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-sm border border-emerald-100">
               🛒
@@ -340,9 +441,11 @@ Detail Masalah (mohon isi/edit di bawah ini):
           /* State 2: Order Placed and Proof HAS BEEN Uploaded (Or paid via wallet) */
           <div className="animate-in fade-in duration-500">
             <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-sm">
-              ✓
+              {getStatusIcon()}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-primaryHover mb-2 animate-pulse">Pesanan Berhasil!</h1>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-primaryHover mb-2 animate-pulse">
+              {getStatusHeading()}
+            </h1>
             <p className="text-gray-500 text-xs sm:text-sm mb-4">
               Order Number: <strong className="text-primary">{order?.orderNumber || params.id}</strong>
             </p>
@@ -372,7 +475,10 @@ Detail Masalah (mohon isi/edit di bawah ini):
                   <span>🎉</span> Konfirmasi Penerimaan Dawet
                 </h4>
                 <p className="text-xs text-gray-500 font-light mt-1 leading-relaxed">
-                  Apakah pesanan Dawet Rengganis Anda sudah diterima di tempat dengan aman dan sesuai pesanan?
+                  {order.fulfillmentType === 'pickup' 
+                    ? 'Apakah pesanan Dawet Rengganis Anda sudah diambil/diterima di kedai dengan aman dan sesuai pesanan?' 
+                    : 'Apakah pesanan Dawet Rengganis Anda sudah diterima di tempat dengan aman dan sesuai pesanan?'
+                  }
                 </p>
                 <div className="grid grid-cols-2 gap-3 mt-4">
                   <button
@@ -380,7 +486,7 @@ Detail Masalah (mohon isi/edit di bawah ini):
                     onClick={handleConfirmReceipt}
                     className="bg-primary hover:bg-primaryHover text-white font-bold text-xs py-3 rounded-xl transition-all shadow-sm text-center flex items-center justify-center gap-1 active:scale-[0.98]"
                   >
-                    ✔️ Ya, Sudah Diterima
+                    ✔️ {order.fulfillmentType === 'pickup' ? 'Ya, Sudah Diambil' : 'Ya, Sudah Diterima'}
                   </button>
                   <button
                     type="button"
@@ -404,11 +510,9 @@ Detail Masalah (mohon isi/edit di bawah ini):
               </div>
             )}
 
-            <p className="text-gray-600 text-xs sm:text-sm mb-8 font-light leading-relaxed bg-[#EAF4EE] border border-primary/20 p-5 rounded-3xl text-left">
-              ✨ <strong>Pesan Sukses Diterima!</strong> Admin Rengganis sedang menyiapkan rincian belanja Anda dan akan segera menghubungi Anda di WhatsApp nomor <strong className="text-primary">{order?.customerPhone || '0812-xxxx'}</strong> untuk konfirmasi pembayaran Anda sudah kami terima.
-              <br /><br />
-              Setelah pembayaran kami konfirmasi, pesanan Anda akan langsung dikirim dan kami akan mengirimkan <strong>link track order</strong> ke WhatsApp Anda untuk melacak posisi pengiriman kurir.
-            </p>
+            <div className="text-gray-600 text-xs sm:text-sm mb-8 font-light leading-relaxed bg-[#EAF4EE] border border-primary/20 p-5 rounded-3xl text-left">
+              {getStatusDescription()}
+            </div>
 
             {/* Cetak Nota Resmi Button Card */}
             <div className="mb-8 p-4 bg-gray-50 border border-gray-100 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
