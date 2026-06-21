@@ -42,16 +42,16 @@ export default function OrderSuccess({ params }: { params: { id: string } }) {
           setIsUploaded(true);
         }
       }
+
+      // Load delivery config for WhatsApp complaint number asynchronously
+      const deliveryCfg = await db.getDeliveryConfig();
+      if (deliveryCfg && deliveryCfg.whatsappNumber) {
+        setWaNumber(deliveryCfg.whatsappNumber);
+      }
     };
     loadData();
     setMember(db.getCurrentMember());
     setBranding(db.getBranding());
-
-    // Load delivery config for WhatsApp complaint number
-    const deliveryCfg = db.getDeliveryConfig();
-    if (deliveryCfg && deliveryCfg.whatsappNumber) {
-      setWaNumber(deliveryCfg.whatsappNumber);
-    }
 
     // Check push support
     if (isPushSupported()) {

@@ -85,7 +85,7 @@ export default function OrderForm() {
       if (activeZones.length > 0) {
         setZoneId(activeZones[0].id);
       }
-      const config = db.getDeliveryConfig();
+      const config = await db.getDeliveryConfig();
       setDeliveryConfig(config);
     };
     loadData();

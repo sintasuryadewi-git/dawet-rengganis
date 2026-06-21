@@ -1493,36 +1493,36 @@ export const db = {
     setStorage('rengganis_shipping_discount_config', config);
   },
 
-  getDeliveryConfig(): DeliveryConfig {
+  async getDeliveryConfig(): Promise<DeliveryConfig> {
     const config = getStorage<DeliveryConfig>('rengganis_delivery_config', DEFAULT_DELIVERY_CONFIG);
     
     if (hasSupabase()) {
-      supabase
-        .from('store_settings')
-        .select('store_lat, store_lng, delivery_cost_per_km, delivery_min_cost, delivery_max_distance_km, delivery_is_active, delivery_whatsapp_number')
-        .eq('id', 1)
-        .single()
-        .then(({ data, error }) => {
-          if (!error && data) {
-            const mapped: DeliveryConfig = {
-              storeLat: data.store_lat !== null && data.store_lat !== undefined ? Number(data.store_lat) : DEFAULT_DELIVERY_CONFIG.storeLat,
-              storeLng: data.store_lng !== null && data.store_lng !== undefined ? Number(data.store_lng) : DEFAULT_DELIVERY_CONFIG.storeLng,
-              storeAddress: config.storeAddress || DEFAULT_DELIVERY_CONFIG.storeAddress,
-              costPerKm: data.delivery_cost_per_km !== null && data.delivery_cost_per_km !== undefined ? Number(data.delivery_cost_per_km) : DEFAULT_DELIVERY_CONFIG.costPerKm,
-              minDeliveryCost: data.delivery_min_cost !== null && data.delivery_min_cost !== undefined ? Number(data.delivery_min_cost) : DEFAULT_DELIVERY_CONFIG.minDeliveryCost,
-              maxDistanceKm: data.delivery_max_distance_km !== null && data.delivery_max_distance_km !== undefined ? Number(data.delivery_max_distance_km) : DEFAULT_DELIVERY_CONFIG.maxDistanceKm,
-              isActive: data.delivery_is_active !== null && data.delivery_is_active !== undefined ? Boolean(data.delivery_is_active) : DEFAULT_DELIVERY_CONFIG.isActive,
-              whatsappNumber: data.delivery_whatsapp_number || DEFAULT_DELIVERY_CONFIG.whatsappNumber
-            };
-            if (JSON.stringify(mapped) !== JSON.stringify(config)) {
-              setStorage('rengganis_delivery_config', mapped);
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new Event('rengganis_delivery_config_synced'));
-              }
-            }
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('store_lat, store_lng, delivery_cost_per_km, delivery_min_cost, delivery_max_distance_km, delivery_is_active, delivery_whatsapp_number')
+          .eq('id', 1)
+          .single();
+        
+        if (!error && data) {
+          const mapped: DeliveryConfig = {
+            storeLat: data.store_lat !== null && data.store_lat !== undefined ? Number(data.store_lat) : DEFAULT_DELIVERY_CONFIG.storeLat,
+            storeLng: data.store_lng !== null && data.store_lng !== undefined ? Number(data.store_lng) : DEFAULT_DELIVERY_CONFIG.storeLng,
+            storeAddress: config.storeAddress || DEFAULT_DELIVERY_CONFIG.storeAddress,
+            costPerKm: data.delivery_cost_per_km !== null && data.delivery_cost_per_km !== undefined ? Number(data.delivery_cost_per_km) : DEFAULT_DELIVERY_CONFIG.costPerKm,
+            minDeliveryCost: data.delivery_min_cost !== null && data.delivery_min_cost !== undefined ? Number(data.delivery_min_cost) : DEFAULT_DELIVERY_CONFIG.minDeliveryCost,
+            maxDistanceKm: data.delivery_max_distance_km !== null && data.delivery_max_distance_km !== undefined ? Number(data.delivery_max_distance_km) : DEFAULT_DELIVERY_CONFIG.maxDistanceKm,
+            isActive: data.delivery_is_active !== null && data.delivery_is_active !== undefined ? Boolean(data.delivery_is_active) : DEFAULT_DELIVERY_CONFIG.isActive,
+            whatsappNumber: data.delivery_whatsapp_number || DEFAULT_DELIVERY_CONFIG.whatsappNumber
+          };
+          if (JSON.stringify(mapped) !== JSON.stringify(config)) {
+            setStorage('rengganis_delivery_config', mapped);
           }
-        })
-        .catch(err => console.error('[Supabase delivery_config Sync Background Error]', err));
+          return mapped;
+        }
+      } catch (err) {
+        console.error('[Supabase delivery_config Async Sync Error]', err);
+      }
     }
     
     return config;

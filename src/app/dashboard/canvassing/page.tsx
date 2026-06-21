@@ -26,11 +26,24 @@ export default function CanvassingDashboard() {
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [customBrief, setCustomBrief] = useState('');
+  const [canvassingLogs, setCanvassingLogs] = useState<any[]>([]);
  
   // Contact Verification & Inline Edit States
   const [isEditingContact, setIsEditingContact] = useState(false);
   const [editPhone, setEditPhone] = useState('');
   const [editInstagram, setEditInstagram] = useState('');
+
+  const fetchLeadLogs = async (leadId: string) => {
+    try {
+      const res = await fetch(`/api/canvassing/logs?leadId=${leadId}`);
+      const data = await res.json();
+      if (data.success) {
+        setCanvassingLogs(data.data);
+      }
+    } catch (err) {
+      console.error('Error fetching canvassing logs:', err);
+    }
+  };
 
   // Populate edit states when lead is selected
   useEffect(() => {
@@ -38,6 +51,7 @@ export default function CanvassingDashboard() {
       setEditPhone(selectedLead.phone || '');
       setEditInstagram(selectedLead.instagram || '');
       setIsEditingContact(false);
+      fetchLeadLogs(selectedLead.id);
     }
   }, [selectedLead]);
 
@@ -274,6 +288,22 @@ export default function CanvassingDashboard() {
     // Open WhatsApp Web tab synchronously to bypass browser pop-up blocker
     window.open(waUrl, '_blank');
 
+    // Save canvassing log
+    try {
+      await fetch('/api/canvassing/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leadId: selectedLead.id,
+          messageSent: generatedMessage,
+          channel: 'whatsapp'
+        })
+      });
+      fetchLeadLogs(selectedLead.id);
+    } catch (err) {
+      console.error('[Canvassing Log Write Error]', err);
+    }
+
     // Update status to contacted asynchronously in the background
     if (selectedLead.status === 'new') {
       handleUpdateStatus(selectedLead.id, 'contacted').catch(err => console.error(err));
@@ -292,6 +322,22 @@ export default function CanvassingDashboard() {
     // Open Instagram profile
     const igUrl = `https://instagram.com/${selectedLead.instagram}`;
     window.open(igUrl, '_blank');
+
+    // Save canvassing log
+    try {
+      await fetch('/api/canvassing/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leadId: selectedLead.id,
+          messageSent: generatedMessage,
+          channel: 'instagram'
+        })
+      });
+      fetchLeadLogs(selectedLead.id);
+    } catch (err) {
+      console.error('[Canvassing Log Write Error]', err);
+    }
 
     // Update status to contacted asynchronously in the background
     if (selectedLead.status === 'new') {
@@ -439,8 +485,8 @@ export default function CanvassingDashboard() {
                   <span className="text-xl">🔍</span>
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-primary">Memindai Google Maps & IG...</p>
-                  <p className="text-[10px] text-gray-400 mt-1">Menyaring nomor WhatsApp valid...</p>
+                  <p className="text-xs font-bold text-primary">Mencari di database prospek lokal...</p>
+                  <p className="text-[10px] text-gray-400 mt-1">Menyaring kontak yang belum terhubung...</p>
                 </div>
               </div>
             ) : (
@@ -448,7 +494,7 @@ export default function CanvassingDashboard() {
                 onClick={handleScrape}
                 className="w-full bg-gold hover:bg-goldHover text-primary font-bold py-4 rounded-2xl transition-all shadow-md flex items-center justify-center gap-2 text-xs"
               >
-                <span>🚀</span> Temukan Prospek Baru
+                <span>🚀</span> Muat Prospek Kemitraan
               </button>
             )}
           </div>
@@ -888,6 +934,30 @@ export default function CanvassingDashboard() {
                       </button>
                     )}
                   </div>
+                </div>
+
+                {/* Section 4: Riwayat Kontak */}
+                <div className="pt-4 border-t border-gray-100">
+                  <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Riwayat Hubungan (Canvassing History)</h4>
+                  {canvassingLogs.length > 0 ? (
+                    <div className="space-y-3 max-h-48 overflow-y-auto pr-1">
+                      {canvassingLogs.map((log) => (
+                        <div key={log.id} className="bg-gray-50 border border-gray-150 rounded-2xl p-3 text-[11px] space-y-1.5 shadow-sm">
+                          <div className="flex justify-between items-center text-[9px] text-gray-400 font-medium">
+                            <span className="font-bold flex items-center gap-1">
+                              {log.channel === 'whatsapp' ? '💬 WhatsApp' : '📸 Instagram'}
+                            </span>
+                            <span>{new Date(log.sentAt).toLocaleString('id-ID')}</span>
+                          </div>
+                          <p className="text-gray-600 italic line-clamp-2 leading-relaxed" title={log.messageSent}>
+                            "{log.messageSent}"
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-gray-400 italic font-light">Belum ada riwayat pengiriman pesan untuk prospek ini.</p>
+                  )}
                 </div>
 
               </div>

@@ -64,7 +64,7 @@ export default function ShippingSettings() {
   };
 
   const loadConfig = async () => {
-    const deliveryCfg = db.getDeliveryConfig();
+    const deliveryCfg = await db.getDeliveryConfig();
     const branding = db.getBranding();
     
     setConfig(deliveryCfg);

@@ -15,7 +15,10 @@ export function calculateDistance(
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLng / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+  const straightDistance = R * c;
+
+  // Apply a standard city routing multiplier factor (1.3) to estimate actual driving/road distance
+  return straightDistance * 1.3;
 }
 
 /**

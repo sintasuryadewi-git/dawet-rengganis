@@ -56,6 +56,11 @@ export async function PATCH(request: Request) {
          { status: 400 }
        );
      }
+
+     // Fetch existing lead to preserve original createdAt
+     const existingLeads = await db.getLeads();
+     const existingLead = existingLeads.find(l => l.id === id);
+     const originalCreatedAt = existingLead ? existingLead.createdAt : new Date().toISOString();
  
      const updatedLead = await db.updateLead({
        id,
@@ -70,7 +75,7 @@ export async function PATCH(request: Request) {
        notes,
        phoneVerified,
        instagramVerified,
-       createdAt: createdAt || new Date().toISOString(),
+       createdAt: createdAt || originalCreatedAt,
        updatedAt: new Date().toISOString()
      });
 

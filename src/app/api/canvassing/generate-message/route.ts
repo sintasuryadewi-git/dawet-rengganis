@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
 Salam kenal dari tim *Dawet Rengganis ${lead.city}*. Kami mengagumi karya dan portofolio event luar biasa yang Kakak kelola selama ini.
 
-Kami ingin mengajukan kerja sama kemitraan kuliner tradisional premium. Dawet Rengganis menyajikan dawet aren murni resep keraton dengan standar higienis modern yang sangat disukai para tamu undangan. Menu gubukan/stall dawet kami terbukti menjadi primadona and antrean terpanjang di berbagai wedding!
+Kami ingin mengajukan kerja sama kemitraan kuliner tradisional premium. Dawet Rengganis menyajikan dawet aren murni resep keraton dengan standar higienis modern yang sangat disukai para tamu undangan. Menu gubukan/stall dawet kami terbukti menjadi primadona dan antrean terpanjang di berbagai wedding!
 
 *Spesial Penawaran Kemitraan WO & EO:*
 1. *Special Partnership Commission* menarik untuk setiap deal paket stall wedding/event.
@@ -58,7 +58,7 @@ Ditunggu kabar baiknya ya, Kak. Terima kasih! 🙏✨`;
 
       generatedText = `Selamat pagi/siang Bapak/Ibu Bagian Umum & Humas di *${formattedName}* Bapak/Ibu. 🙏
 
-Perkenalkan kami dari *Dawet Rengganis ${lead.city}*, penyedia kuliner dawet tradisional premium dengan resep murni keraton yang diolah secara higienis and profesional.
+Perkenalkan kami dari *Dawet Rengganis ${lead.city}*, penyedia kuliner dawet tradisional premium dengan resep murni keraton yang diolah secara higienis dan profesional.
 
 Kami memahami bahwa agenda rapat kedinasan, seminar, serah terima jabatan, hingga event penyambutan tamu kehormatan di lingkungan *${lead.name}* membutuhkan konsumsi terbaik yang segar, praktis, dan representatif. Untuk itu, kami menawarkan paket catering gubukan premium dan snack box Dawet Rengganis.
 
@@ -91,7 +91,7 @@ Dawet Rengganis siap memeriahkan suasana kantor dengan paket catering gubukan / 
 
 Kami ingin menawarkan pengiriman *Sample Box / Tester Gratis* ke kantor *${lead.name}* agar rekan GA/HRD bisa mencicipi langsung kesegaran Dawet Rengganis. 
 
-Kira-kira, kapan kami bisa mengirimkan sampel gratis and proposal penawarannya? 
+Kira-kira, kapan kami bisa mengirimkan sampel gratis dan proposal penawarannya? 
 
 Terima kasih banyak, ditunggu kolaborasinya! 🤝✨`;
     } 
@@ -103,7 +103,7 @@ Salam hangat dari *Dawet Rengganis ${lead.city}*.
 
 Apakah dalam waktu dekat di sekolah/kampus atau komunitas Kakak akan mengadakan event seperti *Wisuda, Dies Natalis, Festival Seni (Pensi),* atau *Pertemuan Wali Murid*?
 
-Kami ingin menawarkan kerja sama penyediaan minuman Dawet Rengganis Premium untuk memeriahkan acara tersebut. Dengan bulir dawet pandan suji alami yang kenyal segar, kuah santan gurih, and gula aren murni premium, Dawet Rengganis akan menjadi sajian terfavorit bagi seluruh peserta acara!
+Kami ingin menawarkan kerja sama penyediaan minuman Dawet Rengganis Premium untuk memeriahkan acara tersebut. Dengan bulir dawet pandan suji alami yang kenyal segar, kuah santan gurih, dan gula aren murni premium, Dawet Rengganis akan menjadi sajian terfavorit bagi seluruh peserta acara!
 
 *Keunggulan untuk Event Sekolah/Komunitas:*
 - *Harga Khusus:* Potongan harga (diskon khusus) untuk pemesanan massal di atas 100 cup.
@@ -123,7 +123,7 @@ Boleh kami minta alamat pengiriman testernya, Kak? Terima kasih! 🙏✨`;
     if (process.env.GEMINI_API_KEY) {
       try {
         const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
           {
             method: 'POST',
             headers: {
