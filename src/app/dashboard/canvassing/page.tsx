@@ -38,6 +38,8 @@ export default function CanvassingDashboard() {
   const [newLeadEmail, setNewLeadEmail] = useState('');
   const [newLeadAddress, setNewLeadAddress] = useState('');
   const [newLeadNotes, setNewLeadNotes] = useState('');
+  const [newLeadMapsUrl, setNewLeadMapsUrl] = useState('');
+  const [isAutoFilling, setIsAutoFilling] = useState(false);
  
   // Contact Verification & Inline Edit States
   const [isEditingContact, setIsEditingContact] = useState(false);
@@ -212,12 +214,50 @@ export default function CanvassingDashboard() {
         setNewLeadEmail('');
         setNewLeadAddress('');
         setNewLeadNotes('');
+        setNewLeadMapsUrl('');
       } else {
         alert(data.error || 'Gagal menambahkan prospek baru.');
       }
     } catch (err) {
       console.error('Error adding lead:', err);
       alert('Terjadi kesalahan koneksi saat mengirim data.');
+    }
+  };
+
+  // Auto-Fill prospect details from Google Maps URL
+  const handleAutoFill = async () => {
+    if (!newLeadMapsUrl.trim()) {
+      alert('Silakan masukkan link Google Maps terlebih dahulu.');
+      return;
+    }
+    setIsAutoFilling(true);
+    try {
+      const res = await fetch('/api/canvassing/auto-fill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: newLeadMapsUrl })
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        const { name, phone, instagram, email, address, city, category, notes, message } = data.data;
+        if (name) setNewLeadName(name);
+        if (phone) setNewLeadPhone(phone);
+        if (instagram) setNewLeadInstagram(instagram);
+        if (email) setNewLeadEmail(email);
+        if (address) setNewLeadAddress(address);
+        if (city) setNewLeadCity(city);
+        if (category) setNewLeadCategory(category);
+        if (notes) setNewLeadNotes(notes);
+        
+        triggerToast(message || 'Data prospek berhasil diisi otomatis! ⚡');
+      } else {
+        alert(data.error || 'Gagal memproses link Google Maps.');
+      }
+    } catch (err) {
+      console.error('Error auto-filling lead:', err);
+      alert('Terjadi kesalahan koneksi saat memproses link Google Maps.');
+    } finally {
+      setIsAutoFilling(false);
     }
   };
 
@@ -1112,6 +1152,46 @@ export default function CanvassingDashboard() {
 
             {/* Scrollable Form */}
             <form onSubmit={handleAddLeadSubmit} className="flex-1 overflow-y-auto pr-1 space-y-4 text-xs">
+              {/* Google Maps Link / AI Auto-fill Section */}
+              <div className="bg-emerald-50/50 border border-emerald-100/80 rounded-2xl p-4 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-emerald-800 flex items-center gap-1.5">
+                    <span>🗺️ Link Google Maps</span>
+                    <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-normal">AI Auto-Fill</span>
+                  </label>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={newLeadMapsUrl}
+                    onChange={(e) => setNewLeadMapsUrl(e.target.value)}
+                    placeholder="Tempel link Google Maps atau short link maps.app.goo.gl..."
+                    className="flex-1 bg-white border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAutoFill}
+                    disabled={isAutoFilling}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    {isAutoFilling ? (
+                      <>
+                        <span className="animate-spin h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full"></span>
+                        <span>Memuat...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>⚡</span>
+                        <span>Isi Otomatis</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="text-[10px] text-emerald-700/80 mt-0.5">
+                  Tempel link Google Maps, lalu klik <strong>Isi Otomatis</strong> untuk mengekstrak info kontak via AI.
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Nama Prospek */}
                 <div className="flex flex-col gap-1.5">
