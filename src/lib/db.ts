@@ -1,5 +1,20 @@
 import { createClient } from '@supabase/supabase-js';
-import { sendTelegramNotification } from './telegram';
+
+async function sendTelegramNotification(message: string): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const response = await fetch('/api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
@@ -582,14 +597,16 @@ export const db = {
           get_free_qty: updated.getFreeQty,
           stock: updated.stock
         })
-        .then(({ error }) => {
-          if (error) {
-            console.error('[Supabase Save Error]', error);
-          } else {
-            console.log('[Supabase Success] Product synced successfully.');
-          }
-        })
-        .catch(err => console.error('[Supabase Upsert Exception]', err));
+        .then(
+          ({ error }) => {
+            if (error) {
+              console.error('[Supabase Save Error]', error);
+            } else {
+              console.log('[Supabase Success] Product synced successfully.');
+            }
+          },
+          (err: any) => console.error('[Supabase Upsert Exception]', err)
+        );
     }
   },
  
@@ -604,10 +621,12 @@ export const db = {
         .from('products')
         .delete()
         .eq('id', id)
-        .then(({ error }) => {
-          if (error) console.error('[Supabase Delete Error]', error);
-        })
-        .catch(err => console.error('[Supabase Delete Exception]', err));
+        .then(
+          ({ error }) => {
+            if (error) console.error('[Supabase Delete Error]', error);
+          },
+          (err: any) => console.error('[Supabase Delete Exception]', err)
+        );
     }
   },
 
@@ -705,10 +724,12 @@ export const db = {
         .from('members')
         .delete()
         .eq('id', id)
-        .then(({ error }) => {
-          if (error) console.error('[Supabase Member Delete Error]', error);
-        })
-        .catch(err => console.error('[Supabase Member Delete Exception]', err));
+        .then(
+          ({ error }) => {
+            if (error) console.error('[Supabase Member Delete Error]', error);
+          },
+          (err: any) => console.error('[Supabase Member Delete Exception]', err)
+        );
     }
   },
 
@@ -845,7 +866,7 @@ export const db = {
           product_price: i.productPrice,
           quantity: i.quantity,
           subtotal: i.subtotal,
-          free_quantity: i.free_quantity || 0
+          free_quantity: (i as any).free_quantity || (i as any).freeQuantity || 0
         }));
         await supabase.from('order_items').insert(itemsToInsert);
 
@@ -1247,8 +1268,9 @@ export const db = {
               });
             }
           }
-        })
-        .catch(err => console.error('[Supabase store_settings Sync Background Error]', err));
+        },
+        (err: any) => console.error('[Supabase store_settings Sync Background Error]', err)
+      );
     }
     
     return brand;
@@ -1301,11 +1323,13 @@ export const db = {
           bank_accounts: updatedSettings.bankAccounts || [],
           affiliate_banner_url: updatedSettings.affiliateBannerUrl || ''
         })
-        .then(({ error }) => {
-          if (error) console.error('[Supabase store_settings Save Error]', error);
-          else console.log('[Supabase store_settings Success] Branding saved.');
-        })
-        .catch(err => console.error('[Supabase store_settings Save Exception]', err));
+        .then(
+          ({ error }) => {
+            if (error) console.error('[Supabase store_settings Save Error]', error);
+            else console.log('[Supabase store_settings Success] Branding saved.');
+          },
+          (err: any) => console.error('[Supabase store_settings Save Exception]', err)
+        );
     }
   },
 
@@ -1375,21 +1399,23 @@ export const db = {
         .from('promo_banners')
         .delete()
         .neq('id', 0) // delete all rows
-        .then(async () => {
-          const insertData = uploadedBanners.map(b => ({
-            id: b.id,
-            title: b.title,
-            subtitle: b.subtitle,
-            image_url: b.imageUrl,
-            tag: b.tag,
-            coupon_code: b.couponCode || '',
-            redirect_url: b.redirectUrl || ''
-          }));
-          const { error } = await supabase.from('promo_banners').insert(insertData);
-          if (error) console.error('[Supabase promo_banners Insert Error]', error);
-          else console.log('[Supabase promo_banners Success] Promo Banners saved.');
-        })
-        .catch(err => console.error('[Supabase promo_banners Save Exception]', err));
+        .then(
+          async () => {
+            const insertData = uploadedBanners.map(b => ({
+              id: b.id,
+              title: b.title,
+              subtitle: b.subtitle,
+              image_url: b.imageUrl,
+              tag: b.tag,
+              coupon_code: b.couponCode || '',
+              redirect_url: b.redirectUrl || ''
+            }));
+            const { error } = await supabase.from('promo_banners').insert(insertData);
+            if (error) console.error('[Supabase promo_banners Insert Error]', error);
+            else console.log('[Supabase promo_banners Success] Promo Banners saved.');
+          },
+          (err: any) => console.error('[Supabase promo_banners Save Exception]', err)
+        );
     }
   },
 
@@ -1428,11 +1454,13 @@ export const db = {
           admin_password: creds.password
         })
         .eq('id', 1)
-        .then(({ error }) => {
-          if (error) console.error('[Supabase admin credentials Save Error]', error);
-          else console.log('[Supabase admin credentials Success] Credentials sync\'d.');
-        })
-        .catch(err => console.error('[Supabase admin credentials Save Exception]', err));
+        .then(
+          ({ error }) => {
+            if (error) console.error('[Supabase admin credentials Save Error]', error);
+            else console.log('[Supabase admin credentials Success] Credentials sync\'d.');
+          },
+          (err: any) => console.error('[Supabase admin credentials Save Exception]', err)
+        );
     }
   },
 

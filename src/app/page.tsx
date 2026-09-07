@@ -386,7 +386,7 @@ export default function Home() {
         ) : allSlides.length > 0 ? (
           <div className="w-full h-full relative">
             {allSlides.map((banner, index) => {
-              const isMaster = banner.id === 'master-hero';
+              const isMaster = String(banner.id) === 'master-hero';
               return (
                 <div 
                   key={banner.id}
