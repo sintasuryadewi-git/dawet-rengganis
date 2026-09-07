@@ -163,6 +163,26 @@ export interface PromoBanner {
   redirectUrl?: string; // Optional URL to redirect when clicked
 }
 
+export interface PasarRengganisMedia {
+  heroImageUrl: string;
+  experienceImageUrl: string;
+  variantOriginalUrl: string;
+  variantPandanUrl: string;
+  variantSaltedCaramelUrl: string;
+  variantCremeBruleeUrl: string;
+  variantTaroUrl: string;
+}
+
+export const DEFAULT_PASAR_RENGGANIS_MEDIA: PasarRengganisMedia = {
+  heroImageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=800&q=80',
+  experienceImageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1000&q=80',
+  variantOriginalUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=800&q=80',
+  variantPandanUrl: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&q=80',
+  variantSaltedCaramelUrl: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=800&q=80',
+  variantCremeBruleeUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=80',
+  variantTaroUrl: 'https://images.unsplash.com/photo-1587314168485-3236d6710814?w=800&q=80',
+};
+
 const DEFAULT_DELIVERY_CONFIG: DeliveryConfig = {
   storeLat: -7.2905,
   storeLng: 112.7565,
@@ -1286,6 +1306,17 @@ export const db = {
           else console.log('[Supabase store_settings Success] Branding saved.');
         })
         .catch(err => console.error('[Supabase store_settings Save Exception]', err));
+    }
+  },
+
+  getPasarRengganisMedia(): PasarRengganisMedia {
+    return getStorage<PasarRengganisMedia>('rengganis_pasar_media', DEFAULT_PASAR_RENGGANIS_MEDIA);
+  },
+
+  async savePasarRengganisMedia(media: PasarRengganisMedia): Promise<void> {
+    setStorage('rengganis_pasar_media', media);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('rengganis_pasar_media_updated'));
     }
   },
   

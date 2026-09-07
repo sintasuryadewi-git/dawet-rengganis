@@ -1,7 +1,7 @@
 'use client';
 import { AdminLayout } from '@/components/AdminLayout';
 import { useEffect, useState } from 'react';
-import { db, BrandingSettings, PromoBanner } from '@/lib/db';
+import { db, BrandingSettings, PromoBanner, PasarRengganisMedia, DEFAULT_PASAR_RENGGANIS_MEDIA } from '@/lib/db';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Image from 'next/image';
@@ -60,6 +60,9 @@ export default function BrandingSettingsCMS() {
   const [banners, setBanners] = useState<PromoBanner[]>([]);
   const [activeBannerIdx, setActiveBannerIdx] = useState<number>(0);
   
+  // Pasar Rengganis Media State
+  const [pasarMedia, setPasarMedia] = useState<PasarRengganisMedia>(DEFAULT_PASAR_RENGGANIS_MEDIA);
+  
   // Banner Form State
   const [bannerTitle, setBannerTitle] = useState('');
   const [bannerSubtitle, setBannerSubtitle] = useState('');
@@ -88,6 +91,7 @@ export default function BrandingSettingsCMS() {
   const loadData = async () => {
     const brand = db.getBranding();
     const bans = await db.getPromoBanners();
+    const pMedia = db.getPasarRengganisMedia();
     setBranding({
       logoText: brand.logoText || 'Dawet Rengganis',
       logoLetter: brand.logoLetter || 'R',
@@ -99,6 +103,7 @@ export default function BrandingSettingsCMS() {
       affiliateBannerUrl: brand.affiliateBannerUrl || ''
     });
     setBanners(bans);
+    setPasarMedia(pMedia);
     
     if (bans.length > 0) {
       loadBannerIntoForm(bans[0]);
@@ -122,6 +127,12 @@ export default function BrandingSettingsCMS() {
     e.preventDefault();
     db.saveBranding(branding);
     showToast('Identitas gerai, Logo & QRIS berhasil diperbarui!');
+  };
+
+  const handleSavePasarMedia = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    db.savePasarRengganisMedia(pasarMedia);
+    showToast('🎉 Aset gambar Landing Page Pasar Rengganis berhasil disimpan!');
   };
 
   const handleAddBank = (e: React.FormEvent) => {
@@ -801,6 +812,454 @@ export default function BrandingSettingsCMS() {
             <Button type="submit" variant="primary" className="text-xs px-6 py-3">
               Simpan Banner Afiliasi
             </Button>
+          </form>
+        </div>
+      </div>
+
+      {/* New Section: Pasar Rengganis Corporate Landing Page Media CMS */}
+      <div className="mt-10 border-t border-gray-100 pt-10">
+        <div className="bg-white rounded-3xl p-6.5 border-2 border-emerald-900/20 shadow-md max-w-5xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 bg-[#C99A45] text-[#173F2B] text-[10px] uppercase font-black tracking-widest px-4 py-1.5 rounded-bl-2xl">
+            B2B Landing Page Media
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
+            <div className="max-w-2xl">
+              <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider bg-emerald-50 px-3 py-1 rounded-full mb-2.5 inline-block border border-emerald-200">
+                Corporate Landing Page CMS
+              </span>
+              <h3 className="text-2xl font-serif font-black text-[#04342C] mb-1">
+                Kelola Aset Gambar "Pasar Rengganis"
+              </h3>
+              <p className="text-sm text-gray-600 font-normal">
+                Sesuaikan seluruh foto yang tampil di landing page <a href="/pasar-rengganis" target="_blank" className="text-emerald-700 font-bold underline hover:text-emerald-900">/pasar-rengganis</a>. Unggah foto langsung dari perangkat Anda atau masukkan URL gambar online.
+              </p>
+            </div>
+
+            {/* Top Action Buttons */}
+            <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => handleSavePasarMedia()}
+                className="bg-[#173F2B] hover:bg-[#0c2c1d] text-[#E1BD73] font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2 border border-[#C99A45]/30 cursor-pointer"
+              >
+                <span>💾</span>
+                <span>Simpan Perubahan</span>
+              </button>
+              <a
+                href="/pasar-rengganis"
+                target="_blank"
+                className="bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 font-bold text-xs px-3.5 py-2.5 rounded-xl transition-all flex items-center gap-1.5"
+              >
+                <span>Lihat Web</span>
+                <span>↗</span>
+              </a>
+            </div>
+          </div>
+
+          <form onSubmit={handleSavePasarMedia} className="space-y-8">
+            {/* Section 1: Hero & Experience Images */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Hero Image */}
+              <div className="bg-[#FBF8F1] p-5 rounded-2xl border border-[#DED4C3] space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#173F2B]">1. Foto Utama Hero Section</label>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
+                    Rasio 4:3 (800 x 600 px)
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500">
+                  Tampil di kartu live station di samping headline utama halaman atas.
+                </p>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://... atau pilih file foto"
+                    value={pasarMedia.heroImageUrl}
+                    onChange={(e) => setPasarMedia({ ...pasarMedia, heroImageUrl: e.target.value })}
+                    className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#C99A45]"
+                  />
+                  <div className="relative shrink-0">
+                    <input
+                      type="file"
+                      id="hero-img-upload"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const compressed = await compressImage(file, 1200, 900, 0.85);
+                            const updated = { ...pasarMedia, heroImageUrl: compressed };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Hero Section berhasil diunggah & otomatis disimpan!');
+                          } catch (err) {
+                            console.error(err);
+                            showToast('Gagal memproses gambar hero.');
+                          }
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="hero-img-upload"
+                      className="bg-[#173F2B] text-white hover:bg-[#0c2c1d] text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer block text-center shadow-sm"
+                    >
+                      Pilih Foto
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSavePasarMedia()}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2.5 rounded-xl shrink-0 shadow-sm"
+                    title="Simpan URL Hero Image"
+                  >
+                    Simpan
+                  </button>
+                </div>
+
+                {pasarMedia.heroImageUrl && (
+                  <div className="relative w-full h-44 rounded-xl overflow-hidden border border-gray-200 bg-gray-100 mt-2">
+                    <Image
+                      src={pasarMedia.heroImageUrl}
+                      alt="Hero Preview"
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Experience Section Image */}
+              <div className="bg-[#FBF8F1] p-5 rounded-2xl border border-[#DED4C3] space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#173F2B]">2. Foto Suasana Live Station (Experience)</label>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
+                    Rasio 5:4 (1000 x 800 px)
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500">
+                  Tampil pada section *The Rengganis Experience* (suasana jajan siang di kantor).
+                </p>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://... atau pilih file foto"
+                    value={pasarMedia.experienceImageUrl}
+                    onChange={(e) => setPasarMedia({ ...pasarMedia, experienceImageUrl: e.target.value })}
+                    className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#C99A45]"
+                  />
+                  <div className="relative shrink-0">
+                    <input
+                      type="file"
+                      id="exp-img-upload"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const compressed = await compressImage(file, 1200, 960, 0.85);
+                            const updated = { ...pasarMedia, experienceImageUrl: compressed };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Suasana Live Station berhasil diunggah & otomatis disimpan!');
+                          } catch (err) {
+                            console.error(err);
+                            showToast('Gagal memproses gambar suasana.');
+                          }
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="exp-img-upload"
+                      className="bg-[#173F2B] text-white hover:bg-[#0c2c1d] text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer block text-center shadow-sm"
+                    >
+                      Pilih Foto
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSavePasarMedia()}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2.5 rounded-xl shrink-0 shadow-sm"
+                    title="Simpan URL Experience Image"
+                  >
+                    Simpan
+                  </button>
+                </div>
+
+                {pasarMedia.experienceImageUrl && (
+                  <div className="relative w-full h-44 rounded-xl overflow-hidden border border-gray-200 bg-gray-100 mt-2">
+                    <Image
+                      src={pasarMedia.experienceImageUrl}
+                      alt="Experience Preview"
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Section 2: 5 Varian Rasa Dawet Showcase */}
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-gray-200 pb-2 gap-2">
+                <div>
+                  <h4 className="font-serif font-bold text-lg text-[#173F2B]">
+                    Foto 5 Pilihan Varian Rasa (Rekomendasi: 800 x 600 px / Rasio 4:3)
+                  </h4>
+                  <span className="text-xs text-gray-500">Tampil di menu showcase varian landing page</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSavePasarMedia()}
+                  className="text-xs bg-[#173F2B] hover:bg-[#0c2c1d] text-[#E1BD73] font-bold px-3.5 py-1.5 rounded-lg shrink-0 self-start sm:self-auto shadow-sm"
+                >
+                  💾 Simpan Semua
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {/* 1. Original */}
+                <div className="bg-[#FBF8F1] p-4 rounded-2xl border border-[#DED4C3] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#173F2B]">1. Original Aren Keraton</span>
+                    <span className="text-[9px] text-gray-500">800x600 px</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={pasarMedia.variantOriginalUrl}
+                      onChange={(e) => setPasarMedia({ ...pasarMedia, variantOriginalUrl: e.target.value })}
+                      placeholder="URL foto..."
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                    <label className="bg-[#173F2B] hover:bg-[#0c2c1d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer shrink-0">
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const c = await compressImage(file, 800, 600);
+                            const updated = { ...pasarMedia, variantOriginalUrl: c };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Varian Original berhasil diunggah & disimpan!');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {pasarMedia.variantOriginalUrl && (
+                    <div className="relative h-28 rounded-lg overflow-hidden border border-gray-200">
+                      <Image src={pasarMedia.variantOriginalUrl} alt="Original" fill className="object-cover" unoptimized />
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Pandan */}
+                <div className="bg-[#FBF8F1] p-4 rounded-2xl border border-[#DED4C3] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#173F2B]">2. Pandan Suji Segar</span>
+                    <span className="text-[9px] text-gray-500">800x600 px</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={pasarMedia.variantPandanUrl}
+                      onChange={(e) => setPasarMedia({ ...pasarMedia, variantPandanUrl: e.target.value })}
+                      placeholder="URL foto..."
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                    <label className="bg-[#173F2B] hover:bg-[#0c2c1d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer shrink-0">
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const c = await compressImage(file, 800, 600);
+                            const updated = { ...pasarMedia, variantPandanUrl: c };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Varian Pandan berhasil diunggah & disimpan!');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {pasarMedia.variantPandanUrl && (
+                    <div className="relative h-28 rounded-lg overflow-hidden border border-gray-200">
+                      <Image src={pasarMedia.variantPandanUrl} alt="Pandan" fill className="object-cover" unoptimized />
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Salted Caramel */}
+                <div className="bg-[#FBF8F1] p-4 rounded-2xl border border-[#DED4C3] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#173F2B]">3. Salted Caramel Twist</span>
+                    <span className="text-[9px] text-gray-500">800x600 px</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={pasarMedia.variantSaltedCaramelUrl}
+                      onChange={(e) => setPasarMedia({ ...pasarMedia, variantSaltedCaramelUrl: e.target.value })}
+                      placeholder="URL foto..."
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                    <label className="bg-[#173F2B] hover:bg-[#0c2c1d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer shrink-0">
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const c = await compressImage(file, 800, 600);
+                            const updated = { ...pasarMedia, variantSaltedCaramelUrl: c };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Varian Salted Caramel berhasil diunggah & disimpan!');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {pasarMedia.variantSaltedCaramelUrl && (
+                    <div className="relative h-28 rounded-lg overflow-hidden border border-gray-200">
+                      <Image src={pasarMedia.variantSaltedCaramelUrl} alt="Salted Caramel" fill className="object-cover" unoptimized />
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Creme Brulee */}
+                <div className="bg-[#FBF8F1] p-4 rounded-2xl border border-[#DED4C3] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#173F2B]">4. Creme Brulee Lux</span>
+                    <span className="text-[9px] text-gray-500">800x600 px</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={pasarMedia.variantCremeBruleeUrl}
+                      onChange={(e) => setPasarMedia({ ...pasarMedia, variantCremeBruleeUrl: e.target.value })}
+                      placeholder="URL foto..."
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                    <label className="bg-[#173F2B] hover:bg-[#0c2c1d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer shrink-0">
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const c = await compressImage(file, 800, 600);
+                            const updated = { ...pasarMedia, variantCremeBruleeUrl: c };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Varian Creme Brulee berhasil diunggah & disimpan!');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {pasarMedia.variantCremeBruleeUrl && (
+                    <div className="relative h-28 rounded-lg overflow-hidden border border-gray-200">
+                      <Image src={pasarMedia.variantCremeBruleeUrl} alt="Creme Brulee" fill className="object-cover" unoptimized />
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. Taro Velvet */}
+                <div className="bg-[#FBF8F1] p-4 rounded-2xl border border-[#DED4C3] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#173F2B]">5. Taro Velvet</span>
+                    <span className="text-[9px] text-gray-500">800x600 px</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={pasarMedia.variantTaroUrl}
+                      onChange={(e) => setPasarMedia({ ...pasarMedia, variantTaroUrl: e.target.value })}
+                      placeholder="URL foto..."
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                    <label className="bg-[#173F2B] hover:bg-[#0c2c1d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer shrink-0">
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const c = await compressImage(file, 800, 600);
+                            const updated = { ...pasarMedia, variantTaroUrl: c };
+                            setPasarMedia(updated);
+                            db.savePasarRengganisMedia(updated);
+                            showToast('🎉 Foto Varian Taro Velvet berhasil diunggah & disimpan!');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {pasarMedia.variantTaroUrl && (
+                    <div className="relative h-28 rounded-lg overflow-hidden border border-gray-200">
+                      <Image src={pasarMedia.variantTaroUrl} alt="Taro" fill className="object-cover" unoptimized />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-gray-100">
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  className="bg-[#173F2B] hover:bg-[#0c2c1d] text-[#E1BD73] font-bold text-xs px-6 py-3 rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer border border-[#C99A45]/30"
+                >
+                  <span>💾</span>
+                  <span>Simpan Semua Perubahan Gambar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm('Kembalikan semua gambar ke foto default bawaan?')) {
+                      setPasarMedia(DEFAULT_PASAR_RENGGANIS_MEDIA);
+                      db.savePasarRengganisMedia(DEFAULT_PASAR_RENGGANIS_MEDIA);
+                      showToast('Gambar Pasar Rengganis dikembalikan ke default.');
+                    }
+                  }}
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer"
+                >
+                  Reset ke Default
+                </button>
+              </div>
+
+              <a
+                href="/pasar-rengganis"
+                target="_blank"
+                className="text-xs font-bold text-emerald-800 hover:text-emerald-950 underline flex items-center gap-1"
+              >
+                <span>Lihat Halaman Pasar Rengganis</span>
+                <span>↗</span>
+              </a>
+            </div>
           </form>
         </div>
       </div>

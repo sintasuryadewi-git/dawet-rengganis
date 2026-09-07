@@ -761,6 +761,36 @@ export default function Home() {
               </h3>
             </div>
 
+            {/* 0. Pasar Rengganis Card (Featured B2B Corporate) */}
+            <div className="bg-gradient-to-br from-[#173F2B] to-[#214D35] text-white rounded-2xl p-5 border border-[#C99A45]/40 shadow-md space-y-3 hover:shadow-xl transition-all duration-200 flex flex-col justify-between relative overflow-hidden">
+              <div className="absolute top-0 right-0 bg-[#C99A45] text-[#173F2B] text-[8px] font-black uppercase tracking-wider px-3 py-1 rounded-bl-xl shadow">
+                Paket Spesial B2B
+              </div>
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-white/10 text-[#E1BD73] rounded-xl flex items-center justify-center text-lg font-serif border border-[#C99A45]/30">
+                    🏢
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-white font-serif">Pasar Rengganis</h4>
+                    <span className="text-[9px] font-bold text-[#E1BD73] uppercase tracking-wider bg-white/10 px-2 py-0.5 rounded-full mt-0.5 inline-block border border-[#C99A45]/20">
+                      Corporate All-In Visit
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-[#DDD6CA] font-light leading-relaxed">
+                  Live station estetik di kantor, sistem kupon rapi, 5 varian, dan 100% terima beres tanpa repot.
+                </p>
+              </div>
+              <Link
+                href="/pasar-rengganis"
+                className="text-xs font-black text-[#E1BD73] hover:text-white transition-colors flex items-center gap-1.5 pt-2 self-start hover:translate-x-0.5 transition-transform"
+              >
+                <span>Buka digital brochure</span>
+                <span className="text-xs">&rarr;</span>
+              </Link>
+            </div>
+
             {/* 1. Paket Adol Dawet Card */}
             <div className="bg-white rounded-2xl p-5 border border-gray-150/60 shadow-sm space-y-3 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
               <div className="space-y-2">
@@ -919,6 +949,11 @@ export default function Home() {
                 <li>
                   <Link href="/membership/daftar">
                     <span className="hover:text-gold transition-colors cursor-pointer flex items-center gap-2">👥 Daftar Member</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/pasar-rengganis">
+                    <span className="hover:text-gold transition-colors cursor-pointer flex items-center gap-2">🏢 Pasar Rengganis (Corporate)</span>
                   </Link>
                 </li>
                 <li>
