@@ -38,7 +38,15 @@ export default function PasarRengganisPage() {
   const [media, setMedia] = useState<PasarRengganisMedia>(DEFAULT_PASAR_RENGGANIS_MEDIA);
 
   useEffect(() => {
+    // 1. Initial state from local cache
     setMedia(db.getPasarRengganisMedia());
+
+    // 2. Fetch fresh from Supabase
+    db.fetchPasarRengganisMedia().then((fresh) => {
+      if (fresh) {
+        setMedia(fresh);
+      }
+    }).catch(console.error);
 
     const handleMediaUpdate = () => {
       setMedia(db.getPasarRengganisMedia());

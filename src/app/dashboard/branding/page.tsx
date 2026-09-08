@@ -101,7 +101,7 @@ export default function BrandingSettingsCMS() {
   const loadData = async () => {
     const brand = db.getBranding();
     const bans = await db.getPromoBanners();
-    const pMedia = db.getPasarRengganisMedia();
+    const pMedia = await db.fetchPasarRengganisMedia();
     setBranding({
       logoText: brand.logoText || 'Dawet Rengganis',
       logoLetter: brand.logoLetter || 'R',
