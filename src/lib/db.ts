@@ -1334,13 +1334,107 @@ export const db = {
   },
 
   getPasarRengganisMedia(): PasarRengganisMedia {
-    return getStorage<PasarRengganisMedia>('rengganis_pasar_media', DEFAULT_PASAR_RENGGANIS_MEDIA);
+    const cached = getStorage<PasarRengganisMedia>('rengganis_pasar_media', DEFAULT_PASAR_RENGGANIS_MEDIA);
+    
+    // Background SWR sync from Supabase
+    if (hasSupabase()) {
+      supabase
+        .from('store_settings')
+        .select('pasar_rengganis_media')
+        .eq('id', 1)
+        .single()
+        .then(
+          ({ data, error }) => {
+            if (!error && data && data.pasar_rengganis_media) {
+              const remoteMedia = typeof data.pasar_rengganis_media === 'string' 
+                ? JSON.parse(data.pasar_rengganis_media) 
+                : data.pasar_rengganis_media;
+              
+              if (remoteMedia && typeof remoteMedia === 'object') {
+                const merged: PasarRengganisMedia = {
+                  heroImageUrl: remoteMedia.heroImageUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.heroImageUrl,
+                  experienceImageUrl: remoteMedia.experienceImageUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.experienceImageUrl,
+                  variantOriginalUrl: remoteMedia.variantOriginalUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.variantOriginalUrl,
+                  variantPandanUrl: remoteMedia.variantPandanUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.variantPandanUrl,
+                  variantSaltedCaramelUrl: remoteMedia.variantSaltedCaramelUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.variantSaltedCaramelUrl,
+                  variantCremeBruleeUrl: remoteMedia.variantCremeBruleeUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.variantCremeBruleeUrl,
+                  variantTaroUrl: remoteMedia.variantTaroUrl || DEFAULT_PASAR_RENGGANIS_MEDIA.variantTaroUrl,
+                };
+                
+                if (JSON.stringify(merged) !== JSON.stringify(cached)) {
+                  setStorage('rengganis_pasar_media', merged);
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('rengganis_pasar_media_updated'));
+                  }
+                }
+              }
+            }
+          },
+          (err: any) => console.error('[Supabase Pasar Rengganis Media Sync Error]', err)
+        );
+    }
+    
+    return cached;
   },
 
   async savePasarRengganisMedia(media: PasarRengganisMedia): Promise<void> {
+    // 1. Write immediately to local storage
     setStorage('rengganis_pasar_media', media);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('rengganis_pasar_media_updated'));
+    }
+
+    // 2. Upload any base64 images to Supabase Storage in background & persist to DB
+    if (hasSupabase()) {
+      let updatedMedia = { ...media };
+      let changed = false;
+
+      const keys: (keyof PasarRengganisMedia)[] = [
+        'heroImageUrl',
+        'experienceImageUrl',
+        'variantOriginalUrl',
+        'variantPandanUrl',
+        'variantSaltedCaramelUrl',
+        'variantCremeBruleeUrl',
+        'variantTaroUrl'
+      ];
+
+      for (const k of keys) {
+        if (media[k] && media[k].startsWith('data:')) {
+          try {
+            const publicUrl = await uploadToSupabaseStorage(media[k], `pasar_rengganis/${k}`);
+            updatedMedia[k] = publicUrl;
+            changed = true;
+          } catch (uploadErr) {
+            console.error(`[Supabase Storage] Failed to upload ${k}:`, uploadErr);
+          }
+        }
+      }
+
+      if (changed) {
+        setStorage('rengganis_pasar_media', updatedMedia);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('rengganis_pasar_media_updated'));
+        }
+      }
+
+      // 3. Persist to Supabase store_settings
+      supabase
+        .from('store_settings')
+        .update({
+          pasar_rengganis_media: updatedMedia
+        })
+        .eq('id', 1)
+        .then(
+          ({ error }) => {
+            if (error) {
+              console.error('[Supabase Save Pasar Rengganis Media Error]', error);
+            } else {
+              console.log('[Supabase Success] Pasar Rengganis media saved successfully.');
+            }
+          },
+          (err: any) => console.error('[Supabase Save Pasar Rengganis Media Exception]', err)
+        );
     }
   },
   

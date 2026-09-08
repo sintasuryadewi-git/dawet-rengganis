@@ -82,10 +82,20 @@ export default function BrandingSettingsCMS() {
 
   const [toast, setToast] = useState('');
 
+  const [isSavingPasarMedia, setIsSavingPasarMedia] = useState(false);
+
   useEffect(() => {
     loadData();
     const creds = db.getAdminCredentials();
     setAdminUsername(creds.username);
+
+    const handleMediaSync = () => {
+      setPasarMedia(db.getPasarRengganisMedia());
+    };
+    window.addEventListener('rengganis_pasar_media_updated', handleMediaSync);
+    return () => {
+      window.removeEventListener('rengganis_pasar_media_updated', handleMediaSync);
+    };
   }, []);
 
   const loadData = async () => {
@@ -129,10 +139,19 @@ export default function BrandingSettingsCMS() {
     showToast('Identitas gerai, Logo & QRIS berhasil diperbarui!');
   };
 
-  const handleSavePasarMedia = (e?: React.FormEvent) => {
+  const handleSavePasarMedia = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    db.savePasarRengganisMedia(pasarMedia);
-    showToast('🎉 Aset gambar Landing Page Pasar Rengganis berhasil disimpan!');
+    setIsSavingPasarMedia(true);
+    showToast('⏳ Mengunggah foto ke Supabase Storage & menyimpan...');
+    try {
+      await db.savePasarRengganisMedia(pasarMedia);
+      showToast('🎉 Berhasil! Seluruh gambar Pasar Rengganis tersimpan ke Database Supabase.');
+    } catch (err) {
+      console.error(err);
+      showToast('Gagal menyimpan gambar ke server Supabase.');
+    } finally {
+      setIsSavingPasarMedia(false);
+    }
   };
 
   const handleAddBank = (e: React.FormEvent) => {
@@ -840,11 +859,12 @@ export default function BrandingSettingsCMS() {
             <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
               <button
                 type="button"
+                disabled={isSavingPasarMedia}
                 onClick={() => handleSavePasarMedia()}
-                className="bg-[#173F2B] hover:bg-[#0c2c1d] text-[#E1BD73] font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2 border border-[#C99A45]/30 cursor-pointer"
+                className="bg-[#173F2B] hover:bg-[#0c2c1d] disabled:opacity-50 text-[#E1BD73] font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2 border border-[#C99A45]/30 cursor-pointer"
               >
-                <span>💾</span>
-                <span>Simpan Perubahan</span>
+                <span>{isSavingPasarMedia ? '⏳' : '💾'}</span>
+                <span>{isSavingPasarMedia ? 'Mengunggah ke Cloud...' : 'Simpan Perubahan'}</span>
               </button>
               <a
                 href="/pasar-rengganis"
@@ -1231,10 +1251,11 @@ export default function BrandingSettingsCMS() {
               <div className="flex items-center gap-3">
                 <button
                   type="submit"
-                  className="bg-[#173F2B] hover:bg-[#0c2c1d] text-[#E1BD73] font-bold text-xs px-6 py-3 rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer border border-[#C99A45]/30"
+                  disabled={isSavingPasarMedia}
+                  className="bg-[#173F2B] hover:bg-[#0c2c1d] disabled:opacity-50 text-[#E1BD73] font-bold text-xs px-6 py-3 rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer border border-[#C99A45]/30"
                 >
-                  <span>💾</span>
-                  <span>Simpan Semua Perubahan Gambar</span>
+                  <span>{isSavingPasarMedia ? '⏳' : '💾'}</span>
+                  <span>{isSavingPasarMedia ? 'Mengunggah & Menyimpan ke Cloud...' : 'Simpan Semua Perubahan Gambar'}</span>
                 </button>
                 <button
                   type="button"
