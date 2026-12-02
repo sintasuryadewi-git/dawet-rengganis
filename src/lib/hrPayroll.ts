@@ -5,7 +5,7 @@
  * Tidak diekspos sebagai endpoint publik di Fase 2 — pemanggilnya harus
  * halaman/route yang sudah ber-gerbang peran (owner/admin). Lihat blueprint.
  */
-import { supabaseAdmin } from './supabaseAdmin';
+import { getSupabaseAdmin } from './supabaseAdmin';
 import { shiftTime, type KodeShift, type StatusAbsen } from './hr';
 import {
   computePayroll, DEFAULT_PAYROLL_SETTINGS,
@@ -24,6 +24,7 @@ export async function computePayrollForPeriod(
   period: string,
   cabang?: string
 ): Promise<PayrollResult[]> {
+  const supabaseAdmin = getSupabaseAdmin();
   // 1. Karyawan aktif
   let empQ = supabaseAdmin.from('employees').select('*').eq('aktif', true);
   if (cabang) empQ = empQ.eq('cabang', cabang);
