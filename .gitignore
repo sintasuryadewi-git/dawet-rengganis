@@ -38,3 +38,6 @@ next-env.d.ts
 # scratch
 scratch/
 
+
+# Jangan commit kredensial OAuth (berisi client_secret)
+oauth-credentials.json
