@@ -1,0 +1,167 @@
+/**
+ * Engine Payroll SIAP — desain AMAN.
+ *
+ * Prinsip: UPAH DASAR DILINDUNGI. Keterlambatan & SOP yang belum beres
+ * hanya mengikis "Tunjangan Kinerja" variabel di ATAS upah dasar, tidak
+ * pernah memotong gaji pokok/harian/per-jam. Mendukung 3 basis bayar
+ * (Bulanan, Harian, Per Jam) dan shift event.
+ *
+ * Fungsi ini MURNI (tanpa I/O) agar mudah diuji dan dipakai di server.
+ * Data per-hari sudah diambil pemanggil (lihat hrPayroll.ts).
+ */
+import { toMinutes, type BasisBayar, type KodeShift, type StatusAbsen } from './hr';
+
+export interface PayrollSettings {
+  toleransi_telat: number;
+  pengurang_kinerja_per_menit: number;
+  pengurang_sop_per_item: number;
+  tunj_kinerja_maks: number;
+  bonus_disiplin: number;
+  bonus_disiplin_aktif: boolean;
+  tunj_makan_harian: number;
+  tunj_transport_harian: number;
+  pembagi_upah_harian: number;
+  lembur_per_jam: number;        // tarif lembur per jam (flat)
+  bpjs_persen_bulanan: number;   // % porsi karyawan (hanya basis Bulanan)
+}
+
+export interface PayrollEmployee {
+  id: string;
+  nama: string;
+  basis_bayar: BasisBayar;
+  gaji_pokok: number;
+  tunj_jabatan: number;
+  upah_harian: number;
+  upah_per_jam: number;
+}
+
+export interface DayInput {
+  code: KodeShift;            // 'OFF' dilewati
+  shiftIn: string;           // HH:MM (jam masuk shift terjadwal)
+  shiftOut: string;          // HH:MM
+  status: StatusAbsen | '';  // '' dianggap Alpha
+  jamIn: string | null;
+  jamOut: string | null;
+  menitTelat: number;        // menit telat aktual (belum dikurangi toleransi)
+  jamLembur: number;
+  sopMiss: number;           // jumlah item SOP belum tercentang hari itu
+  approved: boolean;         // tervalidasi manager
+}
+
+export interface PayrollResult {
+  employeeId: string;
+  nama: string;
+  basis: BasisBayar;
+  hariJadwal: number; hadir: number; telat: number; alpha: number;
+  izin: number; sakit: number; cuti: number;
+  totalTelatMenit: number; totalLembur: number; totalJamKerja: number;
+  sopMissTotal: number; sopFullDays: number; approvedDays: number;
+  // Upah dasar (dilindungi)
+  gajiPokok: number; tunjJabatan: number; tunjMakan: number; tunjTransport: number;
+  upahHarianTotal: number; upahJamTotal: number; lembur: number;
+  penyesuaianAlpha: number; upahDasar: number;
+  // Variabel (kinerja)
+  tkMaks: number; erosiTelat: number; erosiSOP: number;
+  tunjKinerja: number; bonusDisiplin: number; komponenVariabel: number;
+  // Total
+  bruto: number; bpjs: number; netto: number;
+}
+
+function hoursBetween(a: string, b: string): number {
+  const x = toMinutes(a), y0 = toMinutes(b);
+  if (x === null || y0 === null) return 0;
+  let y = y0;
+  if (y < x) y += 1440; // lewat tengah malam
+  return (y - x) / 60;
+}
+
+export function computePayroll(
+  emp: PayrollEmployee,
+  days: DayInput[],
+  s: PayrollSettings
+): PayrollResult {
+  const basis = emp.basis_bayar || 'Bulanan';
+  let hariJadwal = 0, hadir = 0, telat = 0, alpha = 0, izin = 0, sakit = 0, cuti = 0;
+  let totalTelatMenit = 0, totalLembur = 0, totalJamKerja = 0;
+  let sopMissTotal = 0, sopFullDays = 0, approvedDays = 0;
+
+  for (const d of days) {
+    if (d.code === 'OFF') continue;
+    hariJadwal++;
+    const st = d.status || 'Alpha';
+    if (st === 'Hadir') hadir++;
+    else if (st === 'Telat') { hadir++; telat++; totalTelatMenit += Math.max((d.menitTelat || 0) - s.toleransi_telat, 0); }
+    else if (st === 'Izin') izin++;
+    else if (st === 'Sakit') sakit++;
+    else if (st === 'Cuti') cuti++;
+    else alpha++;
+
+    if (st === 'Hadir' || st === 'Telat') {
+      const jk = (d.jamIn && d.jamOut) ? hoursBetween(d.jamIn, d.jamOut) : hoursBetween(d.shiftIn, d.shiftOut);
+      totalJamKerja += jk;
+    }
+    totalLembur += d.jamLembur || 0;
+    sopMissTotal += d.sopMiss || 0;
+    if ((d.sopMiss || 0) === 0) sopFullDays++;
+    if (d.approved) approvedDays++;
+  }
+
+  const hariMasuk = hadir; // termasuk telat
+  const upahHarianUnit = (emp.gaji_pokok || 0) / s.pembagi_upah_harian;
+  const lembur = Math.round(totalLembur * s.lembur_per_jam);
+
+  // ===== Upah Dasar (dilindungi) =====
+  let gajiPokok = 0, tunjJabatan = 0, upahHarianTotal = 0, upahJamTotal = 0, penyesuaianAlpha = 0;
+  const tunjMakan = hariMasuk * s.tunj_makan_harian;
+  const tunjTransport = hariMasuk * s.tunj_transport_harian;
+  if (basis === 'Bulanan') {
+    gajiPokok = emp.gaji_pokok || 0;
+    tunjJabatan = emp.tunj_jabatan || 0;
+    penyesuaianAlpha = alpha * upahHarianUnit; // no-work-no-pay (bukan denda)
+  } else if (basis === 'Harian') {
+    upahHarianTotal = hariMasuk * (emp.upah_harian || 0);
+  } else { // Per Jam
+    upahJamTotal = Math.round(totalJamKerja * (emp.upah_per_jam || 0));
+  }
+  const upahDasar = gajiPokok + tunjJabatan + upahHarianTotal + upahJamTotal + tunjMakan + tunjTransport + lembur - penyesuaianAlpha;
+
+  // ===== Komponen Variabel (Tunjangan Kinerja) =====
+  const tkMaks = s.tunj_kinerja_maks || 0;
+  const erosiTelat = totalTelatMenit * s.pengurang_kinerja_per_menit;
+  const erosiSOP = sopMissTotal * s.pengurang_sop_per_item;
+  const tunjKinerja = Math.max(0, tkMaks - erosiTelat - erosiSOP);
+  const onTrack = telat === 0 && alpha === 0 && hariMasuk > 0
+    && sopFullDays === hariJadwal && approvedDays === hariJadwal;
+  const bonusDisiplin = (s.bonus_disiplin_aktif && onTrack) ? s.bonus_disiplin : 0;
+  const komponenVariabel = tunjKinerja + bonusDisiplin;
+
+  const bruto = upahDasar + komponenVariabel;
+  const bpjs = basis === 'Bulanan' ? Math.round((gajiPokok + tunjJabatan) * (s.bpjs_persen_bulanan || 0) / 100) : 0;
+  const netto = bruto - bpjs;
+
+  return {
+    employeeId: emp.id, nama: emp.nama, basis,
+    hariJadwal, hadir, telat, alpha, izin, sakit, cuti,
+    totalTelatMenit, totalLembur, totalJamKerja,
+    sopMissTotal, sopFullDays, approvedDays,
+    gajiPokok, tunjJabatan, tunjMakan, tunjTransport, upahHarianTotal, upahJamTotal, lembur,
+    penyesuaianAlpha, upahDasar,
+    tkMaks, erosiTelat, erosiSOP, tunjKinerja, bonusDisiplin, komponenVariabel,
+    bruto, bpjs, netto,
+  };
+}
+
+/** Pengaturan default (dipakai bila baris payroll_settings belum ada). */
+export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
+  toleransi_telat: 5,
+  pengurang_kinerja_per_menit: 1000,
+  pengurang_sop_per_item: 2000,
+  tunj_kinerja_maks: 300000,
+  bonus_disiplin: 150000,
+  bonus_disiplin_aktif: true,
+  tunj_makan_harian: 20000,
+  tunj_transport_harian: 15000,
+  pembagi_upah_harian: 26,
+  lembur_per_jam: 15000,
+  bpjs_persen_bulanan: 4,
+};

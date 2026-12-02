@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
 import {
   geofenceDistanceMeters,
   shiftTime,
   evaluateClockIn,
   type Schedule,
 } from '@/lib/hr';
+
+// Jangan prerender saat build; route ini dinamis (butuh request & env server).
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/hr/clockin
@@ -32,6 +35,7 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+  const supabaseAdmin = getSupabaseAdmin();
 
   let body: {
     employeeId?: string;
