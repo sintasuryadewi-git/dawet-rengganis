@@ -44,3 +44,24 @@ export async function getCurrentHrUser(): Promise<HrUser | null> {
 export function roleAllowed(role: HrRole | null, allowed: HrRole[]): boolean {
   return Boolean(role && allowed.includes(role));
 }
+
+/**
+ * Tentukan karyawan yang "diwakili" oleh aksi (clock-in, submit SOP).
+ * - Staff: HANYA boleh atas dirinya sendiri (employeeId dari sesi; body diabaikan).
+ * - Manager/owner/admin: boleh bertindak atas karyawan lain bila body.employeeId diisi
+ *   (mis. uji coba / koreksi), selain itu default ke dirinya sendiri.
+ * Mencegah staff mengabsen atas nama orang lain dengan menebak UUID.
+ */
+export function resolveActingEmployeeId(
+  user: HrUser,
+  bodyEmployeeId?: string
+): { employeeId: string | null; error?: string } {
+  if (bodyEmployeeId && roleAllowed(user.role, ['manager', 'owner', 'admin'])) {
+    return { employeeId: bodyEmployeeId };
+  }
+  if (user.employeeId) return { employeeId: user.employeeId };
+  return {
+    employeeId: null,
+    error: 'Akun Anda belum ditautkan ke data karyawan. Hubungi admin.',
+  };
+}

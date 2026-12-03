@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
+import { getCurrentHrUser, resolveActingEmployeeId } from '@/lib/hr-auth';
 import {
   geofenceDistanceMeters,
   shiftTime,
@@ -50,14 +51,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Body JSON tidak valid.' }, { status: 400 });
   }
 
-  const { employeeId, lat, lng } = body;
+  const { lat, lng } = body;
   const type = body.type ?? 'in';
-  if (!employeeId || typeof lat !== 'number' || typeof lng !== 'number') {
-    return NextResponse.json(
-      { success: false, error: 'employeeId, lat, lng wajib diisi.' },
-      { status: 400 }
-    );
+  if (typeof lat !== 'number' || typeof lng !== 'number') {
+    return NextResponse.json({ success: false, error: 'lat, lng wajib diisi.' }, { status: 400 });
   }
+
+  // Karyawan diambil dari SESI (staff hanya boleh mengabsen dirinya sendiri).
+  const user = await getCurrentHrUser();
+  if (!user) {
+    return NextResponse.json({ success: false, error: 'Harus login.' }, { status: 401 });
+  }
+  const acting = resolveActingEmployeeId(user, body.employeeId);
+  if (!acting.employeeId) {
+    return NextResponse.json({ success: false, error: acting.error }, { status: 403 });
+  }
+  const employeeId = acting.employeeId;
 
   // 1. Karyawan
   const { data: emp, error: empErr } = await supabaseAdmin
