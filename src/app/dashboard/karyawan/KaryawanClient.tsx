@@ -94,6 +94,27 @@ export default function KaryawanClient() {
     await load();
   }
 
+  async function resetPassword(e: Emp) {
+    if (!window.confirm(`Reset password untuk ${e.nama}? Password lama langsung tidak berlaku.`)) return;
+    setSaving(true);
+    setMsg('');
+    setCreds(null);
+    try {
+      const res = await fetch('/api/hr/accounts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ employeeId: e.id }),
+      });
+      const json = await res.json();
+      if (!json.success) setMsg(json.error || 'Gagal reset password.');
+      else setCreds({ email: json.email, password: json.password });
+    } catch {
+      setMsg('Gagal menghubungi server.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function submitAccount() {
     if (!acctFor) return;
     setSaving(true);
@@ -147,7 +168,7 @@ export default function KaryawanClient() {
         {/* Kredensial baru dibuat */}
         {creds && (
           <div className="bg-[rgba(94,143,52,0.12)] border border-[rgba(94,143,52,0.4)] rounded-2xl p-4">
-            <p className="text-sm font-bold text-[#4a7329] mb-1">✓ Akun dibuat — salin & berikan ke staff</p>
+            <p className="text-sm font-bold text-[#4a7329] mb-1">✓ Kredensial akun — salin & berikan ke staff</p>
             <p className="text-sm text-[#243528]">Email: <b>{creds.email}</b></p>
             <p className="text-sm text-[#243528]">Password: <b className="font-mono">{creds.password}</b></p>
             <p className="text-[11px] text-[#8a8068] mt-1">Password ini hanya ditampilkan sekali. Login di /hr/login.</p>
@@ -276,12 +297,23 @@ export default function KaryawanClient() {
                   ) : (
                     <span className="text-[11px] text-[#a85716]">Belum ada akun login</span>
                   )}
-                  <button
-                    onClick={() => { setAcctFor(e); setAcct({ mode: 'create', email: e.account?.email ?? '', password: '', role: (e.account?.role as string) || 'staff' }); }}
-                    className="text-xs rounded-lg bg-[#f7ecdc] border border-[#e6d6ba] text-[#243528] px-3 py-1.5 font-semibold"
-                  >
-                    {e.account ? 'Ubah akun' : 'Buat/Tautkan akun'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {e.account && (
+                      <button
+                        onClick={() => resetPassword(e)}
+                        disabled={saving}
+                        className="text-xs rounded-lg bg-[#fde8d8] border border-[#e6c3a3] text-[#a85716] px-3 py-1.5 font-semibold disabled:opacity-60"
+                      >
+                        Reset password
+                      </button>
+                    )}
+                    <button
+                      onClick={() => { setAcctFor(e); setAcct({ mode: 'create', email: e.account?.email ?? '', password: '', role: (e.account?.role as string) || 'staff' }); }}
+                      className="text-xs rounded-lg bg-[#f7ecdc] border border-[#e6d6ba] text-[#243528] px-3 py-1.5 font-semibold"
+                    >
+                      {e.account ? 'Ubah akun' : 'Buat/Tautkan akun'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Panel akun */}
