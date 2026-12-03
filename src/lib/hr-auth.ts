@@ -15,6 +15,7 @@ export interface HrUser {
   email: string | null;
   role: HrRole | null;
   cabang: string | null;
+  employeeId: string | null;
 }
 
 export async function getCurrentHrUser(): Promise<HrUser | null> {
@@ -26,16 +27,18 @@ export async function getCurrentHrUser(): Promise<HrUser | null> {
 
   let role: HrRole | null = null;
   let cabang: string | null = null;
+  let employeeId: string | null = null;
   if (isAdminConfigured()) {
     const { data } = await getSupabaseAdmin()
       .from('app_users')
-      .select('role, cabang')
+      .select('role, cabang, employee_id')
       .eq('auth_user_id', user.id)
       .single();
     role = (data?.role as HrRole) ?? null;
     cabang = (data?.cabang as string) ?? null;
+    employeeId = (data?.employee_id as string) ?? null;
   }
-  return { userId: user.id, email: user.email ?? null, role, cabang };
+  return { userId: user.id, email: user.email ?? null, role, cabang, employeeId };
 }
 
 export function roleAllowed(role: HrRole | null, allowed: HrRole[]): boolean {
