@@ -129,6 +129,41 @@ export async function POST(request: Request) {
   return NextResponse.json({ success: true, email, role, password: passwordOut });
 }
 
+/**
+ * PATCH { employeeId, password? } -> reset password akun staff yang tertaut.
+ * Kosongkan password -> dibuat otomatis. Dikembalikan sekali untuk disalin.
+ */
+export async function PATCH(request: Request) {
+  const g = await gate();
+  if (g.error) return g.error;
+  const supabaseAdmin = getSupabaseAdmin();
+
+  let body: { employeeId?: string; password?: string };
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ success: false, error: 'Body JSON tidak valid.' }, { status: 400 });
+  }
+  if (!body.employeeId) return NextResponse.json({ success: false, error: 'employeeId wajib.' }, { status: 400 });
+
+  const { data: link } = await supabaseAdmin
+    .from('app_users')
+    .select('auth_user_id')
+    .eq('employee_id', body.employeeId)
+    .single();
+  if (!link?.auth_user_id) {
+    return NextResponse.json({ success: false, error: 'Karyawan ini belum punya akun login.' }, { status: 404 });
+  }
+
+  const password = (body.password || '').trim() || genPassword();
+  if (password.length < 6) {
+    return NextResponse.json({ success: false, error: 'Password minimal 6 karakter.' }, { status: 400 });
+  }
+
+  const { data, error } = await supabaseAdmin.auth.admin.updateUserById(link.auth_user_id as string, { password });
+  if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+
+  return NextResponse.json({ success: true, email: data?.user?.email ?? null, password });
+}
+
 export async function DELETE(request: Request) {
   const g = await gate();
   if (g.error) return g.error;
