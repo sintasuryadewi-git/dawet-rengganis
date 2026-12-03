@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
+import { getCurrentHrUser, resolveActingEmployeeId } from '@/lib/hr-auth';
 
 /**
- * SOP harian staff.
- *  GET  ?employeeId=...  -> daftar SOP + status hari ini (done, submitted, approved)
- *  POST { employeeId, doneItemIds[], submit? } -> simpan centang / submit
+ * SOP harian staff — karyawan diambil dari SESI login.
+ *  GET  -> daftar SOP + status hari ini (done, submitted, approved)
+ *  POST { doneItemIds[], submit? } -> simpan centang / submit
  *
- * Tulis-data lewat service role (melewati RLS). Fase ini pemilihan karyawan
- * memakai employeeId; penautan ke akun login staff menyusul.
+ * Staff hanya boleh atas dirinya sendiri. Manager/owner boleh menambah
+ * ?employeeId / body.employeeId untuk melihat/menyunting SOP karyawan lain.
+ * Tulis-data lewat service role (melewati RLS).
  */
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +22,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: 'Server belum dikonfigurasi.' }, { status: 500 });
   }
   const supabaseAdmin = getSupabaseAdmin();
-  const employeeId = new URL(request.url).searchParams.get('employeeId');
-  if (!employeeId) {
-    return NextResponse.json({ success: false, error: 'employeeId wajib.' }, { status: 400 });
+  const user = await getCurrentHrUser();
+  if (!user) {
+    return NextResponse.json({ success: false, error: 'Harus login.' }, { status: 401 });
   }
+  const override = new URL(request.url).searchParams.get('employeeId') || undefined;
+  const acting = resolveActingEmployeeId(user, override);
+  if (!acting.employeeId) {
+    return NextResponse.json({ success: false, error: acting.error }, { status: 403 });
+  }
+  const employeeId = acting.employeeId;
   const tanggal = todayWIB();
   const [{ data: master }, { data: daily }] = await Promise.all([
     supabaseAdmin.from('sop_master').select('id, urutan, teks').eq('aktif', true).order('urutan'),
@@ -45,16 +53,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Server belum dikonfigurasi.' }, { status: 500 });
   }
   const supabaseAdmin = getSupabaseAdmin();
+  const user = await getCurrentHrUser();
+  if (!user) {
+    return NextResponse.json({ success: false, error: 'Harus login.' }, { status: 401 });
+  }
   let body: { employeeId?: string; doneItemIds?: string[]; submit?: boolean };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ success: false, error: 'Body JSON tidak valid.' }, { status: 400 });
   }
-  const { employeeId, doneItemIds } = body;
-  if (!employeeId || !Array.isArray(doneItemIds)) {
-    return NextResponse.json({ success: false, error: 'employeeId & doneItemIds wajib.' }, { status: 400 });
+  const { doneItemIds } = body;
+  if (!Array.isArray(doneItemIds)) {
+    return NextResponse.json({ success: false, error: 'doneItemIds wajib.' }, { status: 400 });
   }
+  const acting = resolveActingEmployeeId(user, body.employeeId);
+  if (!acting.employeeId) {
+    return NextResponse.json({ success: false, error: acting.error }, { status: 403 });
+  }
+  const employeeId = acting.employeeId;
   const tanggal = todayWIB();
 
   // Jumlah SOP aktif untuk validasi "submit hanya bila lengkap"
