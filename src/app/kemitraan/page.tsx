@@ -94,7 +94,7 @@ export default function KemitraanPage() {
             </div>
           </div>
           <p className="text-[12px] text-[#f7ecdc]/70 mt-6 max-w-xl mx-auto">
-            Ilustrasi: jual 20 botol/hari ≈ komisi Rp300.000/minggu. Ongkir ditanggung pembeli,
+            Ilustrasi: jual 20 botol/hari ≈ komisi ±Rp900.000/bulan. Ongkir ditanggung pembeli,
             jadi komisimu utuh.
           </p>
         </div>
