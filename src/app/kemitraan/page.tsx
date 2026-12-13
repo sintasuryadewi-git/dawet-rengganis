@@ -1,25 +1,28 @@
 import type { Metadata } from 'next';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
 import { C, waLink } from './_components/theme';
-import HeroEditorial from './_components/HeroEditorial';
-import ProductPicker, { type GalleryProduct } from './_components/ProductPicker';
-import BenefitsSplit from './_components/BenefitsSplit';
-import CalculatorWidget from './_components/CalculatorWidget';
-import StepsTimeline from './_components/StepsTimeline';
-import InfoFaq from './_components/InfoFaq';
-import FinalCtaForm from './_components/FinalCtaForm';
+import StickyNav from './_components/StickyNav';
+import HeroModels from './_components/HeroModels';
+import ModelSelector from './_components/ModelSelector';
+import ProductExperience from './_components/ProductExperience';
+import DashboardShowcase from './_components/DashboardShowcase';
+import CommissionSim from './_components/CommissionSim';
+import JourneyTimeline from './_components/JourneyTimeline';
+import SupportSection from './_components/SupportSection';
+import FaqSection from './_components/FaqSection';
+import FinalCta from './_components/FinalCta';
 import MobileStickyCTA from './_components/MobileStickyCTA';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Kemitraan Dawet Rengganis | Peluang Usaha Minuman',
+  title: 'Kemitraan Dawet Rengganis | Dropshipper & Stockist',
   description:
-    'Jual Dawet Rengganis tanpa stok dan tanpa produksi sendiri. Dapatkan komisi dari setiap penjualan, dengan katalog dan materi promosi yang kami siapkan.',
+    'Jual Dawet Rengganis sebagai Dropshipper tanpa stok, atau Stockist dengan komisi Rp2.000 per botol mulai 25 botol per transaksi. Lima rasa, dua ukuran botol.',
   alternates: { canonical: 'https://dawetrengganis.com/kemitraan' },
   openGraph: {
-    title: 'Kemitraan Dawet Rengganis | Peluang Usaha Minuman',
-    description: 'Jual Dawet Rengganis. Kami bantu urus sisanya.',
+    title: 'Kemitraan Dawet Rengganis | Dropshipper & Stockist',
+    description: 'Satu produk, dua cara berbisnis. Pilih model yang paling cocok untukmu.',
     url: 'https://dawetrengganis.com/kemitraan',
     type: 'website',
     images: ['/hero-banner.jpg'],
@@ -28,46 +31,42 @@ export const metadata: Metadata = {
 
 const FALLBACK_IMAGE = '/hero-banner.jpg';
 
-/** Produk nyata yang punya foto asli; yang tanpa foto sengaja dilewati. */
-async function getProducts(): Promise<GalleryProduct[]> {
+/** Foto sajian asli dari katalog, dipakai sebagai konteks rasa (bukan foto botol). */
+async function getFotoSajian(): Promise<string[]> {
   if (!isAdminConfigured()) return [];
   try {
     const { data, error } = await getSupabaseAdmin()
       .from('products')
-      .select('id, name, tagline, description, price, image_url, is_available')
+      .select('image_url, is_available')
       .eq('is_available', true)
       .order('created_at', { ascending: true })
-      .limit(8);
+      .limit(20);
     if (error || !data) return [];
     return data
-      .filter((p) => typeof p.image_url === 'string' && p.image_url.trim() !== '')
-      .map((p) => ({
-        id: String(p.id),
-        name: String(p.name),
-        tagline: p.tagline ? String(p.tagline) : null,
-        description: p.description ? String(p.description) : null,
-        price: Number(p.price) || 0,
-        imageUrl: String(p.image_url),
-      }));
+      .map((p) => (typeof p.image_url === 'string' ? p.image_url.trim() : ''))
+      .filter((u) => u !== '');
   } catch {
     return [];
   }
 }
 
 export default async function KemitraanPage() {
-  const products = await getProducts();
-  const heroImage = products[0]?.imageUrl ?? FALLBACK_IMAGE;
-  const benefitImage = products[1]?.imageUrl ?? FALLBACK_IMAGE;
+  const foto = await getFotoSajian();
+  const heroImage = foto[0] ?? FALLBACK_IMAGE;
+  const fotoRasa = foto[1] ?? foto[0] ?? null;
 
   return (
     <main style={{ background: C.ivory }} className="pb-20 lg:pb-0">
-      <HeroEditorial image={heroImage} />
-      <ProductPicker products={products} />
-      <BenefitsSplit image={benefitImage} />
-      <CalculatorWidget />
-      <StepsTimeline />
-      <InfoFaq />
-      <FinalCtaForm />
+      <StickyNav />
+      <HeroModels image={heroImage} />
+      <ModelSelector />
+      <ProductExperience fotoSajian={fotoRasa} />
+      <DashboardShowcase />
+      <CommissionSim />
+      <JourneyTimeline />
+      <SupportSection />
+      <FaqSection />
+      <FinalCta />
 
       <footer className="text-center px-6 py-10" style={{ background: C.brown }}>
         <p className="font-serif text-xl mb-1" style={{ color: C.ivory }}>Dawet Rengganis</p>

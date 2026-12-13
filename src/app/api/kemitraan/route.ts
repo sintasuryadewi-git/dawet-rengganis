@@ -43,6 +43,7 @@ export async function POST(request: Request) {
   const noHpRaw = typeof body.no_hp === 'string' ? body.no_hp.trim() : '';
   const kota = typeof body.kota === 'string' ? body.kota.trim() : null;
   const pengalaman = typeof body.pengalaman === 'string' ? body.pengalaman.trim() : null;
+  const model = body.model === 'stockist' ? 'stockist' : body.model === 'dropshipper' ? 'dropshipper' : null;
   const noHp = onlyDigits(noHpRaw);
 
   if (nama.length < 2) {
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
       no_hp: noHp,
       kota: kota || null,
       pengalaman: pengalaman || null,
+      model,
       sumber: 'landing-kemitraan',
     })
     .select('id')
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
       `👤 <b>Nama:</b> ${esc(nama)}\n` +
       `📱 <b>WhatsApp:</b> ${esc(noHp)}\n` +
       `📍 <b>Kota:</b> ${kota ? esc(kota) : '-'}\n` +
+      `🤝 <b>Model:</b> ${model ? esc(model) : '-'}\n` +
       `📝 <b>Pengalaman:</b> ${pengalaman ? esc(pengalaman) : '-'}\n` +
       `🕒 ${waktu}\n\n` +
       `Status: <b>baru mendaftar</b> — menunggu aktivasi (Rp80.000).\n\n` +
