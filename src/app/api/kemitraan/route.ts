@@ -1,15 +1,28 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
+import { sendTelegramNotification } from '@/lib/telegram';
 
 /**
  * Pendaftaran mitra dropshipper (publik).
  *  POST { nama, no_hp, kota?, pengalaman?, website? (honeypot) }
- * Menyimpan lead ke mitra_dropship via service role. Form publik: ada
- * honeypot + validasi ringan untuk menahan spam bot.
+ * Menyimpan lead ke mitra_dropship via service role, lalu kirim notifikasi
+ * ke Telegram admin untuk follow-up. Form publik: ada honeypot + validasi
+ * ringan untuk menahan spam bot.
  */
 export const dynamic = 'force-dynamic';
 
 const onlyDigits = (s: string) => s.replace(/[^\d]/g, '');
+
+/** Escape untuk Telegram parse_mode HTML. */
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Normalkan nomor ke format wa.me (62...). */
+function toWa(noHp: string): string {
+  if (noHp.startsWith('62')) return noHp;
+  if (noHp.startsWith('0')) return '62' + noHp.slice(1);
+  if (noHp.startsWith('8')) return '62' + noHp;
+  return noHp;
+}
 
 export async function POST(request: Request) {
   if (!isAdminConfigured()) {
@@ -49,6 +62,23 @@ export async function POST(request: Request) {
   });
   if (error) {
     return NextResponse.json({ success: false, error: 'Gagal menyimpan pendaftaran.' }, { status: 500 });
+  }
+
+  // Notifikasi ke Telegram admin untuk follow-up (tidak menggagalkan pendaftaran bila gagal).
+  try {
+    const wa = toWa(noHp);
+    const waktu = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' WIB';
+    const pesan =
+      '🤝 <b>Pendaftar Mitra Dropshipper Baru</b>\n\n' +
+      `👤 <b>Nama:</b> ${esc(nama)}\n` +
+      `📱 <b>WhatsApp:</b> ${esc(noHp)}\n` +
+      `📍 <b>Kota:</b> ${kota ? esc(kota) : '-'}\n` +
+      `📝 <b>Pengalaman:</b> ${pengalaman ? esc(pengalaman) : '-'}\n` +
+      `🕒 ${waktu}\n\n` +
+      `➡️ <a href="https://wa.me/${wa}">Follow up via WhatsApp</a>`;
+    await sendTelegramNotification(pesan);
+  } catch {
+    // abaikan: lead sudah tersimpan
   }
 
   return NextResponse.json({ success: true });
