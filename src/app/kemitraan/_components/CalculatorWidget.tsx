@@ -56,26 +56,26 @@ export default function CalculatorWidget() {
   const sliderStyle = { accentColor: C.gold, background: `${C.taupe}55` } as React.CSSProperties;
 
   return (
-    <section className="py-16 sm:py-24" style={{ background: C.forest }}>
+    <section className="py-16 sm:py-24" style={{ background: C.sand }}>
       <div className="max-w-4xl mx-auto px-6">
-        <h2 className="font-serif text-center leading-tight mb-3" style={{ color: C.ivory, fontSize: 'clamp(1.9rem,4vw,3rem)' }}>
+        <h2 className="font-serif text-center leading-tight mb-3" style={{ color: C.forest, fontSize: 'clamp(1.9rem,4vw,3rem)' }}>
           Coba Hitung Potensi Komisimu.
         </h2>
-        <p className="text-center text-sm mb-10" style={{ color: '#F7F3E9A6' }}>
+        <p className="text-center text-sm mb-10" style={{ color: C.muted }}>
           Geser dan lihat angkanya bergerak.
         </p>
 
         <div className="rounded-[2rem] overflow-hidden" style={{ background: C.cream }}>
           {/* Hasil */}
-          <div className="px-7 sm:px-10 pt-9 pb-8 text-center" style={{ background: `${C.gold}1F` }}>
-            <p className="text-[11px] tracking-[0.25em] uppercase mb-2" style={{ color: C.taupe }}>
+          <div className="px-7 sm:px-10 pt-9 pb-8 text-center" style={{ background: C.forest }}>
+            <p className="text-[11px] tracking-[0.25em] uppercase mb-2" style={{ color: C.gold }}>
               Estimasi komisi
             </p>
-            <p className="font-serif font-bold tabular-nums leading-none" style={{ color: C.forest, fontSize: 'clamp(2.6rem,9vw,4.4rem)' }}>
+            <p className="font-serif font-bold tabular-nums leading-none" style={{ color: C.ivory, fontSize: 'clamp(2.6rem,9vw,4.4rem)' }}>
               {rp(komisiAnim)}
             </p>
-            <p className="text-sm mt-3" style={{ color: C.brown }}>
-              dari <b className="tabular-nums">{botolAnim.toLocaleString('id-ID')}</b> botol terjual
+            <p className="text-sm mt-3" style={{ color: '#F7F3E9CC' }}>
+              dari <b className="tabular-nums" style={{ color: C.ivory }}>{botolAnim.toLocaleString('id-ID')}</b> botol terjual
             </p>
           </div>
 
@@ -100,10 +100,10 @@ export default function CalculatorWidget() {
           </div>
 
           <div className="px-7 sm:px-10 pb-8">
-            <p className="text-[12px] text-center mb-2" style={{ color: C.brown }}>
+            <p className="text-[13px] text-center mb-2" style={{ color: C.brown }}>
               {perHari} botol × {hari} hari × {rp(KOMISI_DASAR)} = <b>{rp(komisi)}</b>
             </p>
-            <p className="text-[11px] leading-relaxed text-center" style={{ color: C.taupe }}>
+            <p className="text-[11.5px] leading-relaxed text-center" style={{ color: C.muted }}>
               Ilustrasi, bukan jaminan pendapatan. Pesanan di atas {AMBANG_BOTOL} botol dihargai {rp(KOMISI_TINGKAT_2)}/botol
               dan tidak dihitung otomatis di sini.
             </p>

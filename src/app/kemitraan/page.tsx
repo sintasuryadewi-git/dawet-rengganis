@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
 import { C, waLink } from './_components/theme';
-import HeroLede from './_components/HeroLede';
-import ProductGallery, { type GalleryProduct } from './_components/ProductGallery';
+import HeroEditorial from './_components/HeroEditorial';
+import ProductPicker, { type GalleryProduct } from './_components/ProductPicker';
 import BenefitsSplit from './_components/BenefitsSplit';
 import CalculatorWidget from './_components/CalculatorWidget';
 import StepsTimeline from './_components/StepsTimeline';
@@ -58,17 +58,16 @@ export default async function KemitraanPage() {
   const products = await getProducts();
   const heroImage = products[0]?.imageUrl ?? FALLBACK_IMAGE;
   const benefitImage = products[1]?.imageUrl ?? FALLBACK_IMAGE;
-  const ctaImage = products[2]?.imageUrl ?? FALLBACK_IMAGE;
 
   return (
     <main style={{ background: C.ivory }} className="pb-20 lg:pb-0">
-      <HeroLede image={heroImage} />
-      <ProductGallery products={products} />
+      <HeroEditorial image={heroImage} />
+      <ProductPicker products={products} />
       <BenefitsSplit image={benefitImage} />
       <CalculatorWidget />
       <StepsTimeline />
       <InfoFaq />
-      <FinalCtaForm image={ctaImage} />
+      <FinalCtaForm />
 
       <footer className="text-center px-6 py-10" style={{ background: C.brown }}>
         <p className="font-serif text-xl mb-1" style={{ color: C.ivory }}>Dawet Rengganis</p>

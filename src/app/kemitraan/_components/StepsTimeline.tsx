@@ -34,7 +34,7 @@ export default function StepsTimeline() {
                   {s.n}
                 </span>
                 <h3 className="font-semibold text-[15px] mb-1.5 md:mt-0" style={{ color: C.forest }}>{s.t}</h3>
-                <p className="text-[13px] leading-relaxed" style={{ color: C.taupe }}>{s.d}</p>
+                <p className="text-[14px] leading-relaxed" style={{ color: C.muted }}>{s.d}</p>
               </Reveal>
             </li>
           ))}
