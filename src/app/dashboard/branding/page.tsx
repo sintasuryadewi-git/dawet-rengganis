@@ -1,7 +1,7 @@
 'use client';
 import { AdminLayout } from '@/components/AdminLayout';
 import { useEffect, useState } from 'react';
-import { db, BrandingSettings, PromoBanner, PasarRengganisMedia, DEFAULT_PASAR_RENGGANIS_MEDIA } from '@/lib/db';
+import { db, BrandingSettings, PromoBanner, PasarRengganisMedia, DEFAULT_PASAR_RENGGANIS_MEDIA, KemitraanMedia, DEFAULT_KEMITRAAN_MEDIA } from '@/lib/db';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import Image from 'next/image';
@@ -44,6 +44,54 @@ const compressImage = (file: File, maxWidth = 1200, maxHeight = 1200, quality = 
   });
 };
 
+type KemitraanSlot = {
+  key: keyof KemitraanMedia;
+  no: number;
+  judul: string;
+  ukuran: string;
+  w: number;
+  h: number;
+  konsep: string;
+  dipakai: string;
+};
+
+/**
+ * Slot foto landing page /kemitraan.
+ * Ukuran piksel adalah batas kompresi di sisi klien; foto asli boleh lebih besar.
+ */
+const KEMITRAAN_SLOTS: KemitraanSlot[] = [
+  {
+    key: 'heroLandscapeUrl', no: 1, judul: 'Banner hero (lanskap)', ukuran: '2400 x 1200 px · rasio 2:1', w: 2400, h: 1200,
+    konsep: 'Botol 150 ml dan 250 ml berjajar di meja kayu, cahaya alami dari samping. Letakkan botol di tengah dengan ruang napas di kiri-kanan — foto tampil melebar penuh di bawah judul.',
+    dipakai: 'Bagian paling atas halaman kemitraan',
+  },
+  {
+    key: 'botol150Url', no: 2, judul: 'Kemasan botol 150 ml', ukuran: '1600 x 2000 px · rasio 4:5', w: 1600, h: 2000,
+    konsep: 'Satu botol berdiri tegak, label menghadap kamera dan terbaca jelas, latar polos krem atau kayu, bayangan lembut. Tanpa properti yang ramai.',
+    dipakai: 'Bagian Produk — menggantikan kotak "foto botol menyusul"',
+  },
+  {
+    key: 'botol250Url', no: 3, judul: 'Kemasan botol 250 ml', ukuran: '1600 x 2000 px · rasio 4:5', w: 1600, h: 2000,
+    konsep: 'Sama persis dengan botol 150 ml: sudut, jarak, dan pencahayaan dibuat seragam supaya perbedaan ukuran terlihat jujur saat dibandingkan.',
+    dipakai: 'Bagian Produk — menggantikan kotak "foto botol menyusul"',
+  },
+  {
+    key: 'prosesUrl', no: 4, judul: 'Proses produksi', ukuran: '1600 x 1200 px · rasio 4:3', w: 1600, h: 1200,
+    konsep: 'Tangan sedang menuang kuah gula aren, menyaring cendol, atau menutup botol. Fokus ke tangan dan bahan, wajah tidak perlu masuk.',
+    dipakai: 'Bagian alur kemitraan',
+  },
+  {
+    key: 'komunitasUrl', no: 5, judul: 'Pendampingan mitra', ukuran: '1600 x 1200 px · rasio 4:3', w: 1600, h: 1200,
+    konsep: 'Suasana serah terima dus ke mitra, atau meja kerja mitra dengan botol dan ponsel berisi katalog. Hangat dan apa adanya, bukan gaya korporat.',
+    dipakai: 'Bagian dukungan untuk mitra',
+  },
+  {
+    key: 'teksturUrl', no: 6, judul: 'Close-up tekstur', ukuran: '1600 x 1600 px · rasio 1:1', w: 1600, h: 1600,
+    konsep: 'Sangat dekat: bulir cendol, gula aren mengalir, atau es serut. Dipakai sebagai aksen kecil antar-bagian, jadi detail lebih penting daripada komposisi.',
+    dipakai: 'Aksen antar-bagian',
+  },
+];
+
 export default function BrandingSettingsCMS() {
   // States
   const [branding, setBranding] = useState<BrandingSettings>({
@@ -84,6 +132,10 @@ export default function BrandingSettingsCMS() {
 
   const [isSavingPasarMedia, setIsSavingPasarMedia] = useState(false);
 
+  // Foto landing page kemitraan
+  const [kemitraanMedia, setKemitraanMedia] = useState<KemitraanMedia>(DEFAULT_KEMITRAAN_MEDIA);
+  const [isSavingKemitraanMedia, setIsSavingKemitraanMedia] = useState(false);
+
   useEffect(() => {
     loadData();
     const creds = db.getAdminCredentials();
@@ -92,9 +144,14 @@ export default function BrandingSettingsCMS() {
     const handleMediaSync = () => {
       setPasarMedia(db.getPasarRengganisMedia());
     };
+    const handleKemitraanSync = () => {
+      setKemitraanMedia(db.getKemitraanMedia());
+    };
     window.addEventListener('rengganis_pasar_media_updated', handleMediaSync);
+    window.addEventListener('rengganis_kemitraan_media_updated', handleKemitraanSync);
     return () => {
       window.removeEventListener('rengganis_pasar_media_updated', handleMediaSync);
+      window.removeEventListener('rengganis_kemitraan_media_updated', handleKemitraanSync);
     };
   }, []);
 
@@ -102,6 +159,7 @@ export default function BrandingSettingsCMS() {
     const brand = db.getBranding();
     const bans = await db.getPromoBanners();
     const pMedia = await db.fetchPasarRengganisMedia();
+    const kMedia = await db.fetchKemitraanMedia();
     setBranding({
       logoText: brand.logoText || 'Dawet Rengganis',
       logoLetter: brand.logoLetter || 'R',
@@ -114,6 +172,7 @@ export default function BrandingSettingsCMS() {
     });
     setBanners(bans);
     setPasarMedia(pMedia);
+    setKemitraanMedia(kMedia);
     
     if (bans.length > 0) {
       loadBannerIntoForm(bans[0]);
@@ -153,6 +212,39 @@ export default function BrandingSettingsCMS() {
       setIsSavingPasarMedia(false);
     }
   };
+
+  const handleSaveKemitraanMedia = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setIsSavingKemitraanMedia(true);
+    showToast('Mengunggah foto kemitraan ke Supabase Storage...');
+    try {
+      const saved = await db.saveKemitraanMedia(kemitraanMedia);
+      setKemitraanMedia(saved);
+      showToast('Foto landing page kemitraan tersimpan.');
+    } catch (err) {
+      console.error(err);
+      showToast('Gagal menyimpan foto kemitraan ke server.');
+    } finally {
+      setIsSavingKemitraanMedia(false);
+    }
+  };
+
+  const handleUploadKemitraanSlot = async (slot: KemitraanSlot, file: File) => {
+    try {
+      const compressed = await compressImage(file, slot.w, slot.h, 0.85);
+      const updated = { ...kemitraanMedia, [slot.key]: compressed };
+      setKemitraanMedia(updated);
+      showToast(`Mengunggah "${slot.judul}"...`);
+      const saved = await db.saveKemitraanMedia(updated);
+      setKemitraanMedia(saved);
+      showToast(`Foto "${slot.judul}" tersimpan.`);
+    } catch (err) {
+      console.error(err);
+      showToast(`Gagal mengunggah "${slot.judul}".`);
+    }
+  };
+
+  const jumlahFotoKemitraan = KEMITRAAN_SLOTS.filter((s) => (kemitraanMedia[s.key] || '').trim() !== '').length;
 
   const handleAddBank = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1280,6 +1372,148 @@ export default function BrandingSettingsCMS() {
                 <span>Lihat Halaman Pasar Rengganis</span>
                 <span>↗</span>
               </a>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {/* New Section: Foto Landing Page Kemitraan */}
+      <div className="mt-10 border-t border-gray-100 pt-10">
+        <div className="bg-white rounded-3xl p-6.5 border-2 border-emerald-900/20 shadow-md max-w-5xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 bg-[#C99A45] text-[#173F2B] text-[10px] uppercase font-black tracking-widest px-4 py-1.5 rounded-bl-2xl">
+            Foto Halaman Kemitraan
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
+            <div className="max-w-2xl">
+              <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider bg-emerald-50 px-3 py-1 rounded-full mb-2.5 inline-block border border-emerald-200">
+                {jumlahFotoKemitraan} dari {KEMITRAAN_SLOTS.length} foto terisi
+              </span>
+              <h3 className="text-2xl font-serif font-black text-[#04342C] mb-1">
+                Unggah Foto Halaman Kemitraan
+              </h3>
+              <p className="text-sm text-gray-600 font-normal">
+                Foto di bawah ini tampil di{' '}
+                <a href="/kemitraan" target="_blank" className="text-emerald-700 font-bold underline hover:text-emerald-900">/kemitraan</a>.
+                Selama sebuah slot masih kosong, halaman memakai placeholder apa adanya — bukan foto pengganti yang tidak mewakili produk.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                disabled={isSavingKemitraanMedia}
+                onClick={() => handleSaveKemitraanMedia()}
+                className="bg-[#173F2B] hover:bg-[#0c2c1d] disabled:opacity-50 text-[#E1BD73] font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2 border border-[#C99A45]/30 cursor-pointer"
+              >
+                <span>{isSavingKemitraanMedia ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+              </button>
+              <a
+                href="/kemitraan"
+                target="_blank"
+                className="bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 font-bold text-xs px-3.5 py-2.5 rounded-xl transition-all flex items-center gap-1.5"
+              >
+                <span>Lihat Web</span>
+                <span>&#8599;</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="bg-[#FBF8F1] border border-[#DED4C3] rounded-2xl p-4 mb-6 text-xs text-gray-700 leading-relaxed">
+            <b className="text-[#173F2B]">Panduan singkat memotret.</b> Pakai cahaya matahari tidak langsung (dekat jendela, pagi atau sore),
+            jangan lampu kuning ruangan. Latar polos satu warna: krem, kayu, atau kain linen. Potret dari ketinggian label, bukan dari atas.
+            Kirim file aslinya — sistem yang akan mengecilkan ukurannya. Hindari tulisan, bingkai, dan filter berwarna.
+          </div>
+
+          <form onSubmit={handleSaveKemitraanMedia} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {KEMITRAAN_SLOTS.map((slot) => {
+                const nilai = kemitraanMedia[slot.key] || '';
+                return (
+                  <div key={slot.key} className="bg-[#FBF8F1] p-5 rounded-2xl border border-[#DED4C3] space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-sm font-bold text-[#173F2B]">{slot.no}. {slot.judul}</span>
+                        <p className="text-[10.5px] text-gray-500 mt-0.5">{slot.ukuran}</p>
+                      </div>
+                      <span
+                        className={
+                          nilai
+                            ? 'text-[9.5px] font-bold uppercase tracking-wider px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 shrink-0'
+                            : 'text-[9.5px] font-bold uppercase tracking-wider px-2 py-1 rounded-full bg-amber-100 text-amber-800 shrink-0'
+                        }
+                      >
+                        {nilai ? 'Terisi' : 'Kosong'}
+                      </span>
+                    </div>
+
+                    <p className="text-[11.5px] text-gray-600 leading-relaxed">{slot.konsep}</p>
+                    <p className="text-[10.5px] text-gray-500 italic">Dipakai di: {slot.dipakai}</p>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={nilai}
+                        onChange={(e) => setKemitraanMedia({ ...kemitraanMedia, [slot.key]: e.target.value })}
+                        placeholder="Tempel URL foto, atau unggah"
+                        className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+                      />
+                      <label className="bg-[#173F2B] hover:bg-[#0c2c1d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer shrink-0 flex items-center">
+                        Unggah
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) await handleUploadKemitraanSlot(slot, file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {nilai ? (
+                      <div className="relative h-36 rounded-lg overflow-hidden border border-gray-200 bg-white">
+                        <Image src={nilai} alt={slot.judul} fill className="object-cover" unoptimized />
+                      </div>
+                    ) : (
+                      <div className="h-36 rounded-lg border border-dashed border-[#C7B89C] bg-white/60 flex items-center justify-center text-[11px] text-gray-400 text-center px-4">
+                        Belum ada foto — halaman memakai placeholder
+                      </div>
+                    )}
+
+                    {nilai && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Hapus foto "${slot.judul}" dari halaman kemitraan?`)) return;
+                          const updated = { ...kemitraanMedia, [slot.key]: '' };
+                          setKemitraanMedia(updated);
+                          await db.saveKemitraanMedia(updated);
+                          showToast(`Foto "${slot.judul}" dihapus.`);
+                        }}
+                        className="text-[11px] font-bold text-red-600 hover:text-red-800 underline"
+                      >
+                        Hapus foto ini
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-gray-100">
+              <button
+                type="submit"
+                disabled={isSavingKemitraanMedia}
+                className="bg-[#173F2B] hover:bg-[#0c2c1d] disabled:opacity-50 text-[#E1BD73] font-bold text-xs px-6 py-3 rounded-xl transition-all shadow-md cursor-pointer border border-[#C99A45]/30"
+              >
+                {isSavingKemitraanMedia ? 'Mengunggah & Menyimpan...' : 'Simpan Semua Foto Kemitraan'}
+              </button>
+              <span className="text-[11px] text-gray-500">
+                Setiap unggahan sudah tersimpan otomatis. Tombol ini untuk menyimpan perubahan URL yang kamu ketik manual.
+              </span>
             </div>
           </form>
         </div>

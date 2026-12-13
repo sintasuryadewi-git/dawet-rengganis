@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
+import { KemitraanMedia, DEFAULT_KEMITRAAN_MEDIA, mergeKemitraanMedia } from '@/lib/db';
 import { C, waLink } from './_components/theme';
 import StickyNav from './_components/StickyNav';
 import HeroModels from './_components/HeroModels';
@@ -50,21 +51,44 @@ async function getFotoSajian(): Promise<string[]> {
   }
 }
 
+/** Foto khusus halaman kemitraan, diunggah lewat Dashboard -> Branding. */
+async function getKemitraanMedia(): Promise<KemitraanMedia> {
+  if (!isAdminConfigured()) return DEFAULT_KEMITRAAN_MEDIA;
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from('store_settings')
+      .select('kemitraan_media')
+      .eq('id', 1)
+      .single();
+    if (error || !data) return DEFAULT_KEMITRAAN_MEDIA;
+    const raw = typeof data.kemitraan_media === 'string'
+      ? JSON.parse(data.kemitraan_media)
+      : data.kemitraan_media;
+    return mergeKemitraanMedia(raw);
+  } catch {
+    return DEFAULT_KEMITRAAN_MEDIA;
+  }
+}
+
 export default async function KemitraanPage() {
-  const foto = await getFotoSajian();
+  const [foto, media] = await Promise.all([getFotoSajian(), getKemitraanMedia()]);
   const heroImage = foto[0] ?? FALLBACK_IMAGE;
   const fotoRasa = foto[1] ?? foto[0] ?? null;
+  const fotoBotol: Record<string, string | null> = {
+    '150': media.botol150Url || null,
+    '250': media.botol250Url || null,
+  };
 
   return (
     <main style={{ background: C.ivory }} className="pb-20 lg:pb-0">
       <StickyNav />
-      <HeroModels image={heroImage} />
+      <HeroModels image={heroImage} landscape={media.heroLandscapeUrl || null} />
       <ModelSelector />
-      <ProductExperience fotoSajian={fotoRasa} />
+      <ProductExperience fotoSajian={fotoRasa} fotoBotol={fotoBotol} />
       <DashboardShowcase />
       <CommissionSim />
-      <JourneyTimeline />
-      <SupportSection />
+      <JourneyTimeline foto={media.prosesUrl || null} />
+      <SupportSection foto={media.komunitasUrl || null} />
       <FaqSection />
       <FinalCta />
 

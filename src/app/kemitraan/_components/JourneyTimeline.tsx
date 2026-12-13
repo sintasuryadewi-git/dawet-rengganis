@@ -23,7 +23,7 @@ const LANGKAH = {
   ],
 } as const;
 
-export default function JourneyTimeline() {
+export default function JourneyTimeline({ foto }: { foto?: string | null }) {
   const [model] = useModel();
   const m = MODELS[model];
   const steps = LANGKAH[model];
@@ -39,6 +39,15 @@ export default function JourneyTimeline() {
             Berubah otomatis mengikuti model yang kamu pilih di atas.
           </p>
         </div>
+
+        {foto && (
+          <figure className="mb-11 rounded-[1.75rem] overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={foto} alt="Proses produksi Dawet Rengganis"
+              width={1600} height={1200} loading="lazy"
+              className="w-full aspect-[4/3] sm:aspect-[16/7] object-cover" />
+          </figure>
+        )}
 
         <ol className="relative">
           <span className="absolute left-[19px] top-3 bottom-3 w-px" style={{ background: `${C.taupe}66` }} aria-hidden="true" />

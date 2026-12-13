@@ -14,10 +14,17 @@ import { track } from './track';
  * sementara foto sajian asli hanya dipakai sebagai konteks rasa berukuran
  * kecil dan diberi keterangan apa adanya.
  */
-export default function ProductExperience({ fotoSajian }: { fotoSajian: string | null }) {
+export default function ProductExperience({
+  fotoSajian,
+  fotoBotol,
+}: {
+  fotoSajian: string | null;
+  fotoBotol?: Record<string, string | null>;
+}) {
   const [rasa, setRasa] = useState<string>(RASA[0]);
   const [ukuran, setUkuran] = useState<string>(UKURAN_BOTOL[0].id);
   const uk = UKURAN_BOTOL.find((u) => u.id === ukuran) ?? UKURAN_BOTOL[0];
+  const fotoKemasan = fotoBotol?.[uk.id] ?? null;
 
   const chip = 'px-4 py-2.5 rounded-full text-[13px] font-semibold transition-colors border';
 
@@ -34,26 +41,43 @@ export default function ProductExperience({ fotoSajian }: { fotoSajian: string |
         <div className="grid lg:grid-cols-[minmax(0,420px)_1fr] gap-10 lg:gap-14 items-start">
           {/* Visual produk */}
           <div className="w-full max-w-[420px] mx-auto lg:mx-0">
-            <div className="relative rounded-[1.75rem] overflow-hidden aspect-[4/5] flex flex-col justify-between p-8"
-              style={{ background: `linear-gradient(160deg, ${C.sand} 0%, #E6DAC4 100%)` }}>
-              <span className="self-start text-[10.5px] font-bold tracking-wider uppercase px-3 py-1.5 rounded-full"
-                style={{ background: `${C.forest}`, color: C.gold }}>
-                Foto botol menyusul
-              </span>
+            {fotoKemasan ? (
+              <figure className="relative rounded-[1.75rem] overflow-hidden aspect-[4/5]"
+                style={{ background: `linear-gradient(160deg, ${C.sand} 0%, #E6DAC4 100%)` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={fotoKemasan} alt={`Kemasan botol Dawet Rengganis ${uk.label}`}
+                  width={1600} height={2000} loading="lazy"
+                  className="w-full h-full object-cover" />
+                <figcaption className="absolute left-4 bottom-4 right-4 rounded-2xl px-4 py-3"
+                  style={{ background: `${C.forest}E6` }}>
+                  <p className="font-serif leading-none mb-1" style={{ color: C.ivory, fontSize: 'clamp(1.3rem,2.4vw,1.8rem)' }}>
+                    {rasa}
+                  </p>
+                  <p className="text-[12px] tracking-wide" style={{ color: C.gold }}>Botol {uk.label}</p>
+                </figcaption>
+              </figure>
+            ) : (
+              <div className="relative rounded-[1.75rem] overflow-hidden aspect-[4/5] flex flex-col justify-between p-8"
+                style={{ background: `linear-gradient(160deg, ${C.sand} 0%, #E6DAC4 100%)` }}>
+                <span className="self-start text-[10.5px] font-bold tracking-wider uppercase px-3 py-1.5 rounded-full"
+                  style={{ background: `${C.forest}`, color: C.gold }}>
+                  Foto botol menyusul
+                </span>
 
-              <div className="text-center">
-                <p className="font-serif leading-none mb-3" style={{ color: C.forest, fontSize: 'clamp(2.2rem,4vw,3rem)' }}>
-                  {rasa}
+                <div className="text-center">
+                  <p className="font-serif leading-none mb-3" style={{ color: C.forest, fontSize: 'clamp(2.2rem,4vw,3rem)' }}>
+                    {rasa}
+                  </p>
+                  <p className="text-sm tracking-wide" style={{ color: C.green }}>Botol {uk.label}</p>
+                </div>
+
+                <p className="text-[11.5px] leading-relaxed text-center" style={{ color: C.muted }}>
+                  Katalog belum memuat foto kemasan botol. Ruang ini disiapkan untuk foto botol asli.
                 </p>
-                <p className="text-sm tracking-wide" style={{ color: C.green }}>Botol {uk.label}</p>
               </div>
+            )}
 
-              <p className="text-[11.5px] leading-relaxed text-center" style={{ color: C.muted }}>
-                Katalog belum memuat foto kemasan botol. Ruang ini disiapkan untuk foto botol asli.
-              </p>
-            </div>
-
-            {fotoSajian && (
+            {!fotoKemasan && fotoSajian && (
               <figure className="mt-4 flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={fotoSajian} alt="Sajian Dawet Rengganis sebagai gambaran rasa" width={480} height={600}
@@ -106,7 +130,10 @@ export default function ProductExperience({ fotoSajian }: { fotoSajian: string |
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider mb-1" style={{ color: C.muted }}>Harga jual anjuran</p>
-                  <p className="font-serif text-2xl" style={{ color: C.taupe }}>menunggu konfirmasi</p>
+                  <p className="font-serif text-3xl font-bold" style={{ color: C.forest }}>{rp(uk.hargaAnjuran)}</p>
+                  <p className="text-[12px] mt-1" style={{ color: C.muted }}>
+                    selisih {rp(uk.hargaAnjuran - uk.hargaMitra)} per botol
+                  </p>
                 </div>
               </div>
             </div>

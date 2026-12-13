@@ -7,14 +7,18 @@ import CtaLink from './CtaLink';
  * Foto sajian asli hanya 480x600px, jadi ditampilkan dalam bingkai potret
  * (tidak dibentang) agar tetap tajam. Dua model kemitraan langsung terlihat.
  */
-export default function HeroModels({ image }: { image: string }) {
+export default function HeroModels({ image, landscape }: { image: string; landscape?: string | null }) {
   return (
     <header className="relative overflow-hidden" style={{ background: C.ivory }}>
       <span className="absolute -top-32 -right-28 w-[560px] h-[560px] rounded-full opacity-70"
         style={{ background: `radial-gradient(circle, ${C.sand} 0%, transparent 70%)` }} aria-hidden="true" />
 
-      <div className="relative max-w-6xl mx-auto px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 grid lg:grid-cols-[1.02fr_0.98fr] gap-10 lg:gap-14 items-center">
-        <div className="order-2 lg:order-1">
+      <div className={
+        landscape
+          ? 'relative max-w-6xl mx-auto px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 flex flex-col gap-10'
+          : 'relative max-w-6xl mx-auto px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 grid lg:grid-cols-[1.02fr_0.98fr] gap-10 lg:gap-14 items-center'
+      }>
+        <div className={landscape ? 'max-w-3xl' : 'order-2 lg:order-1'}>
           <p className="text-[11px] tracking-[0.32em] uppercase mb-5" style={{ color: C.green }}>
             Kemitraan Dawet Rengganis
           </p>
@@ -61,13 +65,22 @@ export default function HeroModels({ image }: { image: string }) {
           </p>
         </div>
 
-        <div className="order-1 lg:order-2 flex justify-center lg:justify-end">
-          <figure className="relative w-full max-w-[420px]">
+        <div className={landscape ? 'w-full' : 'order-1 lg:order-2 flex justify-center lg:justify-end'}>
+          <figure className={landscape ? 'relative w-full' : 'relative w-full max-w-[420px]'}>
             <span className="absolute -inset-4 rounded-[2rem] -z-10" style={{ background: C.sand }} aria-hidden="true" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image} alt="Sajian Dawet Rengganis dengan gula aren dan daun pandan"
-              width={480} height={600} fetchPriority="high"
-              className="w-full aspect-[4/5] object-cover rounded-[1.75rem]" />
+            <img
+              src={landscape || image}
+              alt={landscape
+                ? 'Botol Dawet Rengganis 150 ml dan 250 ml'
+                : 'Sajian Dawet Rengganis dengan gula aren dan daun pandan'}
+              width={landscape ? 2400 : 480}
+              height={landscape ? 1200 : 600}
+              fetchPriority="high"
+              className={landscape
+                ? 'w-full aspect-[2/1] object-cover rounded-[1.75rem]'
+                : 'w-full aspect-[4/5] object-cover rounded-[1.75rem]'}
+            />
           </figure>
         </div>
       </div>
