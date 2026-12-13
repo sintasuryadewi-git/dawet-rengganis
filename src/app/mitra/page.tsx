@@ -1,15 +1,18 @@
 import { redirect } from 'next/navigation';
 import { getCurrentMitra, periodeWIB } from '@/lib/mitra-auth';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
+import { getKatalog, getPesanan, getSaldo } from '@/lib/mitra-order';
 import MitraDashboard from './MitraDashboard';
+import MitraShell from './MitraShell';
 
 /**
  * Dashboard Mitra — SERVER COMPONENT ber-gerbang sesi login mitra.
- * Menyiapkan profil, target periode berjalan, dan harga rata-rata produk nyata.
+ * Menyiapkan profil, katalog, saldo, pesanan, dan target periode berjalan.
  */
 export const dynamic = 'force-dynamic';
 
-const C = { forest: '#173F32', ivory: '#F7F3E9', cream: '#FFFDF7', gold: '#C5A66B', brown: '#382E25', taupe: '#B5A58F' };
+const C = { forest: '#173F32', ivory: '#F7F3E9', cream: '#FFFDF7', brown: '#382E25', taupe: '#B5A58F' };
+const WA_ADMIN = '6285231954540';
 
 async function getHargaRataRata(): Promise<number> {
   if (!isAdminConfigured()) return 0;
@@ -46,6 +49,13 @@ export default async function MitraPage() {
     );
   }
 
+  const [katalog, saldoData, pesanan, hargaRata] = await Promise.all([
+    getKatalog(),
+    getSaldo(mitra.mitraId),
+    getPesanan(mitra.mitraId),
+    getHargaRataRata(),
+  ]);
+
   let target = { target_omset: 5_000_000, harga_per_botol: 0, botol_terjual: 0 };
   if (isAdminConfigured()) {
     const { data } = await getSupabaseAdmin()
@@ -62,18 +72,30 @@ export default async function MitraPage() {
       };
     }
   }
-
-  const hargaRata = await getHargaRataRata();
   if (!target.harga_per_botol) target.harga_per_botol = hargaRata || 15000;
 
   return (
-    <MitraDashboard
+    <MitraShell
       nama={mitra.nama}
       kota={mitra.kota}
       noHp={mitra.noHp}
-      periode={periode}
-      initial={target}
-      hargaRata={hargaRata}
+      waAdmin={WA_ADMIN}
+      saldo={saldoData.saldo}
+      tertahan={saldoData.tertahan}
+      mutasi={saldoData.mutasi}
+      katalog={katalog}
+      pesanan={pesanan}
+      targetTab={
+        <MitraDashboard
+          nama={mitra.nama}
+          kota={mitra.kota}
+          noHp={mitra.noHp}
+          periode={periode}
+          initial={target}
+          hargaRata={hargaRata}
+          tanpaKerangka
+        />
+      }
     />
   );
 }

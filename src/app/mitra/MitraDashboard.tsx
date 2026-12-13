@@ -33,9 +33,12 @@ type Props = {
   periode: string;
   initial: { target_omset: number; harga_per_botol: number; botol_terjual: number };
   hargaRata: number;
+  /** Saat dipakai sebagai tab di dalam dashboard baru, kerangka halaman
+   *  dan header disembunyikan agar tidak dobel. */
+  tanpaKerangka?: boolean;
 };
 
-export default function MitraDashboard({ nama, kota, noHp, periode, initial, hargaRata }: Props) {
+export default function MitraDashboard({ nama, kota, noHp, periode, initial, hargaRata, tanpaKerangka }: Props) {
   const [targetOmset, setTargetOmset] = useState(initial.target_omset || 5_000_000);
   const [harga, setHarga] = useState(initial.harga_per_botol || hargaRata || 15000);
   const [terjual, setTerjual] = useState(initial.botol_terjual || 0);
@@ -117,11 +120,18 @@ export default function MitraDashboard({ nama, kota, noHp, periode, initial, har
 
   const aktif = strategi[tab];
 
+  const Kerangka = tanpaKerangka
+    ? ({ children }: { children: React.ReactNode }) => <div className="space-y-4">{children}</div>
+    : ({ children }: { children: React.ReactNode }) => (
+        <main className="min-h-screen px-5 py-8" style={{ background: C.ivory }}>
+          <div className="max-w-2xl mx-auto space-y-4">{children}</div>
+        </main>
+      );
+
   return (
-    <main className="min-h-screen px-5 py-8" style={{ background: C.ivory }}>
-      <div className="max-w-2xl mx-auto space-y-4">
+    <Kerangka>
         {/* Header */}
-        <div className="rounded-3xl p-6" style={{ background: C.forest }}>
+        {!tanpaKerangka && <div className="rounded-3xl p-6" style={{ background: C.forest }}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] tracking-[0.25em] uppercase mb-1" style={{ color: C.gold }}>Dashboard Mitra</p>
@@ -134,7 +144,7 @@ export default function MitraDashboard({ nama, kota, noHp, periode, initial, har
               MITRA AKTIF
             </span>
           </div>
-        </div>
+        </div>}
 
         {/* Progress & badge */}
         <div className="rounded-3xl p-6" style={{ ...card }}>
@@ -281,7 +291,6 @@ export default function MitraDashboard({ nama, kota, noHp, periode, initial, har
             Hubungi Admin
           </a>
         </div>
-      </div>
-    </main>
+    </Kerangka>
   );
 }
