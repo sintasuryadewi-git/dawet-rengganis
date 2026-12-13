@@ -63,8 +63,8 @@ export function komisiTransaksi(model: ModelId, qty: number): { rate: number; to
 }
 
 export const UKURAN_BOTOL = [
-  { id: '150', label: '150 ml', hargaMitra: 8500 },
-  { id: '250', label: '250 ml', hargaMitra: 15500 },
+  { id: '150', label: '150 ml', hargaMitra: 8500, hargaAnjuran: 10000 },
+  { id: '250', label: '250 ml', hargaMitra: 15500, hargaAnjuran: 17000 },
 ] as const;
 
 /** Lima rasa resmi, sesuai katalog Rengganis. */
@@ -84,7 +84,7 @@ export const BIAYA_AKTIVASI_MITRA = 80000;
 export const PERLU_KONFIRMASI = {
   stockistKomisiDasar: true,
   tarifTinggiBerlakuSeluruhBotol: true,
-  hargaJualAnjuran: true,
+  hargaJualAnjuran: false, // dikonfirmasi: mengikuti harga pusat, Rp10.000 (150 ml) & Rp17.000 (250 ml)
   minimumPembelianStockist: true,
   jadwalPencairanKomisi: true,
   fotoKemasanBotol: true,

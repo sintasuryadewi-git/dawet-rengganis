@@ -198,6 +198,50 @@ export const DEFAULT_PASAR_RENGGANIS_MEDIA: PasarRengganisMedia = {
   variantTaroUrl: 'https://images.unsplash.com/photo-1587314168485-3236d6710814?w=800&q=80',
 };
 
+/**
+ * Foto landing page kemitraan (/kemitraan).
+ * Default sengaja kosong: selama foto belum diunggah, halaman memakai
+ * placeholder jujur, bukan foto stok yang tidak mewakili produk.
+ */
+export interface KemitraanMedia {
+  heroLandscapeUrl: string;   // banner lanskap hero
+  botol150Url: string;        // foto kemasan botol 150 ml
+  botol250Url: string;        // foto kemasan botol 250 ml
+  prosesUrl: string;          // foto proses / dapur produksi
+  komunitasUrl: string;       // foto mitra / pendampingan
+  teksturUrl: string;         // close-up tekstur (cendol, gula aren)
+}
+
+export const KEMITRAAN_MEDIA_KEYS: (keyof KemitraanMedia)[] = [
+  'heroLandscapeUrl',
+  'botol150Url',
+  'botol250Url',
+  'prosesUrl',
+  'komunitasUrl',
+  'teksturUrl',
+];
+
+export const DEFAULT_KEMITRAAN_MEDIA: KemitraanMedia = {
+  heroLandscapeUrl: '',
+  botol150Url: '',
+  botol250Url: '',
+  prosesUrl: '',
+  komunitasUrl: '',
+  teksturUrl: '',
+};
+
+/** Ambil hanya kunci yang dikenal dan tidak kosong, sisanya pakai default. */
+export function mergeKemitraanMedia(remote: unknown): KemitraanMedia {
+  const out: KemitraanMedia = { ...DEFAULT_KEMITRAAN_MEDIA };
+  if (!remote || typeof remote !== 'object') return out;
+  const src = remote as Record<string, unknown>;
+  for (const k of KEMITRAAN_MEDIA_KEYS) {
+    const v = src[k];
+    if (typeof v === 'string' && v.trim() !== '') out[k] = v.trim();
+  }
+  return out;
+}
+
 const DEFAULT_DELIVERY_CONFIG: DeliveryConfig = {
   storeLat: -7.2905,
   storeLng: 112.7565,
@@ -1472,7 +1516,106 @@ export const db = {
 
     return updatedMedia;
   },
-  
+
+  getKemitraanMedia(): KemitraanMedia {
+    const cached = getStorage<KemitraanMedia>('rengganis_kemitraan_media', DEFAULT_KEMITRAAN_MEDIA);
+
+    if (hasSupabase()) {
+      supabase
+        .from('store_settings')
+        .select('kemitraan_media')
+        .eq('id', 1)
+        .single()
+        .then(
+          ({ data, error }) => {
+            if (!error && data && data.kemitraan_media) {
+              const raw = typeof data.kemitraan_media === 'string'
+                ? JSON.parse(data.kemitraan_media)
+                : data.kemitraan_media;
+              const merged = mergeKemitraanMedia(raw);
+              if (JSON.stringify(merged) !== JSON.stringify(cached)) {
+                setStorage('rengganis_kemitraan_media', merged);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('rengganis_kemitraan_media_updated'));
+                }
+              }
+            }
+          },
+          (err: any) => console.error('[Supabase Kemitraan Media Sync Error]', err)
+        );
+    }
+
+    return cached;
+  },
+
+  async fetchKemitraanMedia(): Promise<KemitraanMedia> {
+    if (hasSupabase()) {
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('kemitraan_media')
+          .eq('id', 1)
+          .single();
+
+        if (!error && data && data.kemitraan_media) {
+          const raw = typeof data.kemitraan_media === 'string'
+            ? JSON.parse(data.kemitraan_media)
+            : data.kemitraan_media;
+          const merged = mergeKemitraanMedia(raw);
+          setStorage('rengganis_kemitraan_media', merged);
+          return merged;
+        }
+      } catch (err) {
+        console.error('[Supabase fetchKemitraanMedia Error]', err);
+      }
+    }
+    return this.getKemitraanMedia();
+  },
+
+  async saveKemitraanMedia(media: KemitraanMedia): Promise<KemitraanMedia> {
+    setStorage('rengganis_kemitraan_media', media);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('rengganis_kemitraan_media_updated'));
+    }
+
+    const updatedMedia: KemitraanMedia = { ...media };
+
+    if (hasSupabase()) {
+      for (const k of KEMITRAAN_MEDIA_KEYS) {
+        const val = media[k];
+        if (val && val.startsWith('data:')) {
+          try {
+            updatedMedia[k] = await uploadToSupabaseStorage(val, `kemitraan/${k}`);
+          } catch (uploadErr) {
+            console.error(`[Supabase Storage] Gagal mengunggah ${k}:`, uploadErr);
+          }
+        }
+      }
+
+      setStorage('rengganis_kemitraan_media', updatedMedia);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('rengganis_kemitraan_media_updated'));
+      }
+
+      try {
+        const { error } = await supabase
+          .from('store_settings')
+          .update({ kemitraan_media: updatedMedia })
+          .eq('id', 1);
+
+        if (error) {
+          console.error('[Supabase Save Kemitraan Media Error]', error);
+          throw error;
+        }
+      } catch (dbErr) {
+        console.error('[Supabase Save Kemitraan Media Exception]', dbErr);
+        throw dbErr;
+      }
+    }
+
+    return updatedMedia;
+  },
+
   async getPromoBanners(): Promise<PromoBanner[]> {
     if (hasSupabase()) {
       try {

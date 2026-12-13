@@ -8,7 +8,7 @@ const ITEMS = [
   { t: 'Pendampingan admin', d: 'Admin membantu konfirmasi ketersediaan, pemrosesan pesanan, dan pengiriman.' },
 ];
 
-export default function SupportSection() {
+export default function SupportSection({ foto }: { foto?: string | null }) {
   return (
     <section className="py-16 sm:py-24" style={{ background: C.cream }}>
       <div className="max-w-5xl mx-auto px-6">
@@ -18,6 +18,15 @@ export default function SupportSection() {
         <p className="text-[15px] leading-relaxed max-w-xl mb-10" style={{ color: C.muted }}>
           Selain dashboard, kamu juga dibekali bahan praktis untuk berjualan sehari-hari.
         </p>
+
+        {foto && (
+          <figure className="mb-10 rounded-[1.75rem] overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={foto} alt="Pendampingan mitra Dawet Rengganis"
+              width={1600} height={1200} loading="lazy"
+              className="w-full aspect-[4/3] sm:aspect-[16/7] object-cover" />
+          </figure>
+        )}
 
         <div className="grid sm:grid-cols-2 gap-x-10 gap-y-8">
           {ITEMS.map((it, i) => (
