@@ -53,14 +53,18 @@ export async function POST(request: Request) {
   }
 
   const supabaseAdmin = getSupabaseAdmin();
-  const { error } = await supabaseAdmin.from('mitra_dropship').insert({
-    nama,
-    no_hp: noHp,
-    kota: kota || null,
-    pengalaman: pengalaman || null,
-    sumber: 'landing-kemitraan',
-  });
-  if (error) {
+  const { data: inserted, error } = await supabaseAdmin
+    .from('mitra_dropship')
+    .insert({
+      nama,
+      no_hp: noHp,
+      kota: kota || null,
+      pengalaman: pengalaman || null,
+      sumber: 'landing-kemitraan',
+    })
+    .select('id')
+    .single();
+  if (error || !inserted) {
     return NextResponse.json({ success: false, error: 'Gagal menyimpan pendaftaran.' }, { status: 500 });
   }
 
@@ -75,11 +79,12 @@ export async function POST(request: Request) {
       `📍 <b>Kota:</b> ${kota ? esc(kota) : '-'}\n` +
       `📝 <b>Pengalaman:</b> ${pengalaman ? esc(pengalaman) : '-'}\n` +
       `🕒 ${waktu}\n\n` +
+      `Status: <b>baru mendaftar</b> — menunggu aktivasi (Rp80.000).\n\n` +
       `➡️ <a href="https://wa.me/${wa}">Follow up via WhatsApp</a>`;
     await sendTelegramNotification(pesan);
   } catch {
     // abaikan: lead sudah tersimpan
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, id: inserted.id });
 }
