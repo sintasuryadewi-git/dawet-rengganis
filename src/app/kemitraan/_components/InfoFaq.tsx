@@ -36,10 +36,10 @@ export default function InfoFaq() {
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px mb-12 rounded-[1.5rem] overflow-hidden" style={{ background: `${C.taupe}44` }}>
           {panel.map((p) => (
             <div key={p.k} className="p-5 sm:p-6" style={{ background: C.ivory }}>
-              <dt className="text-[11px] uppercase tracking-wider mb-2" style={{ color: C.taupe }}>{p.k}</dt>
+              <dt className="text-[11px] uppercase tracking-wider mb-2" style={{ color: C.green }}>{p.k}</dt>
               <dd>
                 <span className="font-serif block leading-tight" style={{ color: C.forest, fontSize: 'clamp(1.1rem,2vw,1.5rem)' }}>{p.v}</span>
-                <span className="block text-[12px] mt-1.5" style={{ color: C.taupe }}>{p.n}</span>
+                <span className="block text-[12.5px] mt-1.5 leading-relaxed" style={{ color: C.muted }}>{p.n}</span>
               </dd>
             </div>
           ))}

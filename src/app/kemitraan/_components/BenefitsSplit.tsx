@@ -14,11 +14,12 @@ const items = [
 
 export default function BenefitsSplit({ image }: { image: string }) {
   return (
-    <section style={{ background: C.cream }}>
+    <section style={{ background: C.ivory }}>
       <div className="grid lg:grid-cols-2">
-        <div className="relative min-h-[320px] lg:min-h-[640px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt="Penyajian Dawet Rengganis" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+        <div className="flex justify-center lg:justify-end px-6 lg:px-0 py-12 lg:py-20">
+          {/* Foto asli 480x600 — ditampilkan mendekati ukuran aslinya agar tajam */}
+          <img src={image} alt="Penyajian Dawet Rengganis" width={480} height={600} loading="lazy"
+            className="w-full max-w-[420px] aspect-[4/5] object-cover rounded-[1.75rem]" />
         </div>
 
         <div className="px-6 sm:px-12 lg:px-16 py-14 lg:py-24 flex flex-col justify-center">
@@ -34,7 +35,7 @@ export default function BenefitsSplit({ image }: { image: string }) {
                 <div className="group">
                   <span className="font-serif text-xl block mb-1 transition-colors" style={{ color: C.gold }}>{it.n}</span>
                   <h3 className="font-semibold text-[15px] mb-1 leading-snug" style={{ color: C.forest }}>{it.t}</h3>
-                  <p className="text-[13px]" style={{ color: C.taupe }}>{it.d}</p>
+                  <p className="text-[14px] leading-relaxed" style={{ color: C.muted }}>{it.d}</p>
                   <span className="block mt-3 h-px w-10 transition-all duration-300 group-hover:w-20" style={{ background: `${C.gold}99` }} />
                 </div>
               </Reveal>

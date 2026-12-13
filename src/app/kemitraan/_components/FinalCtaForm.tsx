@@ -5,13 +5,12 @@ import KemitraanForm from '../KemitraanForm';
  * SECTION 07 — Final CTA sekaligus titik konversi.
  * Form pendaftaran diletakkan di sini agar pengunjung tidak perlu mencari lagi.
  */
-export default function FinalCtaForm({ image }: { image: string }) {
+export default function FinalCtaForm() {
   return (
     <section id="daftar" className="relative scroll-mt-2 overflow-hidden" style={{ background: C.forest }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image} alt="" aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover opacity-25" loading="lazy" />
-      <div className="absolute inset-0" style={{ background: `linear-gradient(170deg, ${C.forest}E6, ${C.forest}FA)` }} aria-hidden="true" />
+      {/* Foto asli hanya 480px; membentangnya bikin buram. Pakai tekstur halus saja. */}
+      <span className="absolute inset-0 opacity-[0.07]" aria-hidden="true"
+        style={{ backgroundImage: `radial-gradient(circle at 20% 30%, ${C.ivory} 1px, transparent 1px)`, backgroundSize: '30px 30px' }} />
 
       <div className="relative max-w-5xl mx-auto px-6 py-16 sm:py-24 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
         <div>

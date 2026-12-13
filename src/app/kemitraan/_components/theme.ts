@@ -6,7 +6,9 @@ export const C = {
   cream: '#FFFDF7',   // Soft Cream — background card
   gold: '#C5A66B',    // Muted Gold — aksen kecil
   brown: '#382E25',   // Earthy Brown — tipografi
-  taupe: '#B5A58F',   // Warm Taupe — elemen sekunder
+  taupe: '#B5A58F',   // Warm Taupe — HANYA garis/elemen, bukan teks
+  muted: '#6F6354',   // teks sekunder (kontras cukup di latar terang)
+  sand:  '#EFE6D5',   // bidang hangat lembut
 } as const;
 
 export const WA_NUMBER = '6285231954540';
