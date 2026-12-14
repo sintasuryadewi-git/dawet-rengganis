@@ -32,6 +32,8 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
   const [topup, setTopup] = useState<Topup[]>([]);
   const [pesanan, setPesanan] = useState<PesananAdmin[]>([]);
   const [statusKlaim, setStatusKlaim] = useState('semua');
+  const [cari, setCari] = useState('');
+  const [urut, setUrut] = useState<'default' | 'terbaru' | 'terlama' | 'nilai'>('default');
   const [klaim, setKlaim] = useState<Klaim[]>([]);
   const [muat, setMuat] = useState(true);
   const [sibuk, setSibuk] = useState<string | null>(null);
@@ -164,6 +166,36 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
     } finally { setSibuk(null); }
   }
 
+  /** Satu kotak pencarian dan satu urutan dipakai bersama ketiga tab. */
+  const cocok = (...bagian: Array<string | null | undefined>) => {
+    const q = cari.trim().toLowerCase();
+    if (!q) return true;
+    return bagian.filter(Boolean).join(' ').toLowerCase().includes(q);
+  };
+
+  const topupTampil = (() => {
+    const l = topup.filter((t) => cocok(t.mitraNama, t.mitraKode, t.metode, String(t.nominal)));
+    if (urut === 'terbaru') return [...l].sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada));
+    if (urut === 'terlama') return [...l].sort((a, b) => a.dibuatPada.localeCompare(b.dibuatPada));
+    if (urut === 'nilai') return [...l].sort((a, b) => b.nominal - a.nominal);
+    return l;   // bawaan: antrean terlama lebih dulu, sesuai janji 60 menit
+  })();
+
+  const pesananTampil = (() => {
+    const l = pesanan.filter((x) => cocok(x.kode, x.mitraNama, x.mitraKota, x.kurir));
+    if (urut === 'terlama') return [...l].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+    if (urut === 'nilai') return [...l].sort((a, b) => b.subtotal - a.subtotal);
+    return [...l].sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  })();
+
+  const klaimTampil = (() => {
+    const l = klaim.filter((k) => cocok(k.pesananKode, k.mitraNama, k.deskripsi));
+    if (urut === 'terbaru') return [...l].sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada));
+    if (urut === 'terlama') return [...l].sort((a, b) => a.dibuatPada.localeCompare(b.dibuatPada));
+    if (urut === 'nilai') return [...l].sort((a, b) => b.pesananSubtotal - a.pesananSubtotal);
+    return l;   // bawaan: yang menunggu keputusan di atas
+  })();
+
   const antreTopup = topup.filter((t) => t.status === 'menunggu').length;
   const antrePesanan = pesanan.filter((p) => p.status === 'menunggu_konfirmasi' || p.status === 'diproses').length;
   const antreKlaim = klaim.filter((k) => k.status === 'menunggu').length;
@@ -202,6 +234,19 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
           </button>
         </div>
 
+        <div className="flex flex-wrap gap-2 mb-4">
+          <input value={cari} onChange={(e) => setCari(e.target.value)}
+            placeholder="Cari kode pesanan, nama mitra, kurir" aria-label="Cari"
+            className="flex-1 min-w-[200px] rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+          <select value={urut} onChange={(e) => setUrut(e.target.value as typeof urut)}
+            aria-label="Urutkan" className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+            <option value="default">Urut: Bawaan</option>
+            <option value="terbaru">Urut: Terbaru</option>
+            <option value="terlama">Urut: Terlama</option>
+            <option value="nilai">Urut: Nilai terbesar</option>
+          </select>
+        </div>
+
         {muat && <p className="text-sm text-gray-500 py-6">Memuat…</p>}
 
         {/* ---------------- TOP-UP ---------------- */}
@@ -215,13 +260,13 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
               <option value="semua">Status: Semua</option>
             </select>
 
-            {topup.length === 0 ? (
+            {topupTampil.length === 0 ? (
               <p className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
-                Tidak ada pengajuan pada saringan ini.
+                {cari ? `Tidak ada pengajuan yang cocok dengan "${cari}".` : 'Tidak ada pengajuan pada saringan ini.'}
               </p>
             ) : (
               <div className="space-y-3">
-                {topup.map((t) => {
+                {topupTampil.map((t) => {
                   const sisa = sisaMenit(t.dibuatPada);
                   const telat = sisa < 0;
                   return (
@@ -295,13 +340,13 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
               ))}
             </select>
 
-            {pesanan.length === 0 ? (
+            {pesananTampil.length === 0 ? (
               <p className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
-                Tidak ada pesanan pada saringan ini.
+                {cari ? `Tidak ada pesanan yang cocok dengan "${cari}".` : 'Tidak ada pesanan pada saringan ini.'}
               </p>
             ) : (
               <div className="space-y-3">
-                {pesanan.map((p) => (
+                {pesananTampil.map((p) => (
                   <div key={p.id} className="rounded-2xl bg-white border border-gray-200 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -369,13 +414,13 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
               <option value="ditolak">Status: Ditolak</option>
             </select>
 
-            {klaim.length === 0 ? (
+            {klaimTampil.length === 0 ? (
               <p className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
-                Belum ada klaim barang rusak pada saringan ini.
+                {cari ? `Tidak ada klaim yang cocok dengan "${cari}".` : 'Belum ada klaim barang rusak pada saringan ini.'}
               </p>
             ) : (
               <div className="space-y-3">
-                {klaim.map((k) => (
+                {klaimTampil.map((k) => (
                   <div key={k.id} className="rounded-2xl bg-white border border-gray-200 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">

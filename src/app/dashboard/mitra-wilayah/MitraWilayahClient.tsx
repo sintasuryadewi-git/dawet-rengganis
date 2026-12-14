@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '@/components/AdminLayout';
 import type { RingkasMitra } from '@/lib/mitra-roster';
+import type { Pesanan } from '@/lib/mitra-order';
+import type { Klaim } from '@/lib/mitra-klaim';
+import { STATUS_PESANAN, LABEL_KLAIM } from '@/lib/mitra-bisnis';
 import { WILAYAH, urutWilayah } from '@/lib/mitra-wilayah';
 import { BULAN_NONAKTIF, rp, tanggalID } from '@/lib/mitra-bisnis';
 
@@ -31,6 +34,9 @@ export default function MitraWilayahClient({ peran }: { peran: string }) {
   const [muat, setMuat] = useState(true);
   const [sibuk, setSibuk] = useState<string | null>(null);
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null);
+  const [riwayatFor, setRiwayatFor] = useState<RingkasMitra | null>(null);
+  const [riwayat, setRiwayat] = useState<{ pesanan: Pesanan[]; klaim: Klaim[] } | null>(null);
+  const [muatRiwayat, setMuatRiwayat] = useState(false);
 
   const ambil = useCallback(async () => {
     setMuat(true);
@@ -126,6 +132,18 @@ export default function MitraWilayahClient({ peran }: { peran: string }) {
 
   async function ubahWilayah(m: RingkasMitra, wilayah: string) {
     await kirim({ aksi: 'wilayah', mitraId: m.id, wilayah }, m.id);
+  }
+
+  async function bukaRiwayat(m: RingkasMitra) {
+    setRiwayatFor(m); setRiwayat(null); setMuatRiwayat(true);
+    try {
+      const json = await fetch(`/api/mitra/admin/riwayat?mitraId=${encodeURIComponent(m.id)}`)
+        .then((r) => r.json());
+      if (json.success) setRiwayat({ pesanan: json.pesanan, klaim: json.klaim });
+      else setPesan({ tipe: 'err', teks: json.error || 'Gagal memuat riwayat.' });
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server.' });
+    } finally { setMuatRiwayat(false); }
   }
 
   async function beriCashback(m: RingkasMitra) {
@@ -290,6 +308,10 @@ export default function MitraWilayahClient({ peran }: { peran: string }) {
                   )}
 
                   <div className="flex flex-wrap items-center gap-2 mt-3">
+                    <button onClick={() => bukaRiwayat(m)}
+                      className={`${tombol} bg-white border border-gray-200 text-gray-700`}>
+                      Riwayat Pesanan{m.jumlahPesanan ? ` (${m.jumlahPesanan})` : ''}
+                    </button>
                     <a href={waLink(m.noHp, `Halo ${m.nama}, ini admin Dawet Rengganis.`)}
                       target="_blank" rel="noopener noreferrer"
                       className={`${tombol} bg-white border border-gray-200 text-gray-700`}>Chat WhatsApp</a>
@@ -328,6 +350,77 @@ export default function MitraWilayahClient({ peran }: { peran: string }) {
             <b>Catatan peran.</b> Daftar follow-up dan koreksi wilayah terbuka untuk {peran};
             pemberian cashback menambah saldo mitra, jadi hanya owner.
           </p>
+        )}
+
+        {/* ---------------- RIWAYAT PESANAN SATU MITRA ---------------- */}
+        {riwayatFor && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45"
+            role="dialog" aria-modal="true" aria-label={`Riwayat pesanan ${riwayatFor.nama}`}>
+            <div className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white p-5">
+              <div className="flex items-start justify-between gap-3 mb-1">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-serif font-black text-[#04342C]">{riwayatFor.nama}</h3>
+                  <p className="text-xs text-gray-600">
+                    {riwayatFor.wilayah} · {riwayatFor.noHp} · saldo {rp(riwayatFor.saldo)}
+                  </p>
+                </div>
+                <button onClick={() => setRiwayatFor(null)} aria-label="Tutup"
+                  className="shrink-0 rounded-full w-8 h-8 text-lg leading-none bg-gray-100 text-gray-600">×</button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 my-4">
+                {[
+                  ['Pesanan', String(riwayatFor.jumlahPesanan)],
+                  ['Botol', riwayatFor.totalBotol.toLocaleString('id-ID')],
+                  ['Total belanja', rp(riwayatFor.totalBelanja)],
+                ].map(([l, v]) => (
+                  <div key={l} className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">{l}</p>
+                    <p className="text-sm font-bold text-[#04342C]">{v}</p>
+                  </div>
+                ))}
+              </div>
+
+              {muatRiwayat && <p className="text-sm text-gray-500 py-4">Memuat riwayat…</p>}
+
+              {!muatRiwayat && riwayat && riwayat.pesanan.length === 0 && (
+                <p className="rounded-xl bg-gray-50 border border-gray-200 px-4 py-6 text-center text-sm text-gray-500">
+                  Mitra ini belum pernah memesan.
+                </p>
+              )}
+
+              {!muatRiwayat && riwayat && riwayat.pesanan.map((o) => {
+                const kl = riwayat.klaim.filter((k) => k.pesananId === o.id);
+                return (
+                  <div key={o.id} className="rounded-xl border border-gray-200 px-3.5 py-3 mb-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#04342C]">#{o.kode} · {rp(o.subtotal)}</p>
+                        <p className="text-xs text-gray-500">
+                          {tanggalID(o.tanggal)} · {o.totalBotol} botol
+                          {o.tglDiterima ? ` · diterima ${tanggalID(o.tglDiterima)}` : ''}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-bold text-gray-700">
+                        {STATUS_PESANAN[o.status]?.label ?? o.status}
+                      </span>
+                    </div>
+                    {o.items.length > 0 && (
+                      <p className="mt-1.5 text-xs text-gray-600">
+                        {o.items.map((i) => `${i.nama} ${i.ukuran} ml × ${i.qty}`).join(' · ')}
+                      </p>
+                    )}
+                    {kl.map((k) => (
+                      <p key={k.id} className="mt-1.5 text-xs text-amber-800">
+                        Klaim {k.jumlahBotol} botol · {LABEL_KLAIM[k.status]}
+                        {k.status === 'disetujui' ? ` · ganti rugi ${rp(k.nominalGanti)}` : ''}
+                      </p>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
     </AdminLayout>
