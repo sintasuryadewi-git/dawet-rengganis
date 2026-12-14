@@ -4,6 +4,8 @@ import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
 import { getKatalog, getPesanan, getSaldo } from '@/lib/mitra-order';
 import { getTopupMitra } from '@/lib/mitra-topup';
 import { getKlaimMitra } from '@/lib/mitra-klaim';
+import { getKoreksi, getPenjualan, getStok } from '@/lib/mitra-pos';
+import MitraPos from './MitraPos';
 import MitraDashboard from './MitraDashboard';
 import MitraShell from './MitraShell';
 
@@ -51,14 +53,18 @@ export default async function MitraPage() {
     );
   }
 
-  const [katalog, saldoData, pesanan, topup, klaim, hargaRata] = await Promise.all([
-    getKatalog(),
-    getSaldo(mitra.mitraId),
-    getPesanan(mitra.mitraId),
-    getTopupMitra(mitra.mitraId),
-    getKlaimMitra(mitra.mitraId),
-    getHargaRataRata(),
-  ]);
+  const [katalog, saldoData, pesanan, topup, klaim, stok, penjualan, koreksi, hargaRata] =
+    await Promise.all([
+      getKatalog(),
+      getSaldo(mitra.mitraId),
+      getPesanan(mitra.mitraId),
+      getTopupMitra(mitra.mitraId),
+      getKlaimMitra(mitra.mitraId),
+      getStok(mitra.mitraId),
+      getPenjualan(mitra.mitraId),
+      getKoreksi(mitra.mitraId),
+      getHargaRataRata(),
+    ]);
 
   let target = { target_omset: 5_000_000, harga_per_botol: 0, botol_terjual: 0 };
   if (isAdminConfigured()) {
@@ -91,6 +97,10 @@ export default async function MitraPage() {
       pesanan={pesanan}
       topup={topup}
       klaim={klaim}
+      kasirTab={
+        <MitraPos nama={mitra.nama} noHp={mitra.noHp} kota={mitra.kota}
+          stok={stok} penjualan={penjualan} koreksi={koreksi} />
+      }
       targetTab={
         <MitraDashboard
           nama={mitra.nama}
