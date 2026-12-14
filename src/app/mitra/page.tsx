@@ -6,6 +6,9 @@ import { getTopupMitra } from '@/lib/mitra-topup';
 import { getKlaimMitra } from '@/lib/mitra-klaim';
 import { getKoreksi, getPenjualan, getStok } from '@/lib/mitra-pos';
 import MitraPos from './MitraPos';
+import { getKonten } from '@/lib/mitra-konten';
+import { getEventMitra } from '@/lib/mitra-event';
+import MitraMateri from './MitraMateri';
 import MitraDashboard from './MitraDashboard';
 import MitraShell from './MitraShell';
 
@@ -66,6 +69,11 @@ export default async function MitraPage() {
       getHargaRataRata(),
     ]);
 
+  const [konten, event] = await Promise.all([
+    getKonten(mitra.mitraId),
+    getEventMitra(mitra.mitraId),
+  ]);
+
   let target = { target_omset: 5_000_000, harga_per_botol: 0, botol_terjual: 0 };
   if (isAdminConfigured()) {
     const { data } = await getSupabaseAdmin()
@@ -100,6 +108,10 @@ export default async function MitraPage() {
       kasirTab={
         <MitraPos nama={mitra.nama} noHp={mitra.noHp} kota={mitra.kota}
           stok={stok} penjualan={penjualan} koreksi={koreksi} />
+      }
+      materiTab={
+        <MitraMateri nama={mitra.nama} noHp={mitra.noHp} kota={mitra.kota}
+          konten={konten} event={event} />
       }
       targetTab={
         <MitraDashboard

@@ -20,13 +20,13 @@ const C = {
   sand: '#EFE6D5', ok: '#4a7329', warn: '#A85716',
 };
 
-type Tab = 'beranda' | 'katalog' | 'keranjang' | 'pesanan' | 'saldo' | 'kasir' | 'target';
+type Tab = 'beranda' | 'katalog' | 'keranjang' | 'pesanan' | 'saldo' | 'kasir' | 'materi' | 'target';
 
 type Props = {
   nama: string; kota: string | null; noHp: string; waAdmin: string;
   saldo: number; tertahan: number; mutasi: Mutasi[];
   katalog: Produk[]; pesanan: Pesanan[]; topup: Topup[]; klaim: Klaim[];
-  kasirTab: ReactNode; targetTab: ReactNode;
+  kasirTab: ReactNode; materiTab: ReactNode; targetTab: ReactNode;
 };
 
 const METODE_TOPUP = ['Transfer BCA', 'Transfer Mandiri', 'Transfer BRI', 'QRIS', 'Tunai / setor langsung'];
@@ -41,7 +41,7 @@ const badgeStyle: Record<string, { bg: string; fg: string }> = {
 
 export default function MitraShell({
   nama, kota, noHp, waAdmin, saldo, tertahan, mutasi, katalog, pesanan, topup, klaim,
-  kasirTab, targetTab,
+  kasirTab, materiTab, targetTab,
 }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('beranda');
@@ -263,6 +263,7 @@ export default function MitraShell({
     { id: 'pesanan', label: 'Pesanan', dot: perluAksi.length || undefined },
     { id: 'saldo', label: 'Saldo' },
     { id: 'kasir', label: 'Kasir' },
+    { id: 'materi', label: 'Materi' },
     { id: 'target', label: 'Target' },
   ];
 
@@ -801,6 +802,9 @@ export default function MitraShell({
 
         {/* ---------------- KASIR (MINI POS) ---------------- */}
         {tab === 'kasir' && kasirTab}
+
+        {/* ---------------- MATERI & ALAT JUALAN ---------------- */}
+        {tab === 'materi' && materiTab}
 
         {/* ---------------- TARGET ---------------- */}
         {tab === 'target' && targetTab}
