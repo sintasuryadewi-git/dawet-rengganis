@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import type { BarisStok, Penjualan, Koreksi } from '@/lib/mitra-pos';
 import { hitungLaba } from '@/lib/mitra-pos';
 import { generateNotaMitra } from '@/lib/generateNotaMitra';
-import { rp, tanggalID, hariIniWIB } from '@/lib/mitra-bisnis';
+import {
+  rp, tanggalID, hariIniWIB,
+  MASA_SIMPAN_IDEAL_HARI, MASA_SIMPAN_MAKS_HARI,
+} from '@/lib/mitra-bisnis';
 
 const C = {
   forest: '#173F32', green: '#496B4E', ivory: '#F7F3E9', cream: '#FFFDF7',
@@ -57,6 +60,11 @@ export default function MitraPos({ nama, noHp, kota, stok, penjualan, koreksi }:
 
   const sisaTotal = stok.reduce((a, s) => a + Math.max(s.sisa, 0), 0);
   const modalDiam = stok.reduce((a, s) => a + s.nilaiModal, 0);
+  const totalLewat = stok.reduce((a, s) => a + s.lewat, 0);
+  const totalSegera = stok.reduce((a, s) => a + s.segera, 0);
+  // Botol yang sudah lewat masa simpan tetap terhitung modal, padahal
+  // uangnya sudah tidak bisa kembali. Dipisahkan supaya angkanya jujur.
+  const modalHangus = stok.reduce((a, s) => a + s.lewat * s.hargaMitra, 0);
 
   const keranjang = stok
     .filter((s) => (jumlah[s.nama + s.ukuran] || 0) > 0)
@@ -160,7 +168,7 @@ export default function MitraPos({ nama, noHp, kota, stok, penjualan, koreksi }:
           {[
             [rp(labaBulan.omzet), 'Omzet'],
             [String(labaBulan.botol), 'Botol terjual'],
-            [String(sisaTotal), 'Sisa stok'],
+            [String(sisaTotal), totalLewat > 0 ? `Sisa stok · ${totalLewat} lewat` : 'Sisa stok'],
           ].map(([b, s]) => (
             <div key={s} className="rounded-xl px-2.5 py-2" style={{ background: 'rgba(255,255,255,.08)' }}>
               <p className="text-[13px] font-bold" style={{ color: C.ivory }}>{b}</p>
@@ -188,6 +196,12 @@ export default function MitraPos({ nama, noHp, kota, stok, penjualan, koreksi }:
               <b>Modal yang sedang diam: {rp(modalDiam)}</b> — nilai {sisaTotal} botol sisa
               dihitung dengan harga mitra yang kamu bayar.
             </p>
+            {modalHangus > 0 && (
+              <p className="text-[12.5px] mt-1.5" style={{ color: C.merah }}>
+                Dari jumlah itu, <b>{rp(modalHangus)}</b> ada di botol yang sudah lewat masa
+                simpan — uangnya sudah tidak bisa kembali lewat penjualan.
+              </p>
+            )}
           </div>
 
           {stok.length === 0 && (
@@ -221,7 +235,27 @@ export default function MitraPos({ nama, noHp, kota, stok, penjualan, koreksi }:
                     <p className="text-[10px]" style={{ color: C.muted }}>botol</p>
                   </div>
                 </div>
-                {menipis && (
+                {s.lewat > 0 && (
+                  <p className="text-[11.5px] mt-2 rounded-xl px-3 py-2"
+                    style={{ background: '#FBE9E3', color: C.merah }}>
+                    <b>{s.lewat} botol sudah lewat {MASA_SIMPAN_MAKS_HARI} hari</b> sejak
+                    diterima — sebaiknya tidak dijual lagi. Catat sebagai koreksi &ldquo;lewat
+                    masa simpan&rdquo; supaya stok dan labamu tetap jujur.
+                  </p>
+                )}
+                {s.segera > 0 && (
+                  <p className="text-[11.5px] mt-2 rounded-xl px-3 py-2"
+                    style={{ background: 'rgba(197,166,107,.18)', color: '#7A5B1E' }}>
+                    <b>{s.segera} botol sudah {MASA_SIMPAN_IDEAL_HARI} hari atau lebih</b> —
+                    habiskan duluan sebelum yang baru.
+                  </p>
+                )}
+                {s.batch.length > 1 && (
+                  <p className="text-[11px] mt-2" style={{ color: C.muted }}>
+                    {s.batch.map((b) => `${b.qty} botol umur ${b.umur} hari`).join(' \u00b7 ')}
+                  </p>
+                )}
+                {menipis && s.lewat === 0 && (
                   <p className="text-[11.5px] mt-2" style={{ color: C.warn }}>
                     Tinggal {s.sisa} botol — saatnya pesan lagi sebelum kehabisan.
                   </p>
@@ -241,12 +275,18 @@ export default function MitraPos({ nama, noHp, kota, stok, penjualan, koreksi }:
             );
           })}
 
-          <div className="rounded-2xl px-4 py-3 mt-3" style={{ background: '#FBE9E3', border: `1px solid ${C.warn}55` }}>
-            <p className="text-[12px]" style={{ color: '#8A3F10' }}>
-              <b>Masa simpan botol — perlu dipastikan.</b> Kalau dawet botol punya batas hari
-              tertentu, stok ini perlu peringatan kedaluwarsa, bukan hanya peringatan menipis.
-              Begitu kamu tentukan berapa harinya, peringatannya bisa dipasang.
+          <div className="rounded-2xl px-4 py-3 mt-3" style={{ background: C.sand }}>
+            <p className="text-[12px]" style={{ color: C.brown }}>
+              <b>Masa simpan {MASA_SIMPAN_IDEAL_HARI}&ndash;{MASA_SIMPAN_MAKS_HARI} hari</b> sejak
+              barang diterima. Botol yang datang duluan dianggap terjual duluan, jadi umur yang
+              tampil di tiap kumpulan adalah umur botol yang benar-benar masih di tanganmu.
             </p>
+            {(totalSegera > 0 || totalLewat > 0) && (
+              <p className="text-[12px] mt-2" style={{ color: C.brown }}>
+                Sekarang: {totalSegera > 0 ? `${totalSegera} botol perlu segera habis` : 'tidak ada yang mendesak'}
+                {totalLewat > 0 ? `, dan ${totalLewat} botol sudah lewat batas` : ''}.
+              </p>
+            )}
           </div>
 
           {koreksi.length > 0 && (
@@ -513,7 +553,7 @@ export default function MitraPos({ nama, noHp, kota, stok, penjualan, koreksi }:
             <select id="korTipe" value={korTipe} onChange={(e) => setKorTipe(e.target.value)}
               className={`${inputCls} mb-3`} style={inputStyle}>
               <option value="rusak">Botol pecah atau bocor</option>
-              <option value="kedaluwarsa">Lewat masa simpan</option>
+              <option value="kedaluwarsa">Lewat masa simpan ({MASA_SIMPAN_MAKS_HARI} hari)</option>
               <option value="hilang">Hilang</option>
               <option value="opname">Hitung ulang — jumlah fisik berbeda</option>
               <option value="lainnya">Lainnya</option>

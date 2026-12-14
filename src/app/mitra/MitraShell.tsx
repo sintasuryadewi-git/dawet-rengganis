@@ -55,6 +55,7 @@ export default function MitraShell({
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null);
   const [klFor, setKlFor] = useState<Pesanan | null>(null);
   const [klBotol, setKlBotol] = useState(1);
+  const [klProduk, setKlProduk] = useState('');
   const [klDeskripsi, setKlDeskripsi] = useState('');
   const [klBerkas, setKlBerkas] = useState<{ file: File; waktu: string | null; tipe: 'video' | 'foto' } | null>(null);
   const [klErr, setKlErr] = useState('');
@@ -161,6 +162,17 @@ export default function MitraShell({
 
   function bukaKlaim(p: Pesanan) {
     setKlFor(p); setKlBotol(1); setKlDeskripsi(''); setKlBerkas(null); setKlErr('');
+    // Satu baris barang berarti tidak ada yang perlu dipilih.
+    setKlProduk(p.items.length === 1 ? `${p.items[0].nama}|${p.items[0].ukuran}` : '');
+  }
+
+  /** Batas botol yang boleh diklaim: sebanyak yang ada di baris itu. */
+  function maksKlaim(p: Pesanan, pilihan: string): number {
+    if (!pilihan) return p.totalBotol;
+    const [nama, ukuran] = pilihan.split('|');
+    return p.items
+      .filter((i) => i.nama === nama && i.ukuran === ukuran)
+      .reduce((a, i) => a + i.qty, 0);
   }
 
   function pilihBerkasKlaim(file: File) {
@@ -186,11 +198,21 @@ export default function MitraShell({
   async function kirimKlaim() {
     if (!klFor) return;
     setKlErr('');
-    if (!klBerkas) { setKlErr('Bukti video atau foto wajib diunggah.'); return; }
-    if (klDeskripsi.trim().length < 10) { setKlErr('Tuliskan dulu kerusakannya, minimal satu kalimat.'); return; }
-    if (klBotol < 1 || klBotol > klFor.totalBotol) {
-      setKlErr(`Jumlah botol rusak harus antara 1 dan ${klFor.totalBotol}.`); return;
+
+    // Diperiksa menurut urutan isian di layar, dari atas ke bawah. Kalau
+    // bukti diperiksa lebih dulu, orang yang lupa memilih rasa baru tahu
+    // setelah selesai mengunggah video — dua perjalanan untuk satu form.
+    if (klFor.items.length > 1 && !klProduk) {
+      setKlErr('Pilih dulu rasa dan ukuran yang rusak — tanpa itu stokmu tidak bisa menyesuaikan sendiri.');
+      return;
     }
+    const maks = maksKlaim(klFor, klProduk);
+    if (klBotol < 1 || klBotol > maks) {
+      setKlErr(`Jumlah botol rusak harus antara 1 dan ${maks} — sebanyak yang ada di pesanan itu.`);
+      return;
+    }
+    if (klDeskripsi.trim().length < 10) { setKlErr('Tuliskan dulu kerusakannya, minimal satu kalimat.'); return; }
+    if (!klBerkas) { setKlErr('Bukti video atau foto wajib diunggah.'); return; }
 
     setKlProses('kirim');
     try {
@@ -201,6 +223,8 @@ export default function MitraShell({
         body: JSON.stringify({
           pesananId: klFor.id, jumlahBotol: klBotol, deskripsi: klDeskripsi.trim(),
           buktiUrl, buktiTipe: klBerkas.tipe, buktiWaktu: klBerkas.waktu,
+          nama: klProduk ? klProduk.split('|')[0] : null,
+          ukuran: klProduk ? klProduk.split('|')[1] : null,
         }),
       });
       const json = await res.json();
@@ -800,10 +824,32 @@ export default function MitraShell({
               jadi buktinya harus jelas.
             </p>
 
+            {klFor.items.length > 1 && (
+              <>
+                <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="klProduk">
+                  Rasa dan ukuran apa yang rusak?
+                </label>
+                <select id="klProduk" value={klProduk}
+                  onChange={(e) => { setKlProduk(e.target.value); setKlBotol(1); }}
+                  className={`${inputCls} mb-3`} style={inputStyle}>
+                  <option value="">— pilih dari pesanan ini —</option>
+                  {klFor.items.map((i) => (
+                    <option key={`${i.nama}|${i.ukuran}`} value={`${i.nama}|${i.ukuran}`}>
+                      {i.nama} {i.ukuran} ml ({i.qty} botol)
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
             <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="klBotol">
               Berapa botol yang rusak?
+              {klProduk && (
+                <span style={{ color: C.taupe }}> — maksimal {maksKlaim(klFor, klProduk)}</span>
+              )}
             </label>
-            <input id="klBotol" type="number" inputMode="numeric" min={1} max={klFor.totalBotol}
+            <input id="klBotol" type="number" inputMode="numeric" min={1}
+              max={maksKlaim(klFor, klProduk)}
               value={klBotol} onChange={(e) => setKlBotol(Math.max(0, Number(e.target.value) || 0))}
               className={`${inputCls} qty-mitra mb-3`} style={inputStyle} />
 
@@ -845,7 +891,8 @@ export default function MitraShell({
               {klProses === 'kirim' ? 'Mengunggah bukti…' : 'Kirim Klaim'}
             </button>
             <p className="text-[11px] mt-2 text-center" style={{ color: C.muted }}>
-              Keputusan ada di owner. Bila disetujui, ganti ruginya masuk sebagai saldo.
+              Keputusan ada di owner. Bila disetujui, ganti ruginya masuk sebagai saldo dan
+              stok di Kasir berkurang sendiri — kamu tidak perlu mencatatnya lagi.
             </p>
           </div>
         </div>

@@ -131,6 +131,7 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
       const isi = window.prompt(
         `Ganti rugi untuk ${k.jumlahBotol} botol rusak pada ${k.pesananKode}?\n\n` +
         `Pesanan ${rp(k.pesananSubtotal)} untuk ${k.pesananTotalBotol} botol — setara ${rp(perBotol)} per botol.\n` +
+        (k.nama ? `Stok ${k.nama} ${k.ukuran} ml milik mitra otomatis berkurang ${k.jumlahBotol} botol.\n` : '') +
         `Nominal di bawah ini langsung masuk saldo ${k.mitraNama}; ubah bila perlu.`,
         String(usul || ''),
       );
@@ -157,7 +158,8 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
       setPesan({
         tipe: 'ok',
         teks: setuju
-          ? `Klaim ${k.pesananKode} disetujui — ${rp(Number(body.nominal))} masuk ke saldo ${k.mitraNama}.`
+          ? `Klaim ${k.pesananKode} disetujui — ${rp(Number(body.nominal))} masuk ke saldo ${k.mitraNama}.` +
+            (json.stokDisesuaikan ? ' Stoknya ikut berkurang.' : '')
           : `Klaim ${k.pesananKode} ditolak. Alasannya terbaca di dashboard mitra.`,
       });
       await ambil();
@@ -425,7 +427,8 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-bold text-[15px] text-[#04342C]">
-                          {k.jumlahBotol} botol rusak · #{k.pesananKode}
+                          {k.jumlahBotol} botol rusak
+                          {k.nama ? ` · ${k.nama} ${k.ukuran} ml` : ''} · #{k.pesananKode}
                         </p>
                         <p className="text-sm text-gray-600">
                           {k.mitraNama}{k.mitraHp ? ` · ${k.mitraHp}` : ''}
