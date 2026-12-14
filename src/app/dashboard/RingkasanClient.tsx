@@ -1,10 +1,12 @@
 'use client';
 import { AdminLayout } from '@/components/AdminLayout';
 import { useEffect, useState } from 'react';
+import type { BerandaOwner } from '@/lib/dashboard-ringkasan';
+import { rp } from '@/lib/mitra-bisnis';
 import { db, Order, Member, Product } from '@/lib/db';
 import Link from 'next/link';
 
-export default function RingkasanClient() {
+export default function RingkasanClient({ beranda }: { beranda: BerandaOwner }) {
   const [stats, setStats] = useState({
     revenue: 0,
     ordersCount: 0,
@@ -40,6 +42,76 @@ export default function RingkasanClient() {
 
   return (
     <AdminLayout title="Ringkasan Bisnis">
+      {/* ---- PERLU PERHATIANMU ---- */}
+      <section className="mb-10">
+        <h2 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">
+          Perlu perhatianmu
+        </h2>
+        {beranda.perhatian.length === 0 ? (
+          <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm">
+            <p className="text-sm text-gray-600">
+              Tidak ada antrean yang menunggu. Semua top-up terverifikasi, tidak ada klaim
+              menggantung, dan semua pesanan mitra sudah jalan.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {beranda.perhatian.map((p) => (
+              <Link key={p.label} href={p.tautan}
+                className={`block rounded-3xl p-5 border shadow-sm transition-colors ${
+                  p.mendesak
+                    ? 'bg-[#FBE9E3] border-[#E7BCA8] hover:bg-[#F7DFD6]'
+                    : 'bg-white border-gray-150 hover:bg-gray-50'}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className={`text-sm font-bold ${p.mendesak ? 'text-[#8A3F10]' : 'text-gray-500'}`}>
+                    {p.label}
+                  </p>
+                  <span className={`text-2xl font-extrabold ${p.mendesak ? 'text-[#9A3B28]' : 'text-[#04342C]'}`}>
+                    {p.jumlah}
+                  </span>
+                </div>
+                <p className={`text-xs mt-1 ${p.mendesak ? 'text-[#8A3F10]' : 'text-gray-500'}`}>
+                  {p.keterangan}
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* ---- KEMITRAAN BULAN INI ---- */}
+      <section className="mb-10">
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <h2 className="text-sm font-bold text-gray-400 uppercase tracking-wider">
+            Kemitraan &middot; {beranda.labelPeriode}
+          </h2>
+          <Link href="/dashboard/mitra-ringkasan" className="text-xs font-bold text-[#04342C] underline">
+            Rekap lengkap
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            ['Nilai pesanan mitra', rp(beranda.kemitraan.penjualan.nilai),
+              `${beranda.kemitraan.penjualan.pesanan} pesanan`],
+            ['Botol terkirim', beranda.kemitraan.penjualan.botol.toLocaleString('id-ID'),
+              `${beranda.kemitraan.penjualan.mitraBertransaksi} mitra bertransaksi`],
+            ['Saldo beredar', rp(beranda.kemitraan.saldo.saldoBeredar),
+              'Titipan mitra, semua periode'],
+            ['Mitra masih memesan', String(beranda.kemitraan.mitra.aktif),
+              `${beranda.kemitraan.mitra.nonaktif} berhenti memesan`],
+          ].map(([label, nilai, catatan]) => (
+            <div key={label} className="bg-white rounded-3xl p-5 border border-gray-150 shadow-sm">
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label}</p>
+              <h3 className="text-xl font-extrabold text-[#04342C] mt-1.5 leading-tight">{nilai}</h3>
+              <p className="text-xs text-gray-500 mt-1">{catatan}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <h2 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">
+        Penjualan langsung &middot; sepanjang waktu
+      </h2>
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
         <div className="bg-white rounded-3xl p-6.5 border border-gray-150 shadow-sm flex items-center justify-between">

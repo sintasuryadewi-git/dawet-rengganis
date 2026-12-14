@@ -38,8 +38,22 @@ export default function HrLoginPage() {
         return;
       }
       const params = new URLSearchParams(window.location.search);
-      const next = params.get('next') || '/dashboard/payroll';
-      router.push(next);
+      // Sebelum satu login, pintu ini hanya dipakai untuk payroll, jadi
+      // tujuan bawaannya payroll. Sekarang semua orang masuk lewat sini,
+      // dan masing-masing punya halaman pertama yang berbeda — staf
+      // bahkan tidak boleh membuka dashboard sama sekali.
+      const next = params.get('next');
+      if (next) { router.push(next); return; }
+
+      let peran = '';
+      try {
+        const me = await fetch('/api/hr/me').then((r) => r.json());
+        peran = me.success ? String(me.peran ?? '') : '';
+      } catch { /* jatuh ke tujuan paling aman di bawah */ }
+
+      if (peran === 'owner' || peran === 'admin') router.push('/dashboard');
+      else if (peran === 'manager') router.push('/dashboard/mitra-pesanan');
+      else router.push('/portal');
       router.refresh();
     } catch {
       setError('Gagal menghubungi server.');
