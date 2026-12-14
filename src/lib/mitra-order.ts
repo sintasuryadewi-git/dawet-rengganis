@@ -197,3 +197,107 @@ export async function konfirmasiTerima(mitraId: string, pesananId: string, tangg
     .select('id');
   return !error && Array.isArray(data) && data.length > 0;
 }
+
+/* ---------- SISI ADMIN ---------- */
+
+export interface PesananAdmin extends Pesanan {
+  mitraId: string; mitraNama: string; mitraHp: string | null; mitraKota: string | null;
+}
+
+/** Seluruh pesanan mitra untuk dashboard admin. */
+export async function getSemuaPesanan(status?: string): Promise<PesananAdmin[]> {
+  if (!isAdminConfigured()) return [];
+  const supabaseAdmin = getSupabaseAdmin();
+  let q = supabaseAdmin
+    .from('mitra_pesanan')
+    .select('id, kode, created_at, metode, tanggal_terima, alamat, catatan, total_botol, subtotal, status, kurir, tgl_kirim, tgl_diterima, mitra_id, mitra_dropship(nama, no_hp, kota)');
+  if (status && status !== 'semua') q = q.eq('status', status);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(200);
+  if (error || !data || data.length === 0) return [];
+
+  const ids = data.map((p) => p.id as string);
+  const { data: itemRows } = await supabaseAdmin
+    .from('mitra_pesanan_item')
+    .select('pesanan_id, nama, ukuran, qty, harga')
+    .in('pesanan_id', ids);
+
+  const perPesanan = new Map<string, ItemPesanan[]>();
+  (itemRows || []).forEach((i) => {
+    const key = i.pesanan_id as string;
+    const daftar = perPesanan.get(key) || [];
+    daftar.push({ nama: i.nama as string, ukuran: i.ukuran as string, qty: Number(i.qty) || 0, harga: Number(i.harga) || 0 });
+    perPesanan.set(key, daftar);
+  });
+
+  return (data as unknown as Record<string, unknown>[]).map((p) => {
+    const m = (p.mitra_dropship ?? {}) as Record<string, unknown>;
+    return {
+      id: p.id as string,
+      kode: p.kode as string,
+      tanggal: String(p.created_at ?? '').slice(0, 10),
+      metode: (p.metode as string) || 'kirim',
+      tanggalTerima: (p.tanggal_terima as string) || null,
+      alamat: (p.alamat as string) || null,
+      catatan: (p.catatan as string) || null,
+      totalBotol: Number(p.total_botol) || 0,
+      subtotal: Number(p.subtotal) || 0,
+      status: (p.status as StatusPesanan) || 'menunggu_konfirmasi',
+      kurir: (p.kurir as string) || null,
+      tglKirim: (p.tgl_kirim as string) || null,
+      tglDiterima: (p.tgl_diterima as string) || null,
+      items: perPesanan.get(p.id as string) || [],
+      mitraId: p.mitra_id as string,
+      mitraNama: (m.nama as string) ?? '—',
+      mitraHp: (m.no_hp as string) ?? null,
+      mitraKota: (m.kota as string) ?? null,
+    };
+  });
+}
+
+/** Admin mengonfirmasi pesanan: menunggu_konfirmasi -> diproses. */
+export async function konfirmasiPesanan(pesananId: string): Promise<boolean> {
+  if (!isAdminConfigured()) return false;
+  const { data, error } = await getSupabaseAdmin()
+    .from('mitra_pesanan')
+    .update({ status: 'diproses' })
+    .eq('id', pesananId)
+    .eq('status', 'menunggu_konfirmasi')
+    .select('id');
+  return !error && Array.isArray(data) && data.length > 0;
+}
+
+/** Admin menandai pesanan dikirim: diproses -> dikirim. */
+export async function tandaiDikirim(
+  pesananId: string, kurir: string, tglKirim: string | null,
+): Promise<boolean> {
+  if (!isAdminConfigured()) return false;
+  const { data, error } = await getSupabaseAdmin()
+    .from('mitra_pesanan')
+    .update({ status: 'dikirim', kurir, tgl_kirim: tglKirim })
+    .eq('id', pesananId)
+    .eq('status', 'diproses')
+    .select('id');
+  return !error && Array.isArray(data) && data.length > 0;
+}
+
+/**
+ * Pembatalan oleh owner. Memakai fungsi SQL supaya perubahan status dan
+ * pengembalian saldo terjadi dalam satu transaksi — kalau dipisah, pesanan
+ * bisa batal tanpa saldo kembali, atau saldo kembali dua kali.
+ */
+export async function batalkanPesanan(
+  pesananId: string, alasan: string,
+): Promise<{ ok: true; dikembalikan: number; saldoBaru: number } | { ok: false; pesan: string }> {
+  if (!isAdminConfigured()) return { ok: false, pesan: 'Server belum siap.' };
+  const { data, error } = await getSupabaseAdmin()
+    .rpc('mitra_batalkan_pesanan', { p_pesanan_id: pesananId, p_alasan: alasan });
+  if (error) {
+    const m = error.message || '';
+    if (m.includes('TIDAK_BISA_DIBATALKAN')) {
+      return { ok: false, pesan: 'Pesanan ini sudah dikirim atau sudah selesai, jadi tidak bisa dibatalkan.' };
+    }
+    return { ok: false, pesan: 'Pembatalan gagal. Coba lagi sebentar.' };
+  }
+  const h = (data || {}) as Record<string, unknown>;
+  return { ok: true, dikembalikan: Number(h.dikembalikan) || 0, saldoBaru: Number(h.saldo_baru) || 0 };
+}

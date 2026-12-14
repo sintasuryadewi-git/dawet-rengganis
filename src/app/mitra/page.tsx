@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { getCurrentMitra, periodeWIB } from '@/lib/mitra-auth';
 import { getSupabaseAdmin, isAdminConfigured } from '@/lib/supabaseAdmin';
 import { getKatalog, getPesanan, getSaldo } from '@/lib/mitra-order';
+import { getTopupMitra } from '@/lib/mitra-topup';
+import { getKlaimMitra } from '@/lib/mitra-klaim';
 import MitraDashboard from './MitraDashboard';
 import MitraShell from './MitraShell';
 
@@ -49,10 +51,12 @@ export default async function MitraPage() {
     );
   }
 
-  const [katalog, saldoData, pesanan, hargaRata] = await Promise.all([
+  const [katalog, saldoData, pesanan, topup, klaim, hargaRata] = await Promise.all([
     getKatalog(),
     getSaldo(mitra.mitraId),
     getPesanan(mitra.mitraId),
+    getTopupMitra(mitra.mitraId),
+    getKlaimMitra(mitra.mitraId),
     getHargaRataRata(),
   ]);
 
@@ -85,6 +89,8 @@ export default async function MitraPage() {
       mutasi={saldoData.mutasi}
       katalog={katalog}
       pesanan={pesanan}
+      topup={topup}
+      klaim={klaim}
       targetTab={
         <MitraDashboard
           nama={mitra.nama}

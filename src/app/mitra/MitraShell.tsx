@@ -3,9 +3,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Produk, Mutasi, Pesanan } from '@/lib/mitra-order';
+import type { Topup } from '@/lib/mitra-topup';
+import type { Klaim } from '@/lib/mitra-klaim';
+import { compressImage } from '@/lib/compressImage';
+import { uploadToSupabaseStorage } from '@/lib/db';
+import { unggahBerkas, waktuRekam, BATAS_UNGGAH_MB } from '@/lib/uploadBerkas';
 import {
   MIN_BOTOL_PER_PESANAN, STATUS_PESANAN, TAHAP_PESANAN,
-  JANJI_VERIFIKASI_MENIT, rp, tanggalID, hariIniWIB,
+  JANJI_VERIFIKASI_MENIT, BATAS_KLAIM_HARI, LABEL_KLAIM,
+  masihBisaKlaim, sisaHariKlaim, rp, tanggalID, hariIniWIB,
 } from '@/lib/mitra-bisnis';
 
 const C = {
@@ -19,9 +25,11 @@ type Tab = 'beranda' | 'katalog' | 'keranjang' | 'pesanan' | 'saldo' | 'target';
 type Props = {
   nama: string; kota: string | null; noHp: string; waAdmin: string;
   saldo: number; tertahan: number; mutasi: Mutasi[];
-  katalog: Produk[]; pesanan: Pesanan[];
+  katalog: Produk[]; pesanan: Pesanan[]; topup: Topup[]; klaim: Klaim[];
   targetTab: ReactNode;
 };
+
+const METODE_TOPUP = ['Transfer BCA', 'Transfer Mandiri', 'Transfer BRI', 'QRIS', 'Tunai / setor langsung'];
 
 const badgeStyle: Record<string, { bg: string; fg: string }> = {
   menunggu_konfirmasi: { bg: '#FDF0D8', fg: C.warn },
@@ -32,7 +40,7 @@ const badgeStyle: Record<string, { bg: string; fg: string }> = {
 };
 
 export default function MitraShell({
-  nama, kota, noHp, waAdmin, saldo, tertahan, mutasi, katalog, pesanan, targetTab,
+  nama, kota, noHp, waAdmin, saldo, tertahan, mutasi, katalog, pesanan, topup, klaim, targetTab,
 }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('beranda');
@@ -44,7 +52,22 @@ export default function MitraShell({
   const [catatan, setCatatan] = useState('');
   const [kirim, setKirim] = useState(false);
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null);
+  const [klFor, setKlFor] = useState<Pesanan | null>(null);
+  const [klBotol, setKlBotol] = useState(1);
+  const [klDeskripsi, setKlDeskripsi] = useState('');
+  const [klBerkas, setKlBerkas] = useState<{ file: File; waktu: string | null; tipe: 'video' | 'foto' } | null>(null);
+  const [klErr, setKlErr] = useState('');
+  const [klProses, setKlProses] = useState('');
   const [memproses, setMemproses] = useState<string | null>(null);
+
+  // Pengajuan top-up
+  const [tuNominal, setTuNominal] = useState(200000);
+  const [tuMetode, setTuMetode] = useState(METODE_TOPUP[0]);
+  const [tuTanggal, setTuTanggal] = useState(hariIniWIB());
+  const [tuCatatan, setTuCatatan] = useState('');
+  const [tuBukti, setTuBukti] = useState<{ nama: string; dataUrl: string } | null>(null);
+  const [tuProses, setTuProses] = useState<'' | 'unggah' | 'kirim'>('');
+  const [tuErr, setTuErr] = useState('');
 
   const ukuranTersedia = useMemo(() => {
     const unik: string[] = [];
@@ -98,6 +121,95 @@ export default function MitraShell({
     } catch {
       setPesan({ tipe: 'err', teks: 'Gagal menghubungi server. Coba lagi sebentar.' });
     } finally { setKirim(false); }
+  }
+
+  async function pilihBukti(file: File) {
+    setTuErr(''); setTuProses('unggah');
+    try {
+      const kecil = await compressImage(file, 1400, 1400, 0.82);
+      setTuBukti({ nama: file.name, dataUrl: kecil });
+    } catch {
+      setTuErr('Berkas itu tidak bisa dibaca sebagai gambar. Coba foto ulang atau pilih tangkapan layar.');
+    } finally { setTuProses(''); }
+  }
+
+  async function ajukanTopup() {
+    setTuErr('');
+    if (tuNominal <= 0) { setTuErr('Isi dulu nominal top-up-nya.'); return; }
+    if (!tuBukti) {
+      setTuErr('Bukti transfer belum diunggah. Konfirmasi tidak bisa dikirim tanpa bukti — ini yang menjaga supaya buktimu tidak pernah terlewat.');
+      return;
+    }
+    setTuProses('kirim');
+    try {
+      const buktiUrl = await uploadToSupabaseStorage(tuBukti.dataUrl, `topup/${Date.now()}`);
+      const res = await fetch('/api/mitra/topup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nominal: tuNominal, metode: tuMetode, tanggalTransfer: tuTanggal, buktiUrl, catatan: tuCatatan }),
+      });
+      const json = await res.json();
+      if (!json.success) { setTuErr(json.error || 'Pengajuan gagal dikirim.'); return; }
+      setTuBukti(null); setTuCatatan('');
+      setPesan({ tipe: 'ok', teks: `Bukti terkirim. Admin memverifikasi maksimal ${JANJI_VERIFIKASI_MENIT} menit, lalu saldomu bertambah ${rp(tuNominal)}.` });
+      router.refresh();
+    } catch {
+      setTuErr('Gagal menghubungi server. Coba lagi sebentar.');
+    } finally { setTuProses(''); }
+  }
+
+  function bukaKlaim(p: Pesanan) {
+    setKlFor(p); setKlBotol(1); setKlDeskripsi(''); setKlBerkas(null); setKlErr('');
+  }
+
+  function pilihBerkasKlaim(file: File) {
+    setKlErr('');
+    const tipe: 'video' | 'foto' = file.type.startsWith('video/') ? 'video' : 'foto';
+    const waktu = waktuRekam(file);
+    if (!waktu) {
+      setKlErr(
+        'Berkas ini tidak membawa waktu rekam, jadi tidak bisa dipakai sebagai bukti. ' +
+        'Rekam langsung dari kamera — berkas yang diunduh ulang dari chat kehilangan waktu rekamnya.'
+      );
+      setKlBerkas(null);
+      return;
+    }
+    if (file.size > BATAS_UNGGAH_MB * 1024 * 1024) {
+      setKlErr(`Berkas ${(file.size / 1048576).toFixed(0)} MB, melebihi batas ${BATAS_UNGGAH_MB} MB. Rekam ulang 10–15 detik saja.`);
+      setKlBerkas(null);
+      return;
+    }
+    setKlBerkas({ file, waktu, tipe });
+  }
+
+  async function kirimKlaim() {
+    if (!klFor) return;
+    setKlErr('');
+    if (!klBerkas) { setKlErr('Bukti video atau foto wajib diunggah.'); return; }
+    if (klDeskripsi.trim().length < 10) { setKlErr('Tuliskan dulu kerusakannya, minimal satu kalimat.'); return; }
+    if (klBotol < 1 || klBotol > klFor.totalBotol) {
+      setKlErr(`Jumlah botol rusak harus antara 1 dan ${klFor.totalBotol}.`); return;
+    }
+
+    setKlProses('kirim');
+    try {
+      const buktiUrl = await unggahBerkas(klBerkas.file, `klaim/${klFor.kode}`);
+      const res = await fetch('/api/mitra/klaim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pesananId: klFor.id, jumlahBotol: klBotol, deskripsi: klDeskripsi.trim(),
+          buktiUrl, buktiTipe: klBerkas.tipe, buktiWaktu: klBerkas.waktu,
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) { setKlErr(json.error || 'Klaim gagal dikirim.'); return; }
+      setKlFor(null);
+      setPesan({ tipe: 'ok', teks: `Klaim untuk ${klFor.kode} terkirim. Owner yang memutuskan, dan hasilnya muncul di sini.` });
+      router.refresh();
+    } catch (e) {
+      setKlErr(e instanceof Error ? e.message : 'Gagal mengunggah bukti.');
+    } finally { setKlProses(''); }
   }
 
   async function konfirmasiTerima(p: Pesanan) {
@@ -376,11 +488,11 @@ export default function MitraShell({
                 <>
                   <Kotak tipe="err">Saldo kurang <b>{rp(kurangSaldo)}</b>. Pesanan dibayar penuh dari saldo, jadi top up dulu sebelum lanjut.</Kotak>
                   <div className="grid grid-cols-2 gap-2 mt-3">
-                    <a href={waPesan(`Halo admin, saya ${nama} (mitra). Mau top up saldo ${rp(Math.ceil(kurangSaldo / 50000) * 50000)}.`)}
-                      target="_blank" rel="noopener noreferrer"
+                    <button
+                      onClick={() => { setTuNominal(Math.ceil(kurangSaldo / 50000) * 50000); setTab('saldo'); }}
                       className="rounded-full py-3.5 text-center text-sm font-bold" style={{ background: C.gold, color: '#3A2D12' }}>
                       Top Up {rp(Math.ceil(kurangSaldo / 50000) * 50000)}
-                    </a>
+                    </button>
                     <a href={waPesan(`Halo admin, saya ${nama} (mitra). Ada kendala top up saldo.`)}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full py-3.5 text-center text-sm font-bold" style={{ ...kartu, color: C.forest }}>
@@ -472,11 +584,50 @@ export default function MitraShell({
                       </button>
                     </>
                   )}
-                  {p.status === 'selesai' && (
-                    <p className="text-xs mt-2.5" style={{ color: C.muted }}>
-                      Diterima {tanggalID(p.tglDiterima)} — penerimaan sudah kamu konfirmasi.
-                    </p>
-                  )}
+                  {p.status === 'selesai' && (() => {
+                    const milik = klaim.filter((k) => k.pesananId === p.id);
+                    const menunggu = milik.find((k) => k.status === 'menunggu');
+                    const sisa = sisaHariKlaim(p.tglDiterima);
+                    return (
+                      <>
+                        <p className="text-xs mt-2.5" style={{ color: C.muted }}>
+                          Diterima {tanggalID(p.tglDiterima)} — penerimaan sudah kamu konfirmasi.
+                        </p>
+
+                        {milik.map((k) => (
+                          <div key={k.id} className="rounded-2xl px-3.5 py-3 mt-2.5 text-xs"
+                            style={{
+                              background: k.status === 'disetujui' ? 'rgba(94,143,52,.12)' : k.status === 'ditolak' ? '#FBE7E3' : C.sand,
+                              color: k.status === 'ditolak' ? '#9A3B28' : C.brown,
+                            }}>
+                            <b>Klaim {k.jumlahBotol} botol · {LABEL_KLAIM[k.status]}.</b>{' '}
+                            {k.status === 'disetujui' && `Ganti rugi ${rp(k.nominalGanti)} sudah masuk ke saldomu.`}
+                            {k.status === 'menunggu' && 'Bukti sudah tersimpan di sistem. Owner yang memutuskan.'}
+                            {k.alasan ? ` ${k.alasan}` : ''}
+                          </div>
+                        ))}
+
+                        {!menunggu && masihBisaKlaim(p.tglDiterima) && (
+                          <>
+                            <button onClick={() => bukaKlaim(p)}
+                              className="w-full rounded-full py-3 mt-3 text-[13.5px] font-bold"
+                              style={{ background: '#fff', border: `1px solid ${C.taupe}`, color: C.brown }}>
+                              Laporkan Barang Rusak
+                            </button>
+                            <p className="text-[11px] mt-1.5 text-center" style={{ color: C.muted }}>
+                              Sisa {sisa} hari dari batas {BATAS_KLAIM_HARI} hari sejak barang diterima.
+                            </p>
+                          </>
+                        )}
+
+                        {!menunggu && !masihBisaKlaim(p.tglDiterima) && milik.length === 0 && (
+                          <p className="text-[11px] mt-2" style={{ color: C.muted }}>
+                            Batas {BATAS_KLAIM_HARI} hari pelaporan barang rusak sudah lewat untuk pesanan ini.
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -492,12 +643,109 @@ export default function MitraShell({
               <p className="font-serif text-4xl font-bold mt-1" style={{ color: C.ivory }}>{rp(saldo)}</p>
               <p className="text-[13px] mt-2" style={{ color: '#F7F3E9D0' }}>Semua pesanan dibayar penuh dari saldo. Kalau kurang, top up dulu.</p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <a href={waPesan(`Halo admin, saya ${nama} (mitra). Mau top up saldo.`)} target="_blank" rel="noopener noreferrer"
-                className="rounded-full py-3.5 text-center text-sm font-bold" style={{ background: C.gold, color: '#3A2D12' }}>Top Up Saldo</a>
+            {/* ---- Pengajuan top-up ---- */}
+            <div className="rounded-3xl p-4 space-y-3" style={kartu}>
+              <div>
+                <h3 className="font-serif text-lg" style={{ color: C.forest }}>Top Up Saldo</h3>
+                <p className="text-xs mt-0.5" style={{ color: C.muted }}>
+                  Transfer dulu ke rekening atau QRIS Rengganis, lalu unggah buktinya di sini.
+                  Admin memverifikasi maksimal {JANJI_VERIFIKASI_MENIT} menit.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {[200000, 500000, 1000000, 2000000].map((v) => (
+                  <button key={v} onClick={() => setTuNominal(v)} aria-pressed={tuNominal === v}
+                    className="rounded-full px-3.5 py-2 text-[13px] font-semibold"
+                    style={tuNominal === v ? { background: C.forest, color: C.ivory } : { background: '#fff', border: `1px solid ${C.taupe}88`, color: C.forest }}>
+                    {rp(v)}
+                  </button>
+                ))}
+              </div>
+              <input type="number" min={0} inputMode="numeric" value={tuNominal} aria-label="Nominal top up"
+                onChange={(e) => setTuNominal(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                className={`qty-mitra ${inputCls}`} style={inputStyle} />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="tuMetode">Transfer dari</label>
+                  <select id="tuMetode" value={tuMetode} onChange={(e) => setTuMetode(e.target.value)} className={inputCls} style={inputStyle}>
+                    {METODE_TOPUP.map((m) => <option key={m}>{m}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="tuTgl">Tanggal transfer</label>
+                  <input id="tuTgl" type="date" value={tuTanggal} onChange={(e) => setTuTanggal(e.target.value)} className={inputCls} style={inputStyle} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold mb-1.5" style={{ color: C.muted }}>
+                  Bukti transfer <span style={{ color: C.warn }}>(wajib)</span>
+                </p>
+                <label className="block w-full text-center rounded-2xl py-5 px-4 text-[13.5px] font-semibold cursor-pointer"
+                  style={tuBukti
+                    ? { border: `1.5px solid ${C.green}`, background: 'rgba(73,107,78,.08)', color: C.forest }
+                    : { border: `1.5px dashed ${C.taupe}`, background: '#fff', color: C.forest }}>
+                  {tuProses === 'unggah' ? 'Memproses gambar…' : tuBukti ? `✓ ${tuBukti.nama}` : '＋ Pilih foto / tangkapan layar bukti'}
+                  <input type="file" accept="image/*" className="hidden"
+                    onChange={async (e) => { const f = e.target.files?.[0]; if (f) await pilihBukti(f); e.target.value = ''; }} />
+                </label>
+                {tuBukti && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={tuBukti.dataUrl} alt="Pratinjau bukti transfer" className="mt-2.5 w-full max-h-56 object-contain rounded-xl"
+                    style={{ border: `1px solid ${C.taupe}66`, background: '#fff' }} />
+                )}
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="tuCatatan">Catatan untuk admin (opsional)</label>
+                <input id="tuCatatan" value={tuCatatan} onChange={(e) => setTuCatatan(e.target.value)}
+                  placeholder="mis. transfer dari rekening suami" className={inputCls} style={inputStyle} />
+              </div>
+
+              {tuErr && <Kotak tipe="err">{tuErr}</Kotak>}
+
+              <button onClick={ajukanTopup} disabled={tuProses !== ''}
+                className="w-full rounded-full py-3.5 text-sm font-bold disabled:opacity-50"
+                style={{ background: C.gold, color: '#3A2D12' }}>
+                {tuProses === 'kirim' ? 'Mengirim…' : 'Kirim Konfirmasi Top Up'}
+              </button>
+              <p className="text-xs text-center" style={{ color: C.muted }}>
+                Bukti tersimpan di sistem, jadi tidak hilang kalau chat WhatsApp gagal terkirim.
+              </p>
               <a href={waPesan(`Halo admin, saya ${nama} (mitra). Ada kendala top up saldo.`)} target="_blank" rel="noopener noreferrer"
-                className="rounded-full py-3.5 text-center text-sm font-bold" style={{ ...kartu, color: C.forest }}>Kendala Top Up?</a>
+                className="block rounded-full py-3 text-center text-[13px] font-bold" style={{ background: C.ivory, border: `1px solid ${C.taupe}88`, color: C.muted }}>
+                Ada kendala top up? Hubungi Admin
+              </a>
             </div>
+
+            {topup.length > 0 && (
+              <div className="rounded-3xl overflow-hidden" style={kartu}>
+                <p className="px-4 py-3 text-xs font-bold uppercase tracking-wider" style={{ background: C.sand, color: C.muted }}>
+                  Pengajuan top-up
+                </p>
+                {topup.slice(0, 6).map((t, i) => (
+                  <div key={t.id} className="px-4 py-3 flex justify-between gap-3"
+                    style={{ borderBottom: i < Math.min(topup.length, 6) - 1 ? `1px solid ${C.taupe}44` : undefined }}>
+                    <div className="min-w-0">
+                      <p className="text-sm" style={{ color: C.brown }}>{rp(t.nominal)} · {t.metode}</p>
+                      <p className="text-xs" style={{ color: C.muted }}>
+                        {tanggalID(t.dibuatPada.slice(0, 10))}
+                        {t.status === 'menunggu' && ` · menunggu verifikasi, maks. ${JANJI_VERIFIKASI_MENIT} menit`}
+                        {t.status === 'ditolak' && t.alasanTolak && ` · ditolak: ${t.alasanTolak}`}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold h-fit"
+                      style={t.status === 'terverifikasi' ? { background: 'rgba(94,143,52,.17)', color: C.ok }
+                        : t.status === 'ditolak' ? { background: '#FBE9E3', color: '#8A3F10' }
+                        : { background: '#FDF0D8', color: C.warn }}>
+                      {t.status === 'terverifikasi' ? 'Masuk' : t.status === 'ditolak' ? 'Ditolak' : 'Menunggu'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="rounded-3xl overflow-hidden" style={kartu}>
               {mutasi.length === 0 ? (
                 <p className="p-6 text-center text-sm" style={{ color: C.muted }}>Belum ada mutasi saldo.</p>
@@ -528,6 +776,75 @@ export default function MitraShell({
         {/* ---------------- TARGET ---------------- */}
         {tab === 'target' && targetTab}
       </div>
+
+      {/* ---------------- FORM KLAIM BARANG RUSAK ---------------- */}
+      {klFor && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          style={{ background: 'rgba(23,63,50,.55)' }} role="dialog" aria-modal="true" aria-label="Laporkan barang rusak">
+          <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5"
+            style={{ background: C.ivory }}>
+            <div className="flex items-start justify-between gap-3 mb-1">
+              <h3 className="font-serif text-xl" style={{ color: C.forest }}>Laporkan Barang Rusak</h3>
+              <button onClick={() => setKlFor(null)} aria-label="Tutup"
+                className="shrink-0 rounded-full w-8 h-8 text-lg leading-none"
+                style={{ background: '#fff', border: `1px solid ${C.taupe}88`, color: C.brown }}>×</button>
+            </div>
+            <p className="text-xs mb-4" style={{ color: C.muted }}>
+              Pesanan {klFor.kode} · {klFor.totalBotol} botol · diterima {tanggalID(klFor.tglDiterima)}.
+              Ini satu-satunya jalan mengembalikan nilai pesanan yang saldonya sudah terpotong,
+              jadi buktinya harus jelas.
+            </p>
+
+            <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="klBotol">
+              Berapa botol yang rusak?
+            </label>
+            <input id="klBotol" type="number" inputMode="numeric" min={1} max={klFor.totalBotol}
+              value={klBotol} onChange={(e) => setKlBotol(Math.max(0, Number(e.target.value) || 0))}
+              className={`${inputCls} qty-mitra mb-3`} style={inputStyle} />
+
+            <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="klDesk">
+              Rusaknya seperti apa?
+            </label>
+            <textarea id="klDesk" rows={3} value={klDeskripsi} onChange={(e) => setKlDeskripsi(e.target.value)}
+              placeholder="mis. 4 botol 250ml bocor di tutupnya, isinya tumpah di dalam kardus"
+              className={`${inputCls} mb-3`} style={inputStyle} />
+
+            <p className="text-xs font-semibold mb-1.5" style={{ color: C.muted }}>
+              Bukti video <span style={{ color: C.warn }}>(wajib)</span>
+            </p>
+            <label className="block rounded-2xl px-4 py-5 text-center text-sm font-semibold cursor-pointer"
+              style={{ border: `1.5px dashed ${C.taupe}`, color: C.forest, background: '#fff' }}>
+              {klBerkas ? `Terpilih: ${klBerkas.file.name}` : '+ Rekam atau pilih video / foto'}
+              <input type="file" accept="video/*,image/*" capture="environment" className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) pilihBerkasKlaim(f); e.target.value = ''; }} />
+            </label>
+
+            {klBerkas && (
+              <p className="text-[11px] mt-2" style={{ color: C.ok }}>
+                Waktu rekam terbaca: {new Date(klBerkas.waktu as string).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+                {' · '}{(klBerkas.file.size / 1048576).toFixed(1)} MB
+              </p>
+            )}
+
+            <p className="text-[11px] mt-2" style={{ color: C.muted }}>
+              Rekam langsung dari kamera. Video yang kamu unduh ulang dari chat kehilangan waktu
+              rekamnya, dan bukti tanpa waktu rekam tidak bisa diterima. Maksimal {BATAS_UNGGAH_MB} MB —
+              10–15 detik sudah cukup.
+            </p>
+
+            {klErr && <Kotak tipe="err">{klErr}</Kotak>}
+
+            <button onClick={kirimKlaim} disabled={klProses === 'kirim'}
+              className="w-full rounded-full py-3.5 mt-4 text-sm font-bold disabled:opacity-50"
+              style={{ background: C.gold, color: C.forest }}>
+              {klProses === 'kirim' ? 'Mengunggah bukti…' : 'Kirim Klaim'}
+            </button>
+            <p className="text-[11px] mt-2 text-center" style={{ color: C.muted }}>
+              Keputusan ada di owner. Bila disetujui, ganti ruginya masuk sebagai saldo.
+            </p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
