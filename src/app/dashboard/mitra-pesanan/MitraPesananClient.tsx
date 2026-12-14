@@ -1,0 +1,307 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { AdminLayout } from '@/components/AdminLayout';
+import type { Topup } from '@/lib/mitra-topup';
+import type { PesananAdmin } from '@/lib/mitra-order';
+import { JANJI_VERIFIKASI_MENIT, STATUS_PESANAN, rp, tanggalID, hariIniWIB } from '@/lib/mitra-bisnis';
+
+type Tab = 'topup' | 'pesanan';
+
+const badge: Record<string, string> = {
+  menunggu_konfirmasi: 'bg-amber-100 text-amber-800',
+  diproses: 'bg-sky-100 text-sky-800',
+  dikirim: 'bg-emerald-100 text-emerald-800',
+  selesai: 'bg-green-100 text-green-800',
+  dibatalkan: 'bg-red-100 text-red-700',
+};
+
+/** Sisa menit dari janji verifikasi, dihitung dari waktu pengajuan masuk. */
+function sisaMenit(iso: string): number {
+  const masuk = new Date(iso).getTime();
+  if (!masuk) return 0;
+  return Math.round((masuk + JANJI_VERIFIKASI_MENIT * 60000 - Date.now()) / 60000);
+}
+
+export default function MitraPesananClient({ peran }: { peran: string }) {
+  const owner = peran === 'owner';
+  const [tab, setTab] = useState<Tab>('topup');
+  const [statusTopup, setStatusTopup] = useState('menunggu');
+  const [statusPesanan, setStatusPesanan] = useState('semua');
+  const [topup, setTopup] = useState<Topup[]>([]);
+  const [pesanan, setPesanan] = useState<PesananAdmin[]>([]);
+  const [muat, setMuat] = useState(true);
+  const [sibuk, setSibuk] = useState<string | null>(null);
+  const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null);
+
+  const ambil = useCallback(async () => {
+    setMuat(true);
+    try {
+      const [a, b] = await Promise.all([
+        fetch(`/api/mitra/admin/topup?status=${statusTopup}`).then((r) => r.json()),
+        fetch(`/api/mitra/admin/pesanan?status=${statusPesanan}`).then((r) => r.json()),
+      ]);
+      if (a.success) setTopup(a.topup);
+      if (b.success) setPesanan(b.pesanan);
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal memuat data. Periksa koneksi lalu muat ulang.' });
+    } finally { setMuat(false); }
+  }, [statusTopup, statusPesanan]);
+
+  useEffect(() => { ambil(); }, [ambil]);
+
+  async function aksiTopup(t: Topup, aksi: 'verifikasi' | 'tolak') {
+    let alasan = '';
+    if (aksi === 'tolak') {
+      alasan = window.prompt(`Alasan penolakan top-up ${rp(t.nominal)} dari ${t.mitraNama}?\n\nAlasan ini dikirim ke mitra.`) || '';
+      if (!alasan.trim()) return;
+    } else if (!window.confirm(`Verifikasi top-up ${rp(t.nominal)} dari ${t.mitraNama}?\n\nSaldo mitra langsung bertambah dan tercatat di buku saldonya.`)) {
+      return;
+    }
+    setSibuk(t.id); setPesan(null);
+    try {
+      const res = await fetch('/api/mitra/admin/topup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: t.id, aksi, alasan }),
+      });
+      const json = await res.json();
+      if (!json.success) { setPesan({ tipe: 'err', teks: json.error || 'Gagal memproses.' }); return; }
+      setPesan({
+        tipe: 'ok',
+        teks: aksi === 'verifikasi'
+          ? `${rp(json.nominal)} masuk ke saldo ${t.mitraNama} — kini ${rp(json.saldoBaru)}.`
+          : `Top-up ${t.mitraNama} ditolak. Alasannya terkirim ke mitra.`,
+      });
+      await ambil();
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server.' });
+    } finally { setSibuk(null); }
+  }
+
+  async function aksiPesanan(p: PesananAdmin, aksi: 'konfirmasi' | 'kirim' | 'batal') {
+    const body: Record<string, unknown> = { id: p.id, aksi };
+    if (aksi === 'kirim') {
+      const kurir = window.prompt(`Pesanan ${p.kode} dikirim lewat apa?\n\nmis. Kurir sendiri / GoSend / Pak Hadi 0812xxxx`) || '';
+      if (!kurir.trim()) return;
+      body.kurir = kurir.trim();
+      body.tglKirim = hariIniWIB();
+    }
+    if (aksi === 'batal') {
+      const alasan = window.prompt(`Batalkan ${p.kode} (${rp(p.subtotal)})?\n\nSaldo ${p.mitraNama} akan dikembalikan sebesar ${rp(p.subtotal)}. Tulis alasannya:`) || '';
+      if (!alasan.trim()) return;
+      body.alasan = alasan.trim();
+    }
+    if (aksi === 'konfirmasi' && !window.confirm(`Konfirmasi pesanan ${p.kode} dari ${p.mitraNama}?`)) return;
+
+    setSibuk(p.id); setPesan(null);
+    try {
+      const res = await fetch('/api/mitra/admin/pesanan', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!json.success) { setPesan({ tipe: 'err', teks: json.error || 'Gagal memproses.' }); return; }
+      setPesan({
+        tipe: 'ok',
+        teks: aksi === 'batal'
+          ? `${p.kode} dibatalkan — ${rp(json.dikembalikan)} kembali ke saldo ${p.mitraNama}.`
+          : aksi === 'kirim' ? `${p.kode} ditandai dikirim. Menunggu mitra mengonfirmasi penerimaan.`
+          : `${p.kode} dikonfirmasi dan masuk antrean disiapkan.`,
+      });
+      await ambil();
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server.' });
+    } finally { setSibuk(null); }
+  }
+
+  const antreTopup = topup.filter((t) => t.status === 'menunggu').length;
+  const antrePesanan = pesanan.filter((p) => p.status === 'menunggu_konfirmasi' || p.status === 'diproses').length;
+  const tombol = 'rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-50';
+
+  return (
+    <AdminLayout title="Pesanan & Top-Up Mitra">
+      <div className="max-w-5xl">
+        <h1 className="text-2xl font-serif font-black text-[#04342C] mb-1">Pesanan &amp; Top-Up Mitra</h1>
+        <p className="text-sm text-gray-600 mb-4">
+          Antrean uang masuk dan barang keluar.{' '}
+          {owner
+            ? 'Kamu masuk sebagai owner, jadi verifikasi top-up dan pembatalan pesanan terbuka.'
+            : `Peran akun ini ${peran} — verifikasi top-up dan pembatalan pesanan hanya bisa dilakukan owner.`}
+        </p>
+
+        {pesan && (
+          <div className={`rounded-xl px-4 py-3 text-sm mb-4 ${pesan.tipe === 'ok' ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-red-50 border border-red-200 text-red-800'}`}>
+            {pesan.teks}
+          </div>
+        )}
+
+        <div className="flex gap-2 mb-4">
+          {([['topup', `Top-Up${antreTopup ? ` (${antreTopup})` : ''}`], ['pesanan', `Pesanan${antrePesanan ? ` (${antrePesanan})` : ''}`]] as const).map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id as Tab)}
+              className={`rounded-full px-5 py-2.5 text-sm font-bold ${tab === id ? 'bg-[#173F2B] text-[#E1BD73]' : 'bg-white border border-gray-200 text-gray-600'}`}>
+              {label}
+            </button>
+          ))}
+          <button onClick={ambil} className="ml-auto rounded-full px-4 py-2.5 text-xs font-bold bg-white border border-gray-200 text-gray-600">
+            Muat ulang
+          </button>
+        </div>
+
+        {muat && <p className="text-sm text-gray-500 py-6">Memuat…</p>}
+
+        {/* ---------------- TOP-UP ---------------- */}
+        {!muat && tab === 'topup' && (
+          <>
+            <select value={statusTopup} onChange={(e) => setStatusTopup(e.target.value)}
+              className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+              <option value="menunggu">Status: Menunggu</option>
+              <option value="terverifikasi">Status: Terverifikasi</option>
+              <option value="ditolak">Status: Ditolak</option>
+              <option value="semua">Status: Semua</option>
+            </select>
+
+            {topup.length === 0 ? (
+              <p className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
+                Tidak ada pengajuan pada saringan ini.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {topup.map((t) => {
+                  const sisa = sisaMenit(t.dibuatPada);
+                  const telat = sisa < 0;
+                  return (
+                    <div key={t.id} className="rounded-2xl bg-white border border-gray-200 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-bold text-[15px] text-[#04342C]">{rp(t.nominal)} · {t.metode}</p>
+                          <p className="text-sm text-gray-600">{t.mitraNama}{t.mitraKode ? ` · ${t.mitraKode}` : ''}</p>
+                          <p className="text-xs text-gray-500">
+                            Masuk {new Date(t.dibuatPada).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+                            {t.tanggalTransfer ? ` · transfer ${tanggalID(t.tanggalTransfer)}` : ''}
+                          </p>
+                          {t.catatan && <p className="text-xs text-gray-600 mt-1 italic">&ldquo;{t.catatan}&rdquo;</p>}
+                        </div>
+                        {t.status === 'menunggu' ? (
+                          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${telat ? 'bg-red-100 text-red-700' : sisa <= 20 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                            {telat ? `lewat ${Math.abs(sisa)} menit` : `sisa ${sisa} menit`}
+                          </span>
+                        ) : (
+                          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${t.status === 'terverifikasi' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700'}`}>
+                            {t.status === 'terverifikasi' ? 'Terverifikasi' : 'Ditolak'}
+                          </span>
+                        )}
+                      </div>
+
+                      {t.buktiUrl && (
+                        <a href={t.buktiUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={t.buktiUrl} alt={`Bukti transfer ${t.mitraNama}`}
+                            className="max-h-44 rounded-xl border border-gray-200 bg-gray-50 object-contain" />
+                          <span className="block text-[11px] text-emerald-700 underline mt-1">Buka ukuran penuh</span>
+                        </a>
+                      )}
+
+                      {t.status === 'ditolak' && t.alasanTolak && (
+                        <p className="mt-2 text-xs text-red-700">Alasan: {t.alasanTolak}</p>
+                      )}
+
+                      {t.status === 'menunggu' && (
+                        owner ? (
+                          <div className="flex flex-wrap gap-2 mt-3">
+                            <button disabled={sibuk === t.id} onClick={() => aksiTopup(t, 'verifikasi')}
+                              className={`${tombol} bg-[#173F2B] text-[#E1BD73]`}>
+                              {sibuk === t.id ? 'Memproses…' : 'Verifikasi & Tambah Saldo'}
+                            </button>
+                            <button disabled={sibuk === t.id} onClick={() => aksiTopup(t, 'tolak')}
+                              className={`${tombol} bg-red-50 border border-red-200 text-red-700`}>Tolak</button>
+                          </div>
+                        ) : (
+                          <p className="mt-3 rounded-xl bg-gray-50 border border-dashed border-gray-300 px-3 py-2.5 text-xs text-gray-600">
+                            <b>Hanya Owner.</b> Menambah saldo mitra adalah keputusan uang masuk, jadi tombolnya terkunci untuk peran {peran}.
+                          </p>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ---------------- PESANAN ---------------- */}
+        {!muat && tab === 'pesanan' && (
+          <>
+            <select value={statusPesanan} onChange={(e) => setStatusPesanan(e.target.value)}
+              className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+              <option value="semua">Status: Semua</option>
+              {Object.entries(STATUS_PESANAN).map(([k, v]) => (
+                <option key={k} value={k}>Status: {v.label}</option>
+              ))}
+            </select>
+
+            {pesanan.length === 0 ? (
+              <p className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
+                Tidak ada pesanan pada saringan ini.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {pesanan.map((p) => (
+                  <div key={p.id} className="rounded-2xl bg-white border border-gray-200 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[15px] text-[#04342C]">#{p.kode} · {rp(p.subtotal)}</p>
+                        <p className="text-sm text-gray-600">{p.mitraNama} · {p.totalBotol} botol{p.mitraKota ? ` · ${p.mitraKota}` : ''}</p>
+                        <p className="text-xs text-gray-500">
+                          {tanggalID(p.tanggal)} · {p.metode === 'kirim' ? 'Dikirim' : 'Ambil sendiri'}
+                          {p.tanggalTerima ? ` · diterima ${tanggalID(p.tanggalTerima)}` : ''}
+                          {p.kurir ? ` · ${p.kurir}` : ''}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${badge[p.status] ?? 'bg-gray-100 text-gray-700'}`}>
+                        {STATUS_PESANAN[p.status]?.label ?? p.status}
+                      </span>
+                    </div>
+
+                    {p.items.length > 0 && (
+                      <p className="mt-2 text-xs text-gray-600">
+                        {p.items.map((i) => `${i.nama} ${i.ukuran} ml × ${i.qty}`).join(' · ')}
+                      </p>
+                    )}
+                    {p.alamat && <p className="mt-1 text-xs text-gray-500">Alamat: {p.alamat}</p>}
+                    {p.catatan && <p className="mt-1 text-xs text-gray-600 italic">&ldquo;{p.catatan}&rdquo;</p>}
+
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {p.status === 'menunggu_konfirmasi' && (
+                        <button disabled={sibuk === p.id} onClick={() => aksiPesanan(p, 'konfirmasi')}
+                          className={`${tombol} bg-[#173F2B] text-[#E1BD73]`}>Konfirmasi Pesanan</button>
+                      )}
+                      {p.status === 'diproses' && (
+                        <button disabled={sibuk === p.id} onClick={() => aksiPesanan(p, 'kirim')}
+                          className={`${tombol} bg-[#C99A45] text-[#173F2B]`}>Tandai Dikirim</button>
+                      )}
+                      {(p.status === 'menunggu_konfirmasi' || p.status === 'diproses') && (
+                        owner ? (
+                          <button disabled={sibuk === p.id} onClick={() => aksiPesanan(p, 'batal')}
+                            className={`${tombol} bg-red-50 border border-red-200 text-red-700`}>Batalkan &amp; Kembalikan Saldo</button>
+                        ) : (
+                          <span className="rounded-xl bg-gray-50 border border-dashed border-gray-300 px-3 py-2 text-xs text-gray-600">
+                            Pembatalan hanya oleh Owner
+                          </span>
+                        )
+                      )}
+                      {p.status === 'dikirim' && (
+                        <span className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-600">
+                          Menunggu mitra mengonfirmasi penerimaan — admin tidak menutup pesanan sepihak.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </AdminLayout>
+  );
+}
