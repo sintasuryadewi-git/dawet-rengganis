@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '@/components/AdminLayout';
 import type { Topup } from '@/lib/mitra-topup';
 import type { PesananAdmin } from '@/lib/mitra-order';
-import { JANJI_VERIFIKASI_MENIT, STATUS_PESANAN, rp, tanggalID, hariIniWIB } from '@/lib/mitra-bisnis';
+import type { Klaim } from '@/lib/mitra-klaim';
+import { JANJI_VERIFIKASI_MENIT, LABEL_KLAIM, STATUS_PESANAN, rp, tanggalID, hariIniWIB } from '@/lib/mitra-bisnis';
 
-type Tab = 'topup' | 'pesanan';
+type Tab = 'topup' | 'pesanan' | 'klaim';
 
 const badge: Record<string, string> = {
   menunggu_konfirmasi: 'bg-amber-100 text-amber-800',
@@ -30,6 +31,8 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
   const [statusPesanan, setStatusPesanan] = useState('semua');
   const [topup, setTopup] = useState<Topup[]>([]);
   const [pesanan, setPesanan] = useState<PesananAdmin[]>([]);
+  const [statusKlaim, setStatusKlaim] = useState('semua');
+  const [klaim, setKlaim] = useState<Klaim[]>([]);
   const [muat, setMuat] = useState(true);
   const [sibuk, setSibuk] = useState<string | null>(null);
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null);
@@ -37,16 +40,18 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
   const ambil = useCallback(async () => {
     setMuat(true);
     try {
-      const [a, b] = await Promise.all([
+      const [a, b, c] = await Promise.all([
         fetch(`/api/mitra/admin/topup?status=${statusTopup}`).then((r) => r.json()),
         fetch(`/api/mitra/admin/pesanan?status=${statusPesanan}`).then((r) => r.json()),
+        fetch(`/api/mitra/admin/klaim?status=${statusKlaim}`).then((r) => r.json()),
       ]);
       if (a.success) setTopup(a.topup);
       if (b.success) setPesanan(b.pesanan);
+      if (c.success) setKlaim(c.klaim);
     } catch {
       setPesan({ tipe: 'err', teks: 'Gagal memuat data. Periksa koneksi lalu muat ulang.' });
     } finally { setMuat(false); }
-  }, [statusTopup, statusPesanan]);
+  }, [statusTopup, statusPesanan, statusKlaim]);
 
   useEffect(() => { ambil(); }, [ambil]);
 
@@ -113,8 +118,55 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
     } finally { setSibuk(null); }
   }
 
+  async function aksiKlaim(k: Klaim, setuju: boolean) {
+    const body: Record<string, unknown> = { aksi: 'putuskan', id: k.id, setuju };
+
+    if (setuju) {
+      // Usulan = harga rata-rata per botol pada pesanan itu, dikali botol
+      // yang rusak. Owner tetap bebas mengubahnya sebelum menyetujui.
+      const perBotol = k.pesananTotalBotol > 0 ? k.pesananSubtotal / k.pesananTotalBotol : 0;
+      const usul = Math.min(k.pesananSubtotal, Math.round(perBotol * k.jumlahBotol));
+      const isi = window.prompt(
+        `Ganti rugi untuk ${k.jumlahBotol} botol rusak pada ${k.pesananKode}?\n\n` +
+        `Pesanan ${rp(k.pesananSubtotal)} untuk ${k.pesananTotalBotol} botol — setara ${rp(perBotol)} per botol.\n` +
+        `Nominal di bawah ini langsung masuk saldo ${k.mitraNama}; ubah bila perlu.`,
+        String(usul || ''),
+      );
+      if (isi === null) return;
+      const nominal = Math.round(Number(String(isi).replace(/[^0-9]/g, '')) || 0);
+      if (nominal <= 0) { setPesan({ tipe: 'err', teks: 'Nominal ganti rugi belum diisi.' }); return; }
+      body.nominal = nominal;
+      body.alasan = window.prompt('Catatan keputusan (boleh dikosongkan):') || '';
+    } else {
+      const alasan = window.prompt(
+        `Tolak klaim ${k.pesananKode} dari ${k.mitraNama}?\n\nAlasan ini dibaca mitra, jadi tulis yang jelas:`,
+      ) || '';
+      if (!alasan.trim()) return;
+      body.alasan = alasan.trim();
+    }
+
+    setSibuk(k.id); setPesan(null);
+    try {
+      const res = await fetch('/api/mitra/admin/klaim', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!json.success) { setPesan({ tipe: 'err', teks: json.error || 'Gagal memproses.' }); return; }
+      setPesan({
+        tipe: 'ok',
+        teks: setuju
+          ? `Klaim ${k.pesananKode} disetujui — ${rp(Number(body.nominal))} masuk ke saldo ${k.mitraNama}.`
+          : `Klaim ${k.pesananKode} ditolak. Alasannya terbaca di dashboard mitra.`,
+      });
+      await ambil();
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server.' });
+    } finally { setSibuk(null); }
+  }
+
   const antreTopup = topup.filter((t) => t.status === 'menunggu').length;
   const antrePesanan = pesanan.filter((p) => p.status === 'menunggu_konfirmasi' || p.status === 'diproses').length;
+  const antreKlaim = klaim.filter((k) => k.status === 'menunggu').length;
   const tombol = 'rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-50';
 
   return (
@@ -122,10 +174,10 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
       <div className="max-w-5xl">
         <h1 className="text-2xl font-serif font-black text-[#04342C] mb-1">Pesanan &amp; Top-Up Mitra</h1>
         <p className="text-sm text-gray-600 mb-4">
-          Antrean uang masuk dan barang keluar.{' '}
+          Antrean uang masuk, barang keluar, dan barang yang rusak di jalan.{' '}
           {owner
-            ? 'Kamu masuk sebagai owner, jadi verifikasi top-up dan pembatalan pesanan terbuka.'
-            : `Peran akun ini ${peran} — verifikasi top-up dan pembatalan pesanan hanya bisa dilakukan owner.`}
+            ? 'Kamu masuk sebagai owner, jadi verifikasi top-up, pembatalan pesanan, dan keputusan klaim terbuka.'
+            : `Peran akun ini ${peran} — verifikasi top-up, pembatalan pesanan, dan keputusan klaim hanya bisa dilakukan owner.`}
         </p>
 
         {pesan && (
@@ -135,7 +187,11 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
         )}
 
         <div className="flex gap-2 mb-4">
-          {([['topup', `Top-Up${antreTopup ? ` (${antreTopup})` : ''}`], ['pesanan', `Pesanan${antrePesanan ? ` (${antrePesanan})` : ''}`]] as const).map(([id, label]) => (
+          {([
+            ['topup', `Top-Up${antreTopup ? ` (${antreTopup})` : ''}`],
+            ['pesanan', `Pesanan${antrePesanan ? ` (${antrePesanan})` : ''}`],
+            ['klaim', `Klaim Rusak${antreKlaim ? ` (${antreKlaim})` : ''}`],
+          ] as const).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id as Tab)}
               className={`rounded-full px-5 py-2.5 text-sm font-bold ${tab === id ? 'bg-[#173F2B] text-[#E1BD73]' : 'bg-white border border-gray-200 text-gray-600'}`}>
               {label}
@@ -295,6 +351,103 @@ export default function MitraPesananClient({ peran }: { peran: string }) {
                         </span>
                       )}
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ---------------- KLAIM RUSAK ---------------- */}
+        {!muat && tab === 'klaim' && (
+          <>
+            <select value={statusKlaim} onChange={(e) => setStatusKlaim(e.target.value)}
+              className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+              <option value="semua">Status: Semua</option>
+              <option value="menunggu">Status: Menunggu keputusan</option>
+              <option value="disetujui">Status: Disetujui</option>
+              <option value="ditolak">Status: Ditolak</option>
+            </select>
+
+            {klaim.length === 0 ? (
+              <p className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
+                Belum ada klaim barang rusak pada saringan ini.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {klaim.map((k) => (
+                  <div key={k.id} className="rounded-2xl bg-white border border-gray-200 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[15px] text-[#04342C]">
+                          {k.jumlahBotol} botol rusak · #{k.pesananKode}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          {k.mitraNama}{k.mitraHp ? ` · ${k.mitraHp}` : ''}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Diajukan {new Date(k.dibuatPada).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+                          {k.tglDiterima ? ` · barang diterima ${tanggalID(k.tglDiterima)}` : ''}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
+                        k.status === 'menunggu' ? 'bg-amber-100 text-amber-800'
+                        : k.status === 'disetujui' ? 'bg-green-100 text-green-800'
+                        : 'bg-red-100 text-red-700'}`}>
+                        {LABEL_KLAIM[k.status]}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-sm text-gray-700">{k.deskripsi}</p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      {k.buktiTipe === 'video' ? (
+                        <video src={k.buktiUrl} controls preload="metadata"
+                          className="max-h-56 w-full max-w-xs rounded-xl border border-gray-200 bg-black" />
+                      ) : (
+                        <a href={k.buktiUrl} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={k.buktiUrl} alt={`Bukti kerusakan ${k.pesananKode}`}
+                            className="max-h-56 rounded-xl border border-gray-200 bg-gray-50 object-contain" />
+                        </a>
+                      )}
+                      <div className="text-xs">
+                        <p className={k.buktiWaktu ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>
+                          {k.buktiWaktu
+                            ? `Waktu rekam ${new Date(k.buktiWaktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}`
+                            : 'Tanpa waktu rekam'}
+                        </p>
+                        <a href={k.buktiUrl} target="_blank" rel="noopener noreferrer"
+                          className="text-emerald-700 underline">Buka berkas asli</a>
+                      </div>
+                    </div>
+
+                    {k.status !== 'menunggu' && (
+                      <p className={`mt-3 rounded-xl px-3 py-2.5 text-xs ${k.status === 'disetujui' ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-800'}`}>
+                        {k.status === 'disetujui'
+                          ? `Ganti rugi ${rp(k.nominalGanti)} sudah masuk ke saldo ${k.mitraNama}.`
+                          : 'Klaim ditolak.'}
+                        {k.alasan ? ` ${k.alasan}` : ''}
+                        {k.diputusPada ? ` (${tanggalID(k.diputusPada.slice(0, 10))})` : ''}
+                      </p>
+                    )}
+
+                    {k.status === 'menunggu' && (
+                      owner ? (
+                        <div className="flex flex-wrap gap-2 mt-3">
+                          <button disabled={sibuk === k.id} onClick={() => aksiKlaim(k, true)}
+                            className={`${tombol} bg-[#173F2B] text-[#E1BD73]`}>
+                            {sibuk === k.id ? 'Memproses…' : 'Setujui & Ganti ke Saldo'}
+                          </button>
+                          <button disabled={sibuk === k.id} onClick={() => aksiKlaim(k, false)}
+                            className={`${tombol} bg-red-50 border border-red-200 text-red-700`}>Tolak Klaim</button>
+                        </div>
+                      ) : (
+                        <p className="mt-3 rounded-xl bg-gray-50 border border-dashed border-gray-300 px-3 py-2.5 text-xs text-gray-600">
+                          <b>Hanya Owner.</b> Menyetujui klaim berarti mengembalikan uang ke saldo mitra, jadi tombolnya terkunci untuk peran {peran}.
+                        </p>
+                      )
+                    )}
                   </div>
                 ))}
               </div>

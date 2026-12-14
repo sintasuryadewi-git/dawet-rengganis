@@ -25,14 +25,27 @@ export const STATUS_PESANAN: Record<StatusPesanan, { label: string; tahap: numbe
 
 export const TAHAP_PESANAN = ['Dibayar', 'Diproses', 'Dikirim', 'Selesai'] as const;
 
-export type TipeMutasi = 'aktivasi' | 'topup' | 'pesanan' | 'cashback' | 'koreksi';
+export type TipeMutasi =
+  | 'aktivasi' | 'topup' | 'pesanan' | 'cashback' | 'klaim' | 'koreksi';
 
 export const LABEL_TIPE_MUTASI: Record<TipeMutasi, string> = {
   aktivasi: 'Aktivasi kemitraan',
   topup:    'Top-up saldo',
   pesanan:  'Pesanan',
   cashback: 'Cashback event',
+  klaim:    'Ganti rugi klaim rusak',
   koreksi:  'Penyesuaian',
+};
+
+/** Mitra dihitung tidak aktif bila tidak memesan selama ini. */
+export const BULAN_NONAKTIF = 3;
+
+export type StatusKlaim = 'menunggu' | 'disetujui' | 'ditolak';
+
+export const LABEL_KLAIM: Record<StatusKlaim, string> = {
+  menunggu:  'Menunggu keputusan owner',
+  disetujui: 'Disetujui',
+  ditolak:   'Ditolak',
 };
 
 export const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
@@ -49,4 +62,19 @@ export function tanggalID(iso: string | null | undefined): string {
   const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   if (!y || !m || !d) return '—';
   return `${d} ${bulan[m - 1]} ${y}`;
+}
+
+/** Sisa hari pengajuan klaim sejak barang diterima. Negatif berarti lewat. */
+export function sisaHariKlaim(tglDiterima: string | null | undefined): number | null {
+  if (!tglDiterima) return null;
+  const terima = Date.parse(tglDiterima.slice(0, 10) + 'T00:00:00+07:00');
+  if (Number.isNaN(terima)) return null;
+  const lewatHari = Math.floor((Date.now() - terima) / 86_400_000);
+  return BATAS_KLAIM_HARI - lewatHari;
+}
+
+/** Benar bila pesanan masih boleh diklaim hari ini. */
+export function masihBisaKlaim(tglDiterima: string | null | undefined): boolean {
+  const sisa = sisaHariKlaim(tglDiterima);
+  return sisa !== null && sisa >= 0;
 }
