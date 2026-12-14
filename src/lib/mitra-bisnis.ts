@@ -48,7 +48,15 @@ export const LABEL_KLAIM: Record<StatusKlaim, string> = {
   ditolak:   'Ditolak',
 };
 
-export const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+/**
+ * Rupiah dengan tanda minus di depan simbolnya, bukan di antara simbol dan
+ * angka. "Rp-5.000" terbaca seperti salah ketik; "−Rp5.000" terbaca sebagai
+ * rugi — dan angka rugi justru yang paling perlu langsung terbaca.
+ */
+export const rp = (n: number) => {
+  const bulat = Math.round(n || 0);
+  return (bulat < 0 ? '−Rp' : 'Rp') + Math.abs(bulat).toLocaleString('id-ID');
+};
 
 /** Tanggal hari ini di WIB dalam format YYYY-MM-DD. */
 export function hariIniWIB(): string {
