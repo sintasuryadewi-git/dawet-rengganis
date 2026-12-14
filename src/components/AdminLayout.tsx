@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { db } from '@/lib/db';
+import { getSupabaseBrowser } from '@/lib/supabaseBrowser';
 import Link from 'next/link';
 
 interface AdminLayoutProps {
@@ -12,61 +13,59 @@ interface AdminLayoutProps {
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const [loading, setLoading] = useState(true);
   const [logoText, setLogoText] = useState('Rengganis');
+  const [peran, setPeran] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
 
+  // Hak akses sudah diperiksa di server sebelum halaman ini dikirim, jadi
+  // di sini tidak ada lagi gerbang kedua. Peran hanya dipakai untuk
+  // menyembunyikan menu yang pasti berujung "Akses ditolak".
   useEffect(() => {
-    const admin = db.getCurrentAdmin();
-    if (!admin) {
-      router.push('/dashboard/login');
-    } else {
-      setLoading(false);
-      try {
-        const brand = db.getBranding();
-        if (brand && brand.logoText) {
-          setLogoText(brand.logoText);
-        }
-      } catch (err) {
-        console.error('Gagal mengambil data branding', err);
-      }
+    try {
+      const brand = db.getBranding();
+      if (brand && brand.logoText) setLogoText(brand.logoText);
+    } catch (err) {
+      console.error('Gagal mengambil data branding', err);
     }
-  }, [router]);
+    fetch('/api/hr/me')
+      .then((r) => r.json())
+      .then((j) => { if (j.success) { setPeran(j.peran ?? null); setEmail(j.email ?? ''); } })
+      .catch(() => {});
+  }, []);
 
-  const handleLogout = () => {
-    db.setCurrentAdmin(null);
-    router.push('/dashboard/login');
+  const handleLogout = async () => {
+    try { await getSupabaseBrowser().auth.signOut(); } catch { /* sesi sudah habis */ }
+    router.push('/hr/login');
   };
 
   const navItems = [
-    { name: 'Ringkasan', path: '/dashboard', icon: '📊' },
-    { name: 'Visitor Analytics', path: '/dashboard/analytics', icon: '📈' },
-    { name: 'AI Canvassing', path: '/dashboard/canvassing', icon: '🎯' },
-    { name: 'Daftar Pesanan', path: '/dashboard/orders', icon: '🛍️' },
-    { name: 'Kelola Afiliasi', path: '/dashboard/affiliate', icon: '💸' },
-    { name: 'Loyalty Stempel', path: '/dashboard/stempel', icon: '🏵️' },
-    { name: 'Database Member', path: '/dashboard/members', icon: '👥' },
-    { name: 'Katalog Produk', path: '/dashboard/products', icon: '🥤' },
-    { name: 'Manajemen Promo', path: '/dashboard/promo', icon: '🎟️' },
-    { name: 'Biaya Pengiriman', path: '/dashboard/settings', icon: '🚚' },
-    { name: 'Media & Branding', path: '/dashboard/branding', icon: '🎨' },
-    { name: 'Pendaftar Mitra', path: '/dashboard/mitra', icon: '🤝' },
-    { name: 'Pesanan & Top-Up Mitra', path: '/dashboard/mitra-pesanan', icon: '📦' },
-    { name: 'Mitra per Wilayah', path: '/dashboard/mitra-wilayah', icon: '🗺️' },
-    { name: 'Ringkasan Kemitraan', path: '/dashboard/mitra-ringkasan', icon: '📑' },
-    { name: 'Materi & Event Mitra', path: '/dashboard/mitra-materi', icon: '🎬' },
-    { name: 'Kelola Karyawan', path: '/dashboard/karyawan', icon: '🧑‍🍳' },
-    { name: 'Jadwal Shift', path: '/dashboard/jadwal', icon: '🗓️' },
-    { name: 'Payroll (SIAP)', path: '/dashboard/payroll', icon: '💵' },
-    { name: 'Validasi SOP', path: '/dashboard/validasi', icon: '✅' },
+    { name: 'Ringkasan', path: '/dashboard', icon: '📊', izin: ['owner', 'admin'] },
+    { name: 'Visitor Analytics', path: '/dashboard/analytics', icon: '📈', izin: ['owner', 'admin'] },
+    { name: 'AI Canvassing', path: '/dashboard/canvassing', icon: '🎯', izin: ['owner', 'admin'] },
+    { name: 'Daftar Pesanan', path: '/dashboard/orders', icon: '🛍️', izin: ['owner', 'admin'] },
+    { name: 'Kelola Afiliasi', path: '/dashboard/affiliate', icon: '💸', izin: ['owner', 'admin'] },
+    { name: 'Loyalty Stempel', path: '/dashboard/stempel', icon: '🏵️', izin: ['owner', 'admin'] },
+    { name: 'Database Member', path: '/dashboard/members', icon: '👥', izin: ['owner', 'admin'] },
+    { name: 'Katalog Produk', path: '/dashboard/products', icon: '🥤', izin: ['owner', 'admin'] },
+    { name: 'Manajemen Promo', path: '/dashboard/promo', icon: '🎟️', izin: ['owner', 'admin'] },
+    { name: 'Biaya Pengiriman', path: '/dashboard/settings', icon: '🚚', izin: ['owner', 'admin'] },
+    { name: 'Media & Branding', path: '/dashboard/branding', icon: '🎨', izin: ['owner', 'admin'] },
+    { name: 'Pendaftar Mitra', path: '/dashboard/mitra', icon: '🤝', izin: ['owner', 'admin'] },
+    { name: 'Pesanan & Top-Up Mitra', path: '/dashboard/mitra-pesanan', icon: '📦', izin: ['owner', 'admin', 'manager'] },
+    { name: 'Mitra per Wilayah', path: '/dashboard/mitra-wilayah', icon: '🗺️', izin: ['owner', 'admin', 'manager'] },
+    { name: 'Ringkasan Kemitraan', path: '/dashboard/mitra-ringkasan', icon: '📑', izin: ['owner', 'admin', 'manager'] },
+    { name: 'Materi & Event Mitra', path: '/dashboard/mitra-materi', icon: '🎬', izin: ['owner', 'admin', 'manager'] },
+    { name: 'Kelola Karyawan', path: '/dashboard/karyawan', icon: '🧑‍🍳', izin: ['owner', 'admin'] },
+    { name: 'Jadwal Shift', path: '/dashboard/jadwal', icon: '🗓️', izin: ['owner', 'admin'] },
+    { name: 'Payroll (SIAP)', path: '/dashboard/payroll', icon: '💵', izin: ['owner', 'admin'] },
+    { name: 'Validasi SOP', path: '/dashboard/validasi', icon: '✅', izin: ['owner', 'admin', 'manager'] },
   ];
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <p className="text-gray-500 font-light">Memeriksa hak akses admin...</p>
-      </div>
-    );
-  }
+  // Sebelum perannya terbaca, seluruh menu ditampilkan: menyembunyikan
+  // dulu lalu memunculkan membuat daftar melompat di depan mata.
+  const menu = peran
+    ? navItems.filter((i) => !i.izin || i.izin.includes(peran))
+    : navItems;
 
   return (
     <div className="min-h-screen bg-white flex flex-col md:flex-row">
@@ -78,10 +77,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
           <div className="mb-8 text-center md:text-left">
             <span className="font-serif italic text-gold text-base">Dashboard Pengelola</span>
             <h2 className="text-3xl font-serif font-extrabold text-white mt-1.5">{logoText}</h2>
+            {email && (
+              <p className="text-[11px] text-white/60 mt-2 break-all">
+                {email}{peran ? ` · ${peran}` : ''}
+              </p>
+            )}
           </div>
 
           <nav className="space-y-1.5">
-            {navItems.map((item) => {
+            {menu.map((item) => {
               const isActive = pathname === item.path;
               return (
                 <Link key={item.path} href={item.path}>

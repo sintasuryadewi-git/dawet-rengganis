@@ -1303,14 +1303,6 @@ export const db = {
                 window.dispatchEvent(new Event('rengganis_branding_synced'));
               }
             }
-            
-            // Background sync admin credentials
-            if (data.admin_username && data.admin_password) {
-              setStorage('rengganis_admin_credentials', {
-                username: data.admin_username,
-                password: data.admin_password
-              });
-            }
           }
         },
         (err: any) => console.error('[Supabase store_settings Sync Background Error]', err)
@@ -1700,41 +1692,9 @@ export const db = {
     setStorage('rengganis_current_member', member);
   },
 
-  getCurrentAdmin(): string | null {
-    return getStorage<string | null>('rengganis_current_admin', null);
-  },
 
-  setCurrentAdmin(username: string | null): void {
-    setStorage('rengganis_current_admin', username);
-  },
 
-  getAdminCredentials() {
-    return getStorage<{ username: string; password: string }>('rengganis_admin_credentials', {
-      username: 'admin',
-      password: 'admin'
-    });
-  },
 
-  saveAdminCredentials(creds: { username: string; password: string }): void {
-    setStorage('rengganis_admin_credentials', creds);
-
-    if (hasSupabase()) {
-      supabase
-        .from('store_settings')
-        .update({
-          admin_username: creds.username,
-          admin_password: creds.password
-        })
-        .eq('id', 1)
-        .then(
-          ({ error }) => {
-            if (error) console.error('[Supabase admin credentials Save Error]', error);
-            else console.log('[Supabase admin credentials Success] Credentials sync\'d.');
-          },
-          (err: any) => console.error('[Supabase admin credentials Save Exception]', err)
-        );
-    }
-  },
 
   // Coupons CRUD helpers
   async getCoupons(): Promise<Coupon[]> {
