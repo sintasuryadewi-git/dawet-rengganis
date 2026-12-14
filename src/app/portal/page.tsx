@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation';
-import { getCurrentHrUser } from '@/lib/hr-auth';
+import { jagaPortal } from '@/lib/portal-gate';
 import { getStaffDashboard } from '@/lib/hrStaff';
 import PortalDashboard from './PortalDashboard';
 
@@ -16,8 +15,7 @@ export default async function PortalPage({
 }: {
   searchParams: { period?: string };
 }) {
-  const user = await getCurrentHrUser();
-  if (!user) redirect('/hr/login?next=/portal');
+  const user = await jagaPortal('/portal');
 
   if (!user.employeeId) {
     return (

@@ -110,6 +110,25 @@ export async function POST(request: Request) {
   const tanggal = todayWIB();
   const jam = body.jamClockIn || nowHMWIB();
 
+  // 3b. Hari ini sudah tercatat izin/cuti/sakit yang disetujui?
+  //
+  // Tanpa penjagaan ini, clock-in akan menimpa baris absensi hasil
+  // persetujuan owner: pengajuannya tetap tertulis "disetujui" sementara
+  // absensinya berubah jadi Hadir, dan dua catatan itu saling membantah.
+  const { data: sudahIzin } = await supabaseAdmin
+    .from('attendance')
+    .select('status, sumber')
+    .eq('employee_id', employeeId)
+    .eq('tanggal', tanggal)
+    .single();
+  if (sudahIzin?.sumber === 'izin') {
+    return NextResponse.json({
+      success: false,
+      error: `Hari ini sudah tercatat ${sudahIzin.status} dari pengajuan yang disetujui. ` +
+        'Kalau ternyata kamu masuk, minta owner mengoreksinya lewat Koreksi Absensi.',
+    }, { status: 409 });
+  }
+
   // 4. Jadwal hari ini (untuk jam shift)
   const { data: sch } = await supabaseAdmin
     .from('schedules')
@@ -151,6 +170,10 @@ export async function POST(request: Request) {
       employee_id: employeeId,
       tanggal,
       status: evalRes.status,
+      // Hadir dan Telat selalu hari yang dibayar — yang dikikis keterlambatan
+      // hanyalah tunjangan kinerja di atas upah dasar, bukan upahnya.
+      dibayar: true,
+      sumber: 'clockin',
       jam_in: evalRes.jamIn,
       menit_telat: evalRes.menitTelat,
       clockin_lat: lat,

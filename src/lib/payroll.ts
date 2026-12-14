@@ -46,6 +46,16 @@ export interface DayInput {
   jamLembur: number;
   sopMiss: number;           // jumlah item SOP belum tercentang hari itu
   approved: boolean;         // tervalidasi manager
+  /**
+   * Khusus hari yang TIDAK dikerjakan (Izin/Sakit/Cuti). true = hari itu
+   * tetap dibayar. Diisi saat owner menyetujui pengajuan:
+   *   Cuti disetujui ....... true
+   *   Sakit + surat dokter . true
+   *   Sakit tanpa surat .... false
+   *   Izin ................. false
+   * Hari Alpha tidak pernah dibayar, jadi nilainya diabaikan.
+   */
+  dibayar?: boolean | null;
 }
 
 export interface PayrollResult {
@@ -53,7 +63,11 @@ export interface PayrollResult {
   nama: string;
   basis: BasisBayar;
   hariJadwal: number; hadir: number; telat: number; alpha: number;
-  izin: number; sakit: number; cuti: number;
+  izin: number; sakit: number; cuti: number; libur: number;
+  /** Hari terjadwal yang tidak dikerjakan DAN tidak dibayar (izin, sakit tanpa surat, alpha). */
+  hariTidakDibayar: number;
+  /** Hari terjadwal yang tidak dikerjakan tapi tetap dibayar (cuti, sakit bersurat, libur). */
+  hariDibayarTanpaKerja: number;
   totalTelatMenit: number; totalLembur: number; totalJamKerja: number;
   sopMissTotal: number; sopFullDays: number; approvedDays: number;
   // Upah dasar (dilindungi)
@@ -81,29 +95,44 @@ export function computePayroll(
   s: PayrollSettings
 ): PayrollResult {
   const basis = emp.basis_bayar || 'Bulanan';
-  let hariJadwal = 0, hadir = 0, telat = 0, alpha = 0, izin = 0, sakit = 0, cuti = 0;
+  let hariJadwal = 0, hadir = 0, telat = 0, alpha = 0, izin = 0, sakit = 0, cuti = 0, libur = 0;
   let totalTelatMenit = 0, totalLembur = 0, totalJamKerja = 0;
   let sopMissTotal = 0, sopFullDays = 0, approvedDays = 0;
+  let hariTidakDibayar = 0, hariDibayarTanpaKerja = 0, jamDibayarTanpaKerja = 0;
 
   for (const d of days) {
     if (d.code === 'OFF') continue;
     hariJadwal++;
     const st = d.status || 'Alpha';
+    const bekerja = st === 'Hadir' || st === 'Telat';
+
     if (st === 'Hadir') hadir++;
     else if (st === 'Telat') { hadir++; telat++; totalTelatMenit += Math.max((d.menitTelat || 0) - s.toleransi_telat, 0); }
     else if (st === 'Izin') izin++;
     else if (st === 'Sakit') sakit++;
     else if (st === 'Cuti') cuti++;
+    else if (st === 'Libur') libur++;
     else alpha++;
 
-    if (st === 'Hadir' || st === 'Telat') {
+    if (bekerja) {
       const jk = (d.jamIn && d.jamOut) ? hoursBetween(d.jamIn, d.jamOut) : hoursBetween(d.shiftIn, d.shiftOut);
       totalJamKerja += jk;
+      totalLembur += d.jamLembur || 0;
+      // SOP hanya dinilai pada hari yang BENAR-BENAR dikerjakan. Sebelumnya
+      // erosi SOP berjalan di semua hari terjadwal, jadi satu hari sakit
+      // dihitung melewatkan seluruh item SOP — dihukum karena tidak
+      // mengerjakan SOP di hari dia tidak masuk.
+      sopMissTotal += d.sopMiss || 0;
+      if ((d.sopMiss || 0) === 0) sopFullDays++;
+      if (d.approved) approvedDays++;
+    } else if (st === 'Libur' || d.dibayar === true) {
+      // Cuti, sakit bersurat, dan hari yang dinyatakan libur: tetap dibayar.
+      hariDibayarTanpaKerja++;
+      jamDibayarTanpaKerja += hoursBetween(d.shiftIn, d.shiftOut);
+    } else {
+      // Izin, sakit tanpa surat, dan alpha: tidak dibayar.
+      hariTidakDibayar++;
     }
-    totalLembur += d.jamLembur || 0;
-    sopMissTotal += d.sopMiss || 0;
-    if ((d.sopMiss || 0) === 0) sopFullDays++;
-    if (d.approved) approvedDays++;
   }
 
   const hariMasuk = hadir; // termasuk telat
@@ -117,11 +146,13 @@ export function computePayroll(
   if (basis === 'Bulanan') {
     gajiPokok = emp.gaji_pokok || 0;
     tunjJabatan = emp.tunj_jabatan || 0;
-    penyesuaianAlpha = alpha * upahHarianUnit; // no-work-no-pay (bukan denda)
+    // no-work-no-pay (bukan denda) — HANYA untuk hari yang tidak dibayar.
+    // Cuti dan sakit bersurat tidak dipotong di sini.
+    penyesuaianAlpha = Math.round(hariTidakDibayar * upahHarianUnit);
   } else if (basis === 'Harian') {
-    upahHarianTotal = hariMasuk * (emp.upah_harian || 0);
+    upahHarianTotal = (hariMasuk + hariDibayarTanpaKerja) * (emp.upah_harian || 0);
   } else { // Per Jam
-    upahJamTotal = Math.round(totalJamKerja * (emp.upah_per_jam || 0));
+    upahJamTotal = Math.round((totalJamKerja + jamDibayarTanpaKerja) * (emp.upah_per_jam || 0));
   }
   const upahDasar = gajiPokok + tunjJabatan + upahHarianTotal + upahJamTotal + tunjMakan + tunjTransport + lembur - penyesuaianAlpha;
 
@@ -130,8 +161,18 @@ export function computePayroll(
   const erosiTelat = totalTelatMenit * s.pengurang_kinerja_per_menit;
   const erosiSOP = sopMissTotal * s.pengurang_sop_per_item;
   const tunjKinerja = Math.max(0, tkMaks - erosiTelat - erosiSOP);
-  const onTrack = telat === 0 && alpha === 0 && hariMasuk > 0
-    && sopFullDays === hariJadwal && approvedDays === hariJadwal;
+  // Bonus disiplin. Dua perubahan dari versi sebelumnya:
+  //
+  // 1. approvedDays KELUAR dari syarat. Sebelumnya bonus menuntut manager
+  //    memvalidasi SOP di setiap hari terjadwal — satu hari terlewat
+  //    divalidasi dan bonus karyawan hangus, karena kelalaian orang lain.
+  // 2. Yang menghanguskan bonus adalah hari TIDAK DIBAYAR, bukan alpha saja:
+  //    izin dan sakit tanpa surat ikut, cuti dan sakit bersurat tidak.
+  //
+  // sopFullDays kini dibandingkan dengan hari yang dikerjakan, bukan hari
+  // terjadwal — hari cuti tidak punya SOP untuk dinilai.
+  const onTrack = telat === 0 && hariTidakDibayar === 0 && hariMasuk > 0
+    && sopFullDays === hariMasuk;
   const bonusDisiplin = (s.bonus_disiplin_aktif && onTrack) ? s.bonus_disiplin : 0;
   const komponenVariabel = tunjKinerja + bonusDisiplin;
 
@@ -141,7 +182,8 @@ export function computePayroll(
 
   return {
     employeeId: emp.id, nama: emp.nama, basis,
-    hariJadwal, hadir, telat, alpha, izin, sakit, cuti,
+    hariJadwal, hadir, telat, alpha, izin, sakit, cuti, libur,
+    hariTidakDibayar, hariDibayarTanpaKerja,
     totalTelatMenit, totalLembur, totalJamKerja,
     sopMissTotal, sopFullDays, approvedDays,
     gajiPokok, tunjJabatan, tunjMakan, tunjTransport, upahHarianTotal, upahJamTotal, lembur,

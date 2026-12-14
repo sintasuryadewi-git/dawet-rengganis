@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation';
-import { getCurrentHrUser } from '@/lib/hr-auth';
+import { jagaPortal } from '@/lib/portal-gate';
 import ClockInClient from './ClockInClient';
 
 /**
@@ -10,8 +9,7 @@ import ClockInClient from './ClockInClient';
 export const dynamic = 'force-dynamic';
 
 export default async function ClockInPage() {
-  const user = await getCurrentHrUser();
-  if (!user) redirect('/hr/login?next=/portal/clockin');
+  const user = await jagaPortal('/portal/clockin');
 
   if (!user.employeeId) {
     return (

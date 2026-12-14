@@ -103,6 +103,12 @@ export default function PortalDashboard({ data }: { data: StaffDashboard }) {
               ✓ Isi SOP
             </a>
           </div>
+          <a
+            href="/portal/izin"
+            className="mt-2 block rounded-xl bg-[#f7ecdc] border border-[#e6d6ba] text-[#243528] py-2.5 text-center text-sm font-bold"
+          >
+            📝 Ajukan izin / cuti / sakit
+          </a>
         </div>
 
         {/* Gaji berjalan */}
