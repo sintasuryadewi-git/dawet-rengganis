@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       klaimId: id, setuju, nominal: Number(body.nominal) || 0, alasan, oleh: user.userId,
     });
     if (!hasil.ok) return NextResponse.json({ success: false, error: hasil.error }, { status: 400 });
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, stokDisesuaikan: hasil.stokDisesuaikan });
   }
 
   if (body.aksi === 'cashback') {

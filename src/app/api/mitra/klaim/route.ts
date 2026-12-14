@@ -25,6 +25,7 @@ export async function POST(request: Request) {
   let body: {
     pesananId?: string; jumlahBotol?: number; deskripsi?: string;
     buktiUrl?: string; buktiTipe?: string; buktiWaktu?: string;
+    nama?: string; ukuran?: string;
   };
   try { body = await request.json(); } catch {
     return NextResponse.json({ success: false, error: 'Body JSON tidak valid.' }, { status: 400 });
@@ -67,6 +68,8 @@ export async function POST(request: Request) {
   const hasil = await ajukanKlaim({
     mitraId: mitra.mitraId,
     pesananId,
+    nama: String(body.nama || '').trim().slice(0, 60) || null,
+    ukuran: String(body.ukuran || '').trim().slice(0, 10) || null,
     jumlahBotol: Math.round(Number(body.jumlahBotol) || 0),
     deskripsi: deskripsi.slice(0, 600),
     buktiUrl: buktiUrl.slice(0, 1000),

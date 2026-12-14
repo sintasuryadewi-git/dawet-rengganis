@@ -23,6 +23,8 @@ export interface Klaim {
   pesananTotalBotol: number;
   tglDiterima: string | null;
   jumlahBotol: number;
+  nama: string | null;
+  ukuran: string | null;
   deskripsi: string;
   buktiUrl: string;
   buktiTipe: 'video' | 'foto';
@@ -36,7 +38,7 @@ export interface Klaim {
 }
 
 const KOLOM =
-  'id, mitra_id, pesanan_id, jumlah_botol, deskripsi, bukti_url, bukti_tipe, bukti_waktu, ' +
+  'id, mitra_id, pesanan_id, jumlah_botol, nama, ukuran, deskripsi, bukti_url, bukti_tipe, bukti_waktu, ' +
   'status, nominal_ganti, alasan, diputus_oleh, diputus_at, created_at, ' +
   'mitra_dropship(nama, no_hp), mitra_pesanan(kode, subtotal, total_botol, tgl_diterima)';
 
@@ -54,6 +56,8 @@ function petakan(r: Record<string, unknown>): Klaim {
     pesananTotalBotol: Number(pesanan.total_botol) || 0,
     tglDiterima: (pesanan.tgl_diterima as string) || null,
     jumlahBotol: Number(r.jumlah_botol) || 0,
+    nama: (r.nama as string) || null,
+    ukuran: (r.ukuran as string) || null,
     deskripsi: (r.deskripsi as string) || '',
     buktiUrl: (r.bukti_url as string) || '',
     buktiTipe: ((r.bukti_tipe as string) === 'foto' ? 'foto' : 'video'),
@@ -103,6 +107,7 @@ const PESAN: Record<string, string> = {
   BUKTI_WAKTU_TIDAK_MASUK_AKAL:
     'Waktu rekam berkas ini di luar masa klaim — bukti harus direkam setelah barang sampai.',
   KLAIM_SUDAH_ADA: 'Masih ada klaim untuk pesanan ini yang menunggu keputusan.',
+  PRODUK_BUKAN_DARI_PESANAN_INI: 'Produk itu tidak ada di pesanan ini.',
 };
 
 function terjemahkan(pesan: string): string {
@@ -111,7 +116,7 @@ function terjemahkan(pesan: string): string {
     return `Batas klaim ${detail || BATAS_KLAIM_HARI} hari sejak barang diterima sudah lewat.`;
   }
   if (kode === 'JUMLAH_TIDAK_VALID') {
-    return `Jumlah botol rusak harus antara 1 dan ${detail || '—'}.`;
+    return `Jumlah botol rusak harus antara 1 dan ${detail || '—'} — sebanyak yang ada di pesanan itu.`;
   }
   return PESAN[kode] ?? 'Klaim gagal diajukan.';
 }
@@ -121,6 +126,8 @@ export async function ajukanKlaim(args: {
   mitraId: string;
   pesananId: string;
   jumlahBotol: number;
+  nama: string | null;
+  ukuran: string | null;
   deskripsi: string;
   buktiUrl: string;
   buktiTipe: string;
@@ -136,6 +143,8 @@ export async function ajukanKlaim(args: {
     p_bukti_tipe: args.buktiTipe,
     p_bukti_waktu: args.buktiWaktu,
     p_batas_hari: BATAS_KLAIM_HARI,
+    p_nama: args.nama,
+    p_ukuran: args.ukuran,
   });
   if (error) return { ok: false, error: terjemahkan(error.message || '') };
   const hasil = (data ?? {}) as { klaim_id?: string };
@@ -149,16 +158,19 @@ export async function putuskanKlaim(args: {
   nominal: number;
   alasan: string;
   oleh: string;
-}): Promise<{ ok: boolean; error?: string }> {
+}): Promise<{ ok: boolean; error?: string; stokDisesuaikan?: boolean }> {
   if (!isAdminConfigured()) return { ok: false, error: 'Server belum dikonfigurasi.' };
-  const { error } = await getSupabaseAdmin().rpc('mitra_putuskan_klaim', {
+  const { data, error } = await getSupabaseAdmin().rpc('mitra_putuskan_klaim', {
     p_klaim_id: args.klaimId,
     p_setuju: args.setuju,
     p_nominal: Math.max(0, Math.round(args.nominal || 0)),
     p_alasan: args.alasan || null,
     p_oleh: args.oleh,
   });
-  if (!error) return { ok: true };
+  if (!error) {
+    const h = (data ?? {}) as { stok_disesuaikan?: boolean };
+    return { ok: true, stokDisesuaikan: Boolean(h.stok_disesuaikan) };
+  }
   const [kode, detail] = (error.message || '').split(':');
   if (kode === 'KLAIM_SUDAH_DIPUTUS') return { ok: false, error: 'Klaim ini sudah diputus sebelumnya.' };
   if (kode === 'NOMINAL_KOSONG') return { ok: false, error: 'Isi nominal ganti rugi dulu.' };

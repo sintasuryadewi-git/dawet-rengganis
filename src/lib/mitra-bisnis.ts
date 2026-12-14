@@ -40,6 +40,30 @@ export const LABEL_TIPE_MUTASI: Record<TipeMutasi, string> = {
 /** Mitra dihitung tidak aktif bila tidak memesan selama ini. */
 export const BULAN_NONAKTIF = 3;
 
+/**
+ * Masa simpan botol, dihitung sejak barang diterima mitra.
+ * IDEAL: sebaiknya sudah habis terjual. MAKS: batas aman terakhir.
+ */
+export const MASA_SIMPAN_IDEAL_HARI = 3;
+export const MASA_SIMPAN_MAKS_HARI = 5;
+
+export type KondisiBatch = 'segar' | 'segera' | 'lewat';
+
+/** Kondisi sekumpulan botol menurut umurnya dalam hari. */
+export function kondisiUmur(umurHari: number): KondisiBatch {
+  if (umurHari > MASA_SIMPAN_MAKS_HARI) return 'lewat';
+  if (umurHari >= MASA_SIMPAN_IDEAL_HARI) return 'segera';
+  return 'segar';
+}
+
+/** Selisih hari antara dua tanggal 'YYYY-MM-DD'. */
+export function selisihHari(dari: string, sampai: string): number {
+  const a = Date.parse(dari.slice(0, 10) + 'T00:00:00Z');
+  const b = Date.parse(sampai.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((b - a) / 86_400_000);
+}
+
 export type StatusKlaim = 'menunggu' | 'disetujui' | 'ditolak';
 
 export const LABEL_KLAIM: Record<StatusKlaim, string> = {
