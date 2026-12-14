@@ -50,6 +50,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
     { name: 'Biaya Pengiriman', path: '/dashboard/settings', icon: '🚚' },
     { name: 'Media & Branding', path: '/dashboard/branding', icon: '🎨' },
     { name: 'Pendaftar Mitra', path: '/dashboard/mitra', icon: '🤝' },
+    { name: 'Pesanan & Top-Up Mitra', path: '/dashboard/mitra-pesanan', icon: '📦' },
     { name: 'Kelola Karyawan', path: '/dashboard/karyawan', icon: '🧑‍🍳' },
     { name: 'Jadwal Shift', path: '/dashboard/jadwal', icon: '🗓️' },
     { name: 'Payroll (SIAP)', path: '/dashboard/payroll', icon: '💵' },
