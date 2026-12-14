@@ -43,3 +43,14 @@ h1, h2, h3, h4, h5, h6 {
   animation-play-state: paused;
 }
 
+/* Kolom jumlah di katalog mitra: panah bawaan browser memakan lebar
+   dan membuat angka sulit dibaca di layar sempit. */
+input[type="number"].qty-mitra {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type="number"].qty-mitra::-webkit-outer-spin-button,
+input[type="number"].qty-mitra::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

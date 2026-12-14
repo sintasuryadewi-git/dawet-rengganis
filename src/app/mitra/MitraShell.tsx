@@ -1,0 +1,562 @@
+'use client';
+
+import { useMemo, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Produk, Mutasi, Pesanan } from '@/lib/mitra-order';
+import {
+  MIN_BOTOL_PER_PESANAN, STATUS_PESANAN, TAHAP_PESANAN,
+  JANJI_VERIFIKASI_MENIT, rp, tanggalID, hariIniWIB,
+} from '@/lib/mitra-bisnis';
+
+const C = {
+  forest: '#173F32', green: '#496B4E', ivory: '#F7F3E9', cream: '#FFFDF7',
+  gold: '#C5A66B', brown: '#382E25', taupe: '#B5A58F', muted: '#6F6354',
+  sand: '#EFE6D5', ok: '#4a7329', warn: '#A85716',
+};
+
+type Tab = 'beranda' | 'katalog' | 'keranjang' | 'pesanan' | 'saldo' | 'target';
+
+type Props = {
+  nama: string; kota: string | null; noHp: string; waAdmin: string;
+  saldo: number; tertahan: number; mutasi: Mutasi[];
+  katalog: Produk[]; pesanan: Pesanan[];
+  targetTab: ReactNode;
+};
+
+const badgeStyle: Record<string, { bg: string; fg: string }> = {
+  menunggu_konfirmasi: { bg: '#FDF0D8', fg: C.warn },
+  diproses:            { bg: '#E2ECF7', fg: '#1f5c94' },
+  dikirim:             { bg: 'rgba(73,107,78,.17)', fg: C.green },
+  selesai:             { bg: 'rgba(94,143,52,.17)', fg: C.ok },
+  dibatalkan:          { bg: '#FBE9E3', fg: '#8A3F10' },
+};
+
+export default function MitraShell({
+  nama, kota, noHp, waAdmin, saldo, tertahan, mutasi, katalog, pesanan, targetTab,
+}: Props) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>('beranda');
+  const [ukuran, setUkuran] = useState<string>(katalog[0]?.ukuran ?? '150');
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [metode, setMetode] = useState<'kirim' | 'ambil'>('kirim');
+  const [tanggal, setTanggal] = useState(hariIniWIB());
+  const [alamat, setAlamat] = useState('');
+  const [catatan, setCatatan] = useState('');
+  const [kirim, setKirim] = useState(false);
+  const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null);
+  const [memproses, setMemproses] = useState<string | null>(null);
+
+  const ukuranTersedia = useMemo(() => {
+    const unik: string[] = [];
+    katalog.forEach((p) => { if (!unik.includes(p.ukuran)) unik.push(p.ukuran); });
+    return unik.sort();
+  }, [katalog]);
+  const produkById = useMemo(() => new Map(katalog.map((p) => [p.id, p])), [katalog]);
+
+  const isi = useMemo(
+    () => Object.entries(cart).filter(([, q]) => q > 0)
+      .map(([id, q]) => ({ produk: produkById.get(id)!, qty: q }))
+      .filter((x) => x.produk),
+    [cart, produkById],
+  );
+  const botol = isi.reduce((a, x) => a + x.qty, 0);
+  const subtotal = isi.reduce((a, x) => a + x.qty * x.produk.hargaMitra, 0);
+  const untung = isi.reduce((a, x) => a + x.qty * Math.max(0, x.produk.hargaAnjuran - x.produk.hargaMitra), 0);
+  const kurangBotol = Math.max(0, MIN_BOTOL_PER_PESANAN - botol);
+  const kurangSaldo = Math.max(0, subtotal - saldo);
+  const bolehKirim = botol > 0 && kurangBotol === 0 && kurangSaldo === 0 && (metode === 'ambil' || alamat.trim().length > 0);
+
+  const perluAksi = pesanan.filter((p) => p.status === 'dikirim');
+  const aktif = pesanan.filter((p) => p.status !== 'selesai' && p.status !== 'dibatalkan');
+  const botolBulanIni = pesanan
+    .filter((p) => p.status !== 'dibatalkan' && p.tanggal.slice(0, 7) === hariIniWIB().slice(0, 7))
+    .reduce((a, p) => a + p.totalBotol, 0);
+
+  function setQty(id: string, v: number) {
+    setCart((c) => ({ ...c, [id]: Math.max(0, Math.round(v) || 0) }));
+  }
+
+  async function kirimPesanan() {
+    setKirim(true); setPesan(null);
+    try {
+      const res = await fetch('/api/mitra/pesanan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          metode, tanggalTerima: tanggal,
+          alamat: metode === 'kirim' ? alamat : '',
+          catatan,
+          items: isi.map((x) => ({ produkId: x.produk.id, qty: x.qty })),
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) { setPesan({ tipe: 'err', teks: json.error || 'Pesanan gagal disimpan.' }); return; }
+      setCart({}); setCatatan('');
+      setPesan({ tipe: 'ok', teks: `Pesanan ${json.kode} masuk. Saldo dipotong ${rp(json.subtotal)}, sisa ${rp(json.saldoSisa)}.` });
+      setTab('pesanan');
+      router.refresh();
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server. Coba lagi sebentar.' });
+    } finally { setKirim(false); }
+  }
+
+  async function konfirmasiTerima(p: Pesanan) {
+    if (!confirm(`Pastikan ${p.totalBotol} botol pesanan ${p.kode} sudah kamu terima dan jumlahnya sesuai. Setelah dikonfirmasi, pesanan ditandai Selesai.`)) return;
+    setMemproses(p.id);
+    try {
+      const res = await fetch(`/api/mitra/pesanan/${p.id}/terima`, { method: 'POST' });
+      const json = await res.json();
+      if (!json.success) { setPesan({ tipe: 'err', teks: json.error || 'Gagal menyimpan konfirmasi.' }); return; }
+      setPesan({ tipe: 'ok', teks: `Pesanan ${p.kode} ditandai selesai.` });
+      router.refresh();
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server.' });
+    } finally { setMemproses(null); }
+  }
+
+  const waPesan = (teks: string) => `https://wa.me/${waAdmin}?text=${encodeURIComponent(teks)}`;
+  const kartu = { background: C.cream, border: `1px solid ${C.taupe}66` };
+  const inputCls = 'w-full rounded-xl px-4 py-3 text-sm outline-none';
+  const inputStyle = { background: '#fff', border: `1px solid ${C.taupe}88`, color: C.brown };
+
+  const tabs: { id: Tab; label: string; dot?: number }[] = [
+    { id: 'beranda', label: 'Beranda' },
+    { id: 'katalog', label: 'Katalog' },
+    { id: 'keranjang', label: 'Keranjang', dot: botol || undefined },
+    { id: 'pesanan', label: 'Pesanan', dot: perluAksi.length || undefined },
+    { id: 'saldo', label: 'Saldo' },
+    { id: 'target', label: 'Target' },
+  ];
+
+  return (
+    <main className="min-h-screen pb-12" style={{ background: C.ivory }}>
+      <header className="px-5 py-4" style={{ background: C.forest }}>
+        <div className="max-w-2xl mx-auto flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] tracking-[0.25em] uppercase mb-1" style={{ color: C.gold }}>Dashboard Mitra</p>
+            <h1 className="font-serif text-xl" style={{ color: C.ivory }}>Halo, {nama}</h1>
+            <p className="text-xs mt-0.5" style={{ color: '#F7F3E999' }}>{kota ? `${kota} · ` : ''}{noHp}</p>
+          </div>
+          <span className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full" style={{ background: C.gold, color: '#3A2D12' }}>
+            MITRA AKTIF
+          </span>
+        </div>
+      </header>
+
+      <nav className="sticky top-0 z-20 px-5 py-2" style={{ background: 'rgba(247,243,233,.96)', borderBottom: `1px solid ${C.taupe}55`, backdropFilter: 'blur(8px)' }}>
+        <div className="max-w-2xl mx-auto flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          {tabs.map((t) => (
+            <button key={t.id} onClick={() => setTab(t.id)} aria-selected={tab === t.id} role="tab"
+              className="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap"
+              style={tab === t.id ? { background: C.forest, color: C.ivory } : { color: C.muted }}>
+              {t.label}
+              {t.dot ? (
+                <span className="ml-1.5 inline-grid place-items-center rounded-full px-1.5 text-[10px] font-bold"
+                  style={{ background: tab === t.id ? C.gold : C.warn, color: tab === t.id ? '#3A2D12' : '#fff', minWidth: 18, height: 18 }}>
+                  {t.dot}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <div className="max-w-2xl mx-auto px-5 pt-4 space-y-4">
+        {pesan && (
+          <div className="rounded-2xl px-4 py-3 text-[13px]" style={pesan.tipe === 'ok'
+            ? { background: 'rgba(94,143,52,.12)', border: '1px solid rgba(94,143,52,.4)', color: '#2F4A18' }
+            : { background: '#FBE9E3', border: '1px solid rgba(168,87,22,.45)', color: '#8A3F10' }}>
+            {pesan.teks}
+          </div>
+        )}
+
+        {/* ---------------- BERANDA ---------------- */}
+        {tab === 'beranda' && (
+          <>
+            <div className="rounded-3xl p-6" style={{ background: C.forest }}>
+              <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: C.gold }}>Saldo belanja</p>
+              <p className="font-serif text-4xl font-bold mt-1" style={{ color: C.ivory }}>{rp(saldo)}</p>
+              <p className="text-[13px] mt-2" style={{ color: '#F7F3E9D0' }}>
+                Semua pesanan dibayar penuh dari saldo ini. Kalau kurang, top up dulu.
+                {tertahan > 0 && ` Ada ${rp(tertahan)} top-up menunggu verifikasi admin.`}
+              </p>
+            </div>
+
+            {perluAksi.length > 0 && (
+              <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: '#FDF0D8', border: '1px solid rgba(168,87,22,.35)' }}>
+                <div className="grid place-items-center rounded-full font-bold shrink-0" style={{ width: 34, height: 34, background: C.warn, color: '#fff' }}>!</div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-sm" style={{ color: C.brown }}>{perluAksi.length} pesanan menunggu konfirmasi penerimaanmu</p>
+                  <p className="text-xs" style={{ color: C.muted }}>{perluAksi.map((p) => p.kode).join(' · ')} sudah dikirim</p>
+                </div>
+                <button onClick={() => setTab('pesanan')} className="shrink-0 rounded-full px-4 py-2 text-[13px] font-bold" style={{ background: C.forest, color: C.ivory }}>Buka</button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2.5">
+              {[
+                { b: String(aktif.length), s: 'Pesanan aktif' },
+                { b: String(botolBulanIni), s: 'Botol bulan ini' },
+                { b: String(perluAksi.length), s: 'Perlu tindakanmu' },
+              ].map((x) => (
+                <div key={x.s} className="rounded-2xl px-3 py-4 text-center" style={kartu}>
+                  <b className="block font-serif text-xl" style={{ color: C.forest }}>{x.b}</b>
+                  <span className="text-[11.5px]" style={{ color: C.muted }}>{x.s}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button onClick={() => setTab('katalog')} className="rounded-full py-3.5 text-sm font-bold" style={{ background: C.gold, color: '#3A2D12' }}>Pesan Produk</button>
+              <button onClick={() => setTab('pesanan')} className="rounded-full py-3.5 text-sm font-bold" style={{ ...kartu, color: C.forest }}>Lihat Pesanan</button>
+            </div>
+
+            <div className="rounded-3xl p-5" style={kartu}>
+              <h2 className="font-serif text-lg mb-2" style={{ color: C.forest }}>Pesanan terakhir</h2>
+              {pesanan[0] ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-sm" style={{ color: C.brown }}>#{pesanan[0].kode} · {pesanan[0].totalBotol} botol</p>
+                    <p className="text-xs" style={{ color: C.muted }}>{tanggalID(pesanan[0].tanggal)} · {rp(pesanan[0].subtotal)}</p>
+                  </div>
+                  <Badge status={pesanan[0].status} />
+                </div>
+              ) : (
+                <p className="text-sm" style={{ color: C.muted }}>Belum ada pesanan. Mulai dari tab Katalog.</p>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* ---------------- KATALOG ---------------- */}
+        {tab === 'katalog' && (
+          <>
+            <h2 className="font-serif text-2xl" style={{ color: C.forest }}>Katalog Mitra</h2>
+            <p className="text-[13.5px]" style={{ color: C.muted }}>
+              Harga mitra, dengan harga jual anjuran dari pusat. Ketik langsung jumlahnya kalau pesan banyak.
+            </p>
+            {katalog.length === 0 ? (
+              <div className="rounded-2xl p-6 text-center text-sm" style={kartu}>
+                Katalog belum terisi. Jalankan <code>supabase/mitra_fase_a_schema.sql</code> lebih dulu.
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  {ukuranTersedia.map((u) => {
+                    const contoh = katalog.find((p) => p.ukuran === u);
+                    return (
+                      <button key={u} onClick={() => setUkuran(u)} aria-pressed={ukuran === u}
+                        className="flex-1 rounded-2xl py-3 text-[13.5px] font-bold"
+                        style={ukuran === u ? { background: C.gold, color: '#3A2D12' } : { ...kartu, color: C.brown }}>
+                        Botol {u} ml · {rp(contoh?.hargaMitra ?? 0)}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-3xl overflow-hidden" style={kartu}>
+                  {katalog.filter((p) => p.ukuran === ukuran).map((p, i, arr) => (
+                    <div key={p.id} className="flex items-center gap-3 p-3.5"
+                      style={{ borderBottom: i < arr.length - 1 ? `1px solid ${C.taupe}44` : undefined }}>
+                      <div className="shrink-0 grid place-items-center rounded-xl text-[10px] text-center"
+                        style={{ width: 46, height: 58, background: `linear-gradient(160deg, ${C.sand}, #E2D5BD)`, color: C.muted }}>
+                        {p.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.imageUrl} alt={p.rasa} className="w-full h-full object-cover rounded-xl" />
+                        ) : <span>foto<br />menyusul</span>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-[14.5px]" style={{ color: C.brown }}>{p.rasa}</p>
+                        <p className="text-xs" style={{ color: C.muted }}>Modal {rp(p.hargaMitra)} · anjuran jual {rp(p.hargaAnjuran)}</p>
+                        <p className="text-xs font-semibold" style={{ color: C.ok }}>Untung {rp(Math.max(0, p.hargaAnjuran - p.hargaMitra))}/botol</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button onClick={() => setQty(p.id, (cart[p.id] || 0) - 1)} aria-label={`Kurangi ${p.rasa}`}
+                          className="rounded-lg font-bold" style={{ width: 30, height: 32, background: C.ivory, border: `1px solid ${C.taupe}88`, color: C.forest }}>−</button>
+                        <input type="number" min={0} inputMode="numeric" value={cart[p.id] || 0}
+                          onChange={(e) => setQty(p.id, Number(e.target.value))} aria-label={`Jumlah ${p.rasa}`}
+                          className="qty-mitra text-center font-bold rounded-lg py-1.5"
+                          style={{ width: 52, background: '#fff', border: `1px solid ${C.taupe}88`, color: C.brown }} />
+                        <button onClick={() => setQty(p.id, (cart[p.id] || 0) + 1)} aria-label={`Tambah ${p.rasa}`}
+                          className="rounded-lg font-bold" style={{ width: 30, height: 32, background: C.ivory, border: `1px solid ${C.taupe}88`, color: C.forest }}>+</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="sticky bottom-0 -mx-5 px-5 py-3" style={{ background: C.ivory, boxShadow: '0 -6px 16px rgba(23,63,50,.07)' }}>
+                  <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-serif text-xl leading-tight" style={{ color: C.forest }}>{rp(subtotal)}</p>
+                      <p className="text-xs whitespace-nowrap" style={{ color: C.muted }}>
+                        {botol} botol ·{' '}
+                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                          style={kurangBotol === 0 ? { background: 'rgba(94,143,52,.17)', color: C.ok } : { background: C.sand, color: C.muted }}>
+                          {kurangBotol === 0 ? '✓ minimum terpenuhi' : `min ${MIN_BOTOL_PER_PESANAN} · kurang ${kurangBotol}`}
+                        </span>
+                      </p>
+                    </div>
+                    <button onClick={() => setTab('keranjang')} className="shrink-0 rounded-full px-5 py-3 text-[13.5px] font-bold" style={{ background: C.forest, color: C.ivory }}>
+                      Ke Keranjang
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {/* ---------------- KERANJANG ---------------- */}
+        {tab === 'keranjang' && (
+          <>
+            <h2 className="font-serif text-2xl" style={{ color: C.forest }}>Keranjang &amp; Checkout</h2>
+
+            <div className="rounded-3xl p-4" style={kartu}>
+              {isi.length === 0 ? (
+                <p className="text-[13.5px]" style={{ color: C.muted }}>Keranjang masih kosong. Buka tab Katalog untuk memilih produk.</p>
+              ) : isi.map((x) => (
+                <div key={x.produk.id} className="flex justify-between gap-3 py-2 text-sm" style={{ color: C.brown }}>
+                  <span>{x.produk.rasa} · {x.produk.ukuran} ml × {x.qty}</span>
+                  <span>{rp(x.qty * x.produk.hargaMitra)}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-3xl p-4 space-y-3" style={kartu}>
+              <div>
+                <p className="text-xs font-semibold mb-1.5" style={{ color: C.muted }}>Metode penerimaan</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['kirim', 'ambil'] as const).map((m) => (
+                    <button key={m} onClick={() => setMetode(m)} aria-pressed={metode === m}
+                      className="rounded-xl py-3 text-[13.5px] font-semibold"
+                      style={metode === m ? { background: C.forest, color: C.ivory } : { background: '#fff', border: `1px solid ${C.taupe}88`, color: C.brown }}>
+                      {m === 'kirim' ? 'Dikirim' : 'Ambil sendiri'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="tglTerima">Tanggal diterima</label>
+                <input id="tglTerima" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className={inputCls} style={inputStyle} />
+              </div>
+              {metode === 'kirim' && (
+                <div>
+                  <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="alamatKirim">Alamat pengiriman</label>
+                  <textarea id="alamatKirim" rows={2} value={alamat} onChange={(e) => setAlamat(e.target.value)}
+                    placeholder="Jalan, nomor, kecamatan" className={inputCls} style={inputStyle} />
+                </div>
+              )}
+              <div>
+                <label className="text-xs font-semibold block mb-1.5" style={{ color: C.muted }} htmlFor="catatanPesanan">Catatan (opsional)</label>
+                <input id="catatanPesanan" value={catatan} onChange={(e) => setCatatan(e.target.value)}
+                  placeholder="mis. titip di pos satpam" className={inputCls} style={inputStyle} />
+              </div>
+            </div>
+
+            <div className="rounded-3xl p-4" style={kartu}>
+              <Baris label="Subtotal" nilai={rp(subtotal)} />
+              <Baris label="Saldo belanja" nilai={rp(saldo)} />
+              <div className="flex justify-between gap-3 pt-3 mt-1 font-bold" style={{ borderTop: `1px solid ${C.taupe}88`, color: C.brown }}>
+                <span>{kurangSaldo > 0 ? 'Kekurangan saldo' : 'Saldo setelah pesanan'}</span>
+                <span style={{ color: kurangSaldo > 0 ? C.warn : C.brown }}>{rp(kurangSaldo > 0 ? kurangSaldo : saldo - subtotal)}</span>
+              </div>
+              <div className="flex justify-between gap-3 pt-3 text-xs" style={{ color: C.muted }}>
+                <span>Estimasi untung bila dijual di harga anjuran</span>
+                <span className="font-bold" style={{ color: C.ok }}>{rp(untung)}</span>
+              </div>
+
+              {botol === 0 ? (
+                <button onClick={() => setTab('katalog')} className="w-full rounded-full py-3.5 mt-4 text-sm font-bold" style={{ ...kartu, color: C.forest }}>Pilih Produk Dulu</button>
+              ) : kurangBotol > 0 ? (
+                <>
+                  <Kotak tipe="err">Minimum pembelian <b>{MIN_BOTOL_PER_PESANAN} botol</b> per pesanan — kurang {kurangBotol} botol lagi. Di bawah itu belum dapat harga mitra.</Kotak>
+                  <button onClick={() => setTab('katalog')} className="w-full rounded-full py-3.5 mt-3 text-sm font-bold" style={{ ...kartu, color: C.forest }}>Tambah Pesanan</button>
+                </>
+              ) : kurangSaldo > 0 ? (
+                <>
+                  <Kotak tipe="err">Saldo kurang <b>{rp(kurangSaldo)}</b>. Pesanan dibayar penuh dari saldo, jadi top up dulu sebelum lanjut.</Kotak>
+                  <div className="grid grid-cols-2 gap-2 mt-3">
+                    <a href={waPesan(`Halo admin, saya ${nama} (mitra). Mau top up saldo ${rp(Math.ceil(kurangSaldo / 50000) * 50000)}.`)}
+                      target="_blank" rel="noopener noreferrer"
+                      className="rounded-full py-3.5 text-center text-sm font-bold" style={{ background: C.gold, color: '#3A2D12' }}>
+                      Top Up {rp(Math.ceil(kurangSaldo / 50000) * 50000)}
+                    </a>
+                    <a href={waPesan(`Halo admin, saya ${nama} (mitra). Ada kendala top up saldo.`)}
+                      target="_blank" rel="noopener noreferrer"
+                      className="rounded-full py-3.5 text-center text-sm font-bold" style={{ ...kartu, color: C.forest }}>
+                      Hubungi Admin
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Kotak tipe="ok">Saldo mencukupi. Setelah dikonfirmasi, {rp(subtotal)} langsung dipotong dari saldo dan pesanan masuk ke antrean admin.</Kotak>
+                  <button onClick={kirimPesanan} disabled={!bolehKirim || kirim}
+                    className="w-full rounded-full py-3.5 mt-3 text-sm font-bold disabled:opacity-50"
+                    style={{ background: C.forest, color: C.ivory }}>
+                    {kirim ? 'Menyimpan…' : 'Buat Pesanan'}
+                  </button>
+                  {metode === 'kirim' && !alamat.trim() && (
+                    <p className="text-xs text-center mt-2" style={{ color: C.warn }}>Alamat pengiriman belum diisi.</p>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* ---------------- PESANAN ---------------- */}
+        {tab === 'pesanan' && (
+          <>
+            <h2 className="font-serif text-2xl" style={{ color: C.forest }}>Pesanan Saya</h2>
+            <p className="text-[13.5px]" style={{ color: C.muted }}>Semua pesanan di sini sudah lunas — saldonya terpotong saat dibuat.</p>
+            {pesanan.length === 0 ? (
+              <div className="rounded-2xl p-6 text-center text-sm" style={{ ...kartu, color: C.muted }}>Belum ada pesanan.</div>
+            ) : pesanan.map((p) => {
+              const tahap = STATUS_PESANAN[p.status]?.tahap ?? 0;
+              return (
+                <div key={p.id} className="rounded-3xl p-4" style={kartu}>
+                  <div className="flex justify-between gap-3 items-start">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[14.5px]" style={{ color: C.brown }}>#{p.kode}</p>
+                      <p className="text-[13.5px]" style={{ color: C.muted }}>{p.totalBotol} botol · {rp(p.subtotal)}</p>
+                      <p className="text-xs" style={{ color: C.muted }}>
+                        {tanggalID(p.tanggal)} · {p.metode === 'kirim' ? 'Dikirim' : 'Ambil sendiri'}
+                        {p.tanggalTerima ? ` · ${tanggalID(p.tanggalTerima)}` : ''}
+                      </p>
+                    </div>
+                    <Badge status={p.status} />
+                  </div>
+
+                  {p.status !== 'dibatalkan' && (
+                    <>
+                      <div className="flex gap-1.5 mt-3.5">
+                        {TAHAP_PESANAN.map((_, i) => (
+                          <div key={i} className="flex-1 rounded-full" style={{ height: 4, background: i + 1 <= tahap ? C.green : `${C.taupe}66` }} />
+                        ))}
+                      </div>
+                      <div className="flex mt-1.5">
+                        {TAHAP_PESANAN.map((t, i) => (
+                          <span key={t} className="flex-1 text-[11px]"
+                            style={{
+                              color: i + 1 === tahap ? C.forest : C.muted,
+                              fontWeight: i + 1 === tahap ? 700 : 400,
+                              textAlign: i === 0 ? 'left' : i === TAHAP_PESANAN.length - 1 ? 'right' : 'center',
+                            }}>{t}</span>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {p.items.length > 0 && (
+                    <p className="text-xs mt-3" style={{ color: C.muted }}>
+                      {p.items.map((i) => `${i.nama} ${i.ukuran} ml × ${i.qty}`).join(' · ')}
+                    </p>
+                  )}
+
+                  {p.status === 'menunggu_konfirmasi' && (
+                    <p className="text-xs mt-2.5" style={{ color: C.muted }}>
+                      Sudah lunas dari saldo. Admin akan mengonfirmasi lalu menyiapkan pesanan.{' '}
+                      <b style={{ color: C.brown }}>Pesanan yang saldonya sudah terpotong tidak bisa dibatalkan</b> — kecuali barang rusak, dengan bukti video.
+                    </p>
+                  )}
+                  {p.status === 'dikirim' && (
+                    <>
+                      <p className="text-xs mt-2.5" style={{ color: C.muted }}>
+                        {p.kurir ? `Dikirim lewat ${p.kurir}. ` : ''}Pesanan ditandai <b style={{ color: C.brown }}>Selesai</b> hanya setelah kamu menekan konfirmasi penerimaan.
+                      </p>
+                      <button onClick={() => konfirmasiTerima(p)} disabled={memproses === p.id}
+                        className="w-full rounded-full py-3 mt-3 text-[13.5px] font-bold disabled:opacity-50"
+                        style={{ background: C.forest, color: C.ivory }}>
+                        {memproses === p.id ? 'Menyimpan…' : 'Konfirmasi Penerimaan'}
+                      </button>
+                    </>
+                  )}
+                  {p.status === 'selesai' && (
+                    <p className="text-xs mt-2.5" style={{ color: C.muted }}>
+                      Diterima {tanggalID(p.tglDiterima)} — penerimaan sudah kamu konfirmasi.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {/* ---------------- SALDO ---------------- */}
+        {tab === 'saldo' && (
+          <>
+            <h2 className="font-serif text-2xl" style={{ color: C.forest }}>Buku Saldo</h2>
+            <div className="rounded-3xl p-6" style={{ background: C.forest }}>
+              <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: C.gold }}>Saldo saat ini</p>
+              <p className="font-serif text-4xl font-bold mt-1" style={{ color: C.ivory }}>{rp(saldo)}</p>
+              <p className="text-[13px] mt-2" style={{ color: '#F7F3E9D0' }}>Semua pesanan dibayar penuh dari saldo. Kalau kurang, top up dulu.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <a href={waPesan(`Halo admin, saya ${nama} (mitra). Mau top up saldo.`)} target="_blank" rel="noopener noreferrer"
+                className="rounded-full py-3.5 text-center text-sm font-bold" style={{ background: C.gold, color: '#3A2D12' }}>Top Up Saldo</a>
+              <a href={waPesan(`Halo admin, saya ${nama} (mitra). Ada kendala top up saldo.`)} target="_blank" rel="noopener noreferrer"
+                className="rounded-full py-3.5 text-center text-sm font-bold" style={{ ...kartu, color: C.forest }}>Kendala Top Up?</a>
+            </div>
+            <div className="rounded-3xl overflow-hidden" style={kartu}>
+              {mutasi.length === 0 ? (
+                <p className="p-6 text-center text-sm" style={{ color: C.muted }}>Belum ada mutasi saldo.</p>
+              ) : mutasi.map((m, i) => (
+                <div key={m.id} className="flex justify-between gap-3 px-4 py-3"
+                  style={{ borderBottom: i < mutasi.length - 1 ? `1px solid ${C.taupe}44` : undefined, opacity: m.status === 'verified' ? 1 : 0.72 }}>
+                  <div className="min-w-0">
+                    <p className="text-sm" style={{ color: C.brown }}>{m.keterangan}</p>
+                    <p className="text-xs" style={{ color: C.muted }}>
+                      {tanggalID(m.tanggal)}
+                      {m.status === 'pending' && ` · tertahan · dicek admin maks. ${JANJI_VERIFIKASI_MENIT} menit`}
+                      {m.status === 'ditolak' && ' · ditolak'}
+                    </p>
+                  </div>
+                  <span className="font-bold shrink-0" style={{ color: m.status !== 'verified' ? C.muted : m.nominal > 0 ? C.ok : C.warn }}>
+                    {m.nominal > 0 ? '+' : '−'}{rp(Math.abs(m.nominal))}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs" style={{ color: C.muted }}>
+              Setiap perubahan saldo tercatat sebagai mutasi, sehingga selalu bisa ditelusuri. Top-up yang belum dicek admin
+              ditandai <i>tertahan</i> dan belum menambah saldo. Cashback dari pesanan event juga masuk ke sini.
+            </p>
+          </>
+        )}
+
+        {/* ---------------- TARGET ---------------- */}
+        {tab === 'target' && targetTab}
+      </div>
+    </main>
+  );
+}
+
+function Badge({ status }: { status: string }) {
+  const s = badgeStyle[status] ?? badgeStyle.menunggu_konfirmasi;
+  const label = STATUS_PESANAN[status as keyof typeof STATUS_PESANAN]?.label ?? status;
+  return (
+    <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap" style={{ background: s.bg, color: s.fg }}>
+      {label}
+    </span>
+  );
+}
+
+function Baris({ label, nilai }: { label: string; nilai: string }) {
+  return (
+    <div className="flex justify-between gap-3 py-2 text-sm">
+      <span style={{ color: C.muted }}>{label}</span>
+      <span style={{ color: C.brown }}>{nilai}</span>
+    </div>
+  );
+}
+
+function Kotak({ tipe, children }: { tipe: 'ok' | 'err'; children: ReactNode }) {
+  return (
+    <div className="rounded-xl px-3 py-2.5 text-[12.5px] mt-3" style={tipe === 'ok'
+      ? { background: 'rgba(94,143,52,.12)', border: '1px solid rgba(94,143,52,.4)', color: '#2F4A18' }
+      : { background: '#FBE9E3', border: '1px solid rgba(168,87,22,.45)', color: '#8A3F10' }}>
+      {children}
+    </div>
+  );
+}
