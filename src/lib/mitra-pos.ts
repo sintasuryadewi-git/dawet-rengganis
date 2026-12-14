@@ -1,5 +1,5 @@
 import { getSupabaseAdmin, isAdminConfigured } from './supabaseAdmin';
-import { hariIniWIB } from './mitra-bisnis';
+import { hariIniWIB, kondisiUmur, selisihHari, type KondisiBatch } from './mitra-bisnis';
 
 /**
  * Mini POS mitra (SERVER-ONLY): stok, penjualan harian, dan laba.
@@ -12,12 +12,52 @@ import { hariIniWIB } from './mitra-bisnis';
  *     dari tabel produk, bukan dari taksiran yang dikirim aplikasi.
  */
 
+/**
+ * Pecah botol yang masuk menjadi kumpulan per tanggal terima, lalu
+ * kurangi dari yang tertua lebih dulu — sebagaimana orang menjual dawet:
+ * yang datang duluan dihabiskan duluan. Yang tersisa karenanya adalah
+ * botol termuda, dan umurnya bisa dipercaya.
+ *
+ * Dipisah dari pengambilan data supaya bisa diuji langsung.
+ */
+export function pecahBatch(
+  masukPerTanggal: Array<[string, number]>,
+  terpakai: number,
+  hariIni: string
+): Batch[] {
+  let sisaPakai = Math.max(terpakai, 0);
+  const batch: Batch[] = [];
+  const urut = [...masukPerTanggal].sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [tanggal, jumlah] of urut) {
+    const dipakai = Math.min(sisaPakai, jumlah);
+    sisaPakai -= dipakai;
+    const tersisa = jumlah - dipakai;
+    if (tersisa <= 0) continue;
+    const umur = selisihHari(tanggal, hariIni);
+    batch.push({ tanggal, qty: tersisa, umur, kondisi: kondisiUmur(umur) });
+  }
+  return batch;
+}
+
+/** Sekumpulan botol dari satu tanggal penerimaan yang belum terjual. */
+export interface Batch {
+  tanggal: string; qty: number; umur: number; kondisi: KondisiBatch;
+}
+
 export interface BarisStok {
   produkId: string | null;
   nama: string; ukuran: string;
   masuk: number; terjual: number; koreksi: number; sisa: number;
   hargaMitra: number; hargaAnjuran: number;
   nilaiModal: number;
+  /** Sisa botol dipecah menurut tanggal terimanya, tertua lebih dulu. */
+  batch: Batch[];
+  /** Botol yang sudah melewati masa simpan dan sebaiknya tidak dijual. */
+  lewat: number;
+  /** Botol yang masuk masa "sebaiknya habis hari ini juga". */
+  segera: number;
+  /** Umur botol tertua yang masih ada, dalam hari. */
+  umurTertua: number | null;
 }
 
 export interface ItemJual { nama: string; ukuran: string; qty: number; hargaJual: number; hpp: number }
@@ -58,14 +98,16 @@ export async function getStok(mitraId: string): Promise<BarisStok[]> {
     db.from('mitra_stok_koreksi').select('nama, ukuran, qty').eq('mitra_id', mitraId).limit(5000),
   ]);
 
-  const pesananDiterima = ((pesananRes.data ?? []) as Record<string, unknown>[])
-    .filter((p) => p.tgl_diterima && p.status !== 'dibatalkan')
-    .map((p) => p.id as string);
+  const diterima = ((pesananRes.data ?? []) as Record<string, unknown>[])
+    .filter((p) => p.tgl_diterima && p.status !== 'dibatalkan');
+  const pesananDiterima = diterima.map((p) => p.id as string);
+  const tglTerima = new Map<string, string>();
+  for (const p of diterima) tglTerima.set(p.id as string, String(p.tgl_diterima).slice(0, 10));
   const penjualanIds = ((jualRes.data ?? []) as Record<string, unknown>[]).map((p) => p.id as string);
 
   const [itemMasukRes, itemKeluarRes] = await Promise.all([
     pesananDiterima.length
-      ? db.from('mitra_pesanan_item').select('nama, ukuran, qty').in('pesanan_id', pesananDiterima).limit(20000)
+      ? db.from('mitra_pesanan_item').select('pesanan_id, nama, ukuran, qty').in('pesanan_id', pesananDiterima).limit(20000)
       : Promise.resolve({ data: [] as unknown[] }),
     penjualanIds.length
       ? db.from('mitra_penjualan_item').select('nama, ukuran, qty').in('penjualan_id', penjualanIds).limit(20000)
@@ -73,9 +115,18 @@ export async function getStok(mitraId: string): Promise<BarisStok[]> {
   ]);
 
   const masuk = new Map<string, number>();
+  // Botol dikelompokkan menurut tanggal terimanya, supaya umur sisa stok
+  // bisa dihitung — tanpa itu peringatan masa simpan mustahil dibuat.
+  const batchMentah = new Map<string, Map<string, number>>();
   for (const i of (itemMasukRes.data ?? []) as Record<string, unknown>[]) {
     const k = kunci(i.nama as string, i.ukuran as string);
-    masuk.set(k, (masuk.get(k) ?? 0) + n(i.qty));
+    const qty = n(i.qty);
+    masuk.set(k, (masuk.get(k) ?? 0) + qty);
+    const tgl = tglTerima.get(i.pesanan_id as string) ?? '';
+    if (!tgl) continue;
+    const per = batchMentah.get(k) ?? new Map<string, number>();
+    per.set(tgl, (per.get(tgl) ?? 0) + qty);
+    batchMentah.set(k, per);
   }
   const keluar = new Map<string, number>();
   for (const i of (itemKeluarRes.data ?? []) as Record<string, unknown>[]) {
@@ -88,6 +139,8 @@ export async function getStok(mitraId: string): Promise<BarisStok[]> {
     koreksi.set(k, (koreksi.get(k) ?? 0) + n(i.qty));
   }
 
+  const hariIni = hariIniWIB();
+
   const baris = ((produkRes.data ?? []) as Record<string, unknown>[]).map((p) => {
     const nama = p.rasa as string;
     const ukuran = p.ukuran as string;
@@ -97,11 +150,21 @@ export async function getStok(mitraId: string): Promise<BarisStok[]> {
     const c = koreksi.get(k) ?? 0;
     const sisa = m - t + c;
     const hargaMitra = n(p.harga_mitra);
+
+    // Penjualan dan koreksi negatif sama-sama mengurangi botol di tangan.
+    const batch = pecahBatch(
+      Array.from(batchMentah.get(k)?.entries() ?? []), t - c, hariIni
+    );
+
     return {
       produkId: p.id as string, nama, ukuran,
       masuk: m, terjual: t, koreksi: c, sisa,
       hargaMitra, hargaAnjuran: n(p.harga_anjuran),
       nilaiModal: Math.max(sisa, 0) * hargaMitra,
+      batch,
+      lewat: batch.filter((b) => b.kondisi === 'lewat').reduce((a, b) => a + b.qty, 0),
+      segera: batch.filter((b) => b.kondisi === 'segera').reduce((a, b) => a + b.qty, 0),
+      umurTertua: batch.length ? batch[0].umur : null,
       aktif: p.aktif !== false,
     };
   });
