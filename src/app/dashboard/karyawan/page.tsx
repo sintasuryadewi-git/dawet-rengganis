@@ -1,30 +1,15 @@
-import { redirect } from 'next/navigation';
-import { getCurrentHrUser, roleAllowed } from '@/lib/hr-auth';
+import { AksesDitolak, jagaDashboard } from '@/lib/admin-gate';
 import KaryawanClient from './KaryawanClient';
 
 /**
- * Kelola Karyawan — SERVER COMPONENT ber-gerbang owner/admin.
- * Tambah/edit karyawan dan buat/tautkan akun login tanpa SQL.
+ * Kelola Karyawan — SERVER COMPONENT ber-gerbang.
  */
 export const dynamic = 'force-dynamic';
 
-export default async function KaryawanPage() {
-  const user = await getCurrentHrUser();
-  if (!user) redirect('/hr/login?next=/dashboard/karyawan');
+const IZIN = ['owner', 'admin'] as const;
 
-  if (!roleAllowed(user.role, ['owner', 'admin'])) {
-    return (
-      <main className="min-h-screen bg-[#efe2cc] grid place-items-center p-6">
-        <div className="max-w-sm text-center bg-[#fffbf3] border border-[#e6d6ba] rounded-2xl p-7">
-          <h1 className="text-lg font-bold text-[#d1431f] mb-2">Akses ditolak</h1>
-          <p className="text-sm text-[#243528]">
-            Halaman ini hanya untuk <b>owner</b> atau <b>admin</b>. Peran akun ini:{' '}
-            <b>{user.role ?? 'belum diatur'}</b>.
-          </p>
-        </div>
-      </main>
-    );
-  }
-
+export default async function Halaman() {
+  const { user, ditolak } = await jagaDashboard('/dashboard/karyawan', [...IZIN]);
+  if (ditolak) return <AksesDitolak peran={user.role} izin={[...IZIN]} />;
   return <KaryawanClient />;
 }
