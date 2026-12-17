@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation';
-import { getCurrentHrUser } from '@/lib/hr-auth';
+import { jagaPortal } from '@/lib/portal-gate';
 import SopClient from './SopClient';
 
 /**
@@ -9,8 +8,7 @@ import SopClient from './SopClient';
 export const dynamic = 'force-dynamic';
 
 export default async function SopPage() {
-  const user = await getCurrentHrUser();
-  if (!user) redirect('/hr/login?next=/portal/sop');
+  const user = await jagaPortal('/portal/sop');
 
   if (!user.employeeId) {
     return (

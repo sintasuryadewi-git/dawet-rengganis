@@ -158,13 +158,21 @@ export async function getStaffDashboard(
   };
 
   // Status bonus disiplin bulan berjalan
+  // Alasannya harus persis sama dengan syarat di computePayroll, supaya
+  // yang tertulis di layar karyawan tidak pernah berbeda dari yang terjadi
+  // di slip. Validasi manager sengaja TIDAK lagi jadi alasan: bonus tidak
+  // boleh hangus karena orang lain lupa menekan tombol.
   const reasons: string[] = [];
   if (payroll.telat > 0) reasons.push(`${payroll.telat} hari telat`);
   if (payroll.alpha > 0) reasons.push(`${payroll.alpha} hari alpha`);
-  const sopMissDays = payroll.hariJadwal - payroll.sopFullDays;
+  if (payroll.izin > 0) reasons.push(`${payroll.izin} hari izin (tidak dibayar)`);
+  const sakitTanpaSurat = Math.max(
+    payroll.hariTidakDibayar - payroll.alpha - payroll.izin,
+    0
+  );
+  if (sakitTanpaSurat > 0) reasons.push(`${sakitTanpaSurat} hari sakit tanpa surat dokter`);
+  const sopMissDays = payroll.hadir - payroll.sopFullDays;
   if (sopMissDays > 0) reasons.push(`${sopMissDays} hari SOP belum lengkap`);
-  const unapprovedDays = payroll.hariJadwal - payroll.approvedDays;
-  if (unapprovedDays > 0) reasons.push(`${unapprovedDays} hari belum divalidasi manager`);
   const onTrack = s.bonus_disiplin_aktif && reasons.length === 0 && payroll.hadir > 0;
   const bonus: BonusStatus = {
     aktif: s.bonus_disiplin_aktif,

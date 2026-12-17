@@ -46,11 +46,16 @@ export async function computePayrollForPeriod(
     ]);
 
   const sopCount = (sopMaster || []).length || 6;
+  // Sebelumnya lembur_per_jam dan bpjs_persen_bulanan ditimpa balik ke nilai
+  // bawaan di sini, karena kolomnya memang belum ada di payroll_settings —
+  // dua dari sebelas parameter uang jadi tidak bisa diubah sama sekali.
+  // Kolomnya ditambahkan di hr_izin_cuti_schema.sql, jadi penimpaan itu
+  // tidak diperlukan lagi. Nilai bawaan tetap dipakai bila barisnya kosong.
   const s: PayrollSettings = {
     ...DEFAULT_PAYROLL_SETTINGS,
-    ...(setting || {}),
-    lembur_per_jam: DEFAULT_PAYROLL_SETTINGS.lembur_per_jam,
-    bpjs_persen_bulanan: DEFAULT_PAYROLL_SETTINGS.bpjs_persen_bulanan,
+    ...Object.fromEntries(
+      Object.entries(setting || {}).filter(([, v]) => v !== null && v !== undefined)
+    ),
   };
 
   const key = (emp: string, tgl: string) => `${emp}|${tgl}`;
@@ -80,6 +85,10 @@ export async function computePayrollForPeriod(
         jamLembur: Number(att?.jam_lembur ?? 0),
         sopMiss: Math.max(sopCount - doneCount, 0),
         approved: Boolean(sop?.approved),
+        // Hanya bermakna untuk hari yang tidak dikerjakan. Baris absensi
+        // lama (sebelum kolom ini ada) bernilai null; mesin payroll
+        // memperlakukannya sebagai tidak dibayar, sama seperti sebelumnya.
+        dibayar: (att?.dibayar ?? null) as boolean | null,
       });
     }
     const pe: PayrollEmployee = {
