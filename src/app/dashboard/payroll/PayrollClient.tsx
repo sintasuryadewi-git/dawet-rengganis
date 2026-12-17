@@ -1,21 +1,113 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { generatePayslipPDF } from '@/lib/generatePayslipPDF';
-import type { PayrollResult } from '@/lib/payroll';
+import type { StatusPeriode } from '@/lib/payroll-kunci';
+import type { BarisHari, PayrollResult } from '@/lib/payroll';
 
 const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+
+const WARNA_HARI: Record<string, string> = {
+  Hadir: 'text-[#2f5d3a]', Telat: 'text-[#A85716]', Cuti: 'text-[#2f5d3a]',
+  Sakit: 'text-[#A85716]', Izin: 'text-[#6F6354]', Alpha: 'text-[#9A3B28]',
+  Libur: 'text-[#8a8068]',
+};
+
+/**
+ * Rincian per hari.
+ *
+ * Tanpa ini, pertanyaan "kenapa gaji saya segini" hanya bisa dijawab oleh
+ * orang yang bisa membuka database. Dengan ini, jawabannya ada di layar.
+ */
+function RincianHari({ rincian, nama }: { rincian: BarisHari[]; nama: string }) {
+  if (!rincian || rincian.length === 0) {
+    return (
+      <p className="text-xs text-[#8a8068]">
+        Rincian per hari belum tersimpan untuk slip ini — potretnya dibuat sebelum
+        fitur rincian ada. Kunci ulang periodenya untuk mendapatkannya.
+      </p>
+    );
+  }
+  return (
+    <div>
+      <p className="mb-2 text-xs font-bold text-[#0b5b3b]">Rincian harian — {nama}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[11px]">
+          <thead className="text-left text-[#8a8068]">
+            <tr>
+              <th className="p-1.5">Tanggal</th>
+              <th className="p-1.5">Shift</th>
+              <th className="p-1.5">Status</th>
+              <th className="p-1.5 text-right">Telat dihitung</th>
+              <th className="p-1.5 text-right">SOP terlewat</th>
+              <th className="p-1.5 text-right">Lembur dibayar</th>
+              <th className="p-1.5">Catatan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rincian.map((h) => (
+              <tr key={h.tanggal} className="border-t border-[#f0e7d6]">
+                <td className="p-1.5 tabular-nums">{h.tanggal.slice(8) || '—'}</td>
+                <td className="p-1.5">{h.kode}</td>
+                <td className={`p-1.5 font-semibold ${WARNA_HARI[h.status] || ''}`}>{h.status}</td>
+                <td className="p-1.5 text-right tabular-nums">
+                  {h.menitTelatDihitung > 0 ? `${h.menitTelatDihitung} mnt` : '—'}
+                </td>
+                <td className="p-1.5 text-right tabular-nums">{h.sopMiss > 0 ? h.sopMiss : '—'}</td>
+                <td className="p-1.5 text-right tabular-nums">
+                  {h.jamLembur > 0 ? `${h.jamLembur} jam` : '—'}
+                </td>
+                <td className="p-1.5 text-[#8a8068]">{h.catatan}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export default function PayrollClient({
   rows,
   period,
   error,
+  status,
+  bolehKunci,
 }: {
   rows: PayrollResult[];
   period: string;
   error: string | null;
+  status: StatusPeriode | null;
+  bolehKunci: boolean;
 }) {
   const router = useRouter();
+  const [sibuk, setSibuk] = useState(false);
+  const [pesan, setPesan] = useState<string | null>(null);
+  const [buka, setBuka] = useState(false);
+  const [alasan, setAlasan] = useState('');
+  const [rinci, setRinci] = useState<string | null>(null);
+
+  const terkunci = status?.status === 'terkunci';
+
+  async function kirim(aksi: 'kunci' | 'buka') {
+    setSibuk(true);
+    setPesan(null);
+    try {
+      const res = await fetch('/api/hr/payroll-kunci', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ periode: period, aksi, alasan }),
+      });
+      const json = await res.json();
+      if (!json.success) setPesan(json.error || 'Gagal memproses.');
+      else { setBuka(false); setAlasan(''); router.refresh(); }
+    } catch {
+      setPesan('Gagal menghubungi server.');
+    } finally {
+      setSibuk(false);
+    }
+  }
 
   const total = (sel: (p: PayrollResult) => number) => rows.reduce((s, p) => s + sel(p), 0);
 
@@ -42,6 +134,81 @@ export default function PayrollClient({
               : error}
           </div>
         )}
+
+        {/* ===================== STATUS PERIODE ===================== */}
+        <div className={`mb-4 rounded-2xl border p-4 ${
+          terkunci
+            ? 'bg-[#e6f0e6] border-[#c8ddc9]'
+            : 'bg-[#fffbf3] border-[#e6d6ba]'
+        }`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold text-[#0b5b3b]">
+              {terkunci ? 'Periode terkunci' : 'Periode masih terbuka'}
+            </span>
+            <span className="text-xs text-[#8a8068]">
+              {terkunci
+                ? `Dikunci ${status?.dikunciAt?.slice(0, 10) || ''} oleh ${status?.dikunciOleh || '—'} · ${status?.jumlahKaryawan ?? 0} slip`
+                : 'Angka di bawah dihitung ulang tiap halaman dibuka — belum tetap.'}
+            </span>
+            <span className="grow" />
+            {bolehKunci && !terkunci && rows.length > 0 && (
+              <button
+                onClick={() => kirim('kunci')}
+                disabled={sibuk}
+                className="rounded-xl bg-[#0b5b3b] px-3.5 py-2 text-xs font-bold text-[#f7ecdc] disabled:opacity-50"
+              >
+                {sibuk ? 'Mengunci…' : 'Kunci periode ini'}
+              </button>
+            )}
+            {bolehKunci && terkunci && (
+              <button
+                onClick={() => setBuka((b) => !b)}
+                className="rounded-xl bg-[#f7ecdc] border border-[#e6d6ba] px-3.5 py-2 text-xs font-bold text-[#243528]"
+              >
+                {buka ? 'Batal' : 'Buka kembali'}
+              </button>
+            )}
+          </div>
+
+          {!terkunci && (
+            <p className="mt-1.5 text-xs text-[#8a8068]">
+              Selama belum dikunci, SOP yang divalidasi terlambat atau absensi yang dikoreksi
+              masih mengubah angka di bawah — termasuk untuk bulan yang sudah lewat.
+            </p>
+          )}
+          {terkunci && (
+            <p className="mt-1.5 text-xs text-[#8a8068]">
+              Angka di bawah dibaca dari potret, bukan dihitung ulang. Perubahan data
+              sesudah penguncian tidak mengubah apa yang sudah dibayar.
+            </p>
+          )}
+          {status?.alasanBuka && (
+            <p className="mt-1.5 text-xs text-[#A85716]">
+              Pernah dibuka kembali oleh {status.dibukaOleh} — {status.alasanBuka}
+            </p>
+          )}
+
+          {buka && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input
+                aria-label="Alasan membuka periode"
+                className="min-w-0 grow rounded-xl border border-[#e6d6ba] bg-white px-3 py-2 text-sm"
+                placeholder="Alasan membuka kembali — wajib, dan tercatat"
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+              />
+              <button
+                onClick={() => kirim('buka')}
+                disabled={sibuk || alasan.trim().length < 3}
+                className="rounded-xl bg-[#9A3B28] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
+              >
+                Buka periode
+              </button>
+            </div>
+          )}
+
+          {pesan && <p className="mt-2 text-xs font-bold text-[#9A3B28]">{pesan}</p>}
+        </div>
 
         {!error && rows.length === 0 && (
           <div className="rounded-xl bg-[#fffbf3] border border-[#e6d6ba] text-sm text-[#8a8068] p-6 text-center">
@@ -77,14 +244,31 @@ export default function PayrollClient({
                     <td className="p-3 text-right tabular-nums text-[#d1431f]">{p.bpjs ? rp(p.bpjs) : '—'}</td>
                     <td className="p-3 text-right tabular-nums font-bold">{rp(p.netto)}</td>
                     <td className="p-3 text-right">
-                      <button
-                        onClick={() => generatePayslipPDF(p, period)}
-                        className="rounded-lg bg-[#0b5b3b] text-[#f7ecdc] px-3 py-1.5 text-xs font-semibold"
-                      >
-                        Slip PDF
-                      </button>
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          onClick={() => setRinci(rinci === p.employeeId ? null : p.employeeId)}
+                          className="rounded-lg bg-[#f7ecdc] border border-[#e6d6ba] text-[#243528] px-3 py-1.5 text-xs font-semibold"
+                        >
+                          {rinci === p.employeeId ? 'Tutup' : 'Rincian'}
+                        </button>
+                        <button
+                          onClick={() => generatePayslipPDF(p, period)}
+                          className="rounded-lg bg-[#0b5b3b] text-[#f7ecdc] px-3 py-1.5 text-xs font-semibold"
+                        >
+                          Slip PDF
+                        </button>
+                      </div>
                     </td>
                   </tr>
+                ))}
+                {rows.map((p) => (
+                  rinci === p.employeeId ? (
+                    <tr key={`${p.employeeId}-rinci`}>
+                      <td colSpan={12} className="bg-[#fffdf8] p-3">
+                        <RincianHari rincian={p.rincian} nama={p.nama} />
+                      </td>
+                    </tr>
+                  ) : null
                 ))}
               </tbody>
               <tfoot>

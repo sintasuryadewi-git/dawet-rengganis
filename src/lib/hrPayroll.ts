@@ -121,6 +121,13 @@ export async function computePayrollForPeriod(
         // lama (sebelum kolom ini ada) bernilai null; mesin payroll
         // memperlakukannya sebagai tidak dibayar, sama seperti sebelumnya.
         dibayar: (att?.dibayar ?? null) as boolean | null,
+        tanggal: tgl,
+        // Baris lama tidak punya penanda ini. Dibaca sebagai `undefined`,
+        // yang di mesin payroll berarti "dianggap disetujui" — supaya gaji
+        // yang sudah dibayar tidak berubah angkanya setelah fitur ini ada.
+        lemburDisetujui: att?.lembur_disetujui === undefined
+          ? undefined
+          : Boolean(att.lembur_disetujui),
       });
     }
     const hariJadwal = days.filter((d) => d.code !== 'OFF').length;

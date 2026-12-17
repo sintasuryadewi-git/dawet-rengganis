@@ -19,7 +19,7 @@ import { hitungProporsi } from '../src/lib/hrPayroll';
 const S = DEFAULT_PAYROLL_SETTINGS;
 
 let lulus = 0, gagal = 0;
-function cek(nama: string, dapat: number | boolean, harap: number | boolean) {
+function cek(nama: string, dapat: number | boolean | string, harap: number | boolean | string) {
   if (dapat === harap) { lulus++; console.log(`  ok   ${nama} = ${dapat}`); }
   else { gagal++; console.log(`  GAGAL ${nama}: dapat ${dapat}, seharusnya ${harap}`); }
 }
@@ -291,6 +291,69 @@ console.log('\nQ. hitungProporsi — kalendernya sendiri');
   cek('hari kerja dibatasi 1', hitungProporsi('hari_kerja', '2026-12-02', '2026-12', 30, 26), 1);
   // Desember 31 hari; masuk tanggal 17 berarti 15 hari tersisa (17..31).
   cek('hari kalender: 15 dari 31', hitungProporsi('hari_kalender', '2026-12-17', '2026-12', 13, 26), 15 / 31);
+}
+
+// =====================================================================
+console.log('\nR. Lembur hanya dibayar bila disetujui');
+{
+  const tigaJam = { jamLembur: 3 };
+
+  const belum = computePayroll(bulanan(), [...banyak(25), hari({ ...tigaJam, lemburDisetujui: false })], S);
+  cek('belum disetujui: tidak dibayar', belum.lembur, 0);
+  cek('tercatat sebagai menunggu', belum.lemburBelumDisetujui, 3);
+
+  const sudah = computePayroll(bulanan(), [...banyak(25), hari({ ...tigaJam, lemburDisetujui: true })], S);
+  cek('disetujui: dibayar', sudah.lembur, 45_000);
+  cek('tidak ada sisa menunggu', sudah.lemburBelumDisetujui, 0);
+
+  // Baris absensi lama tidak punya penanda ini. Supaya gaji yang sudah
+  // dibayar tidak berubah angkanya, undefined dianggap disetujui.
+  const lama = computePayroll(bulanan(), [...banyak(25), hari(tigaJam)], S);
+  cek('baris lama tetap dibayar', lama.lembur, 45_000);
+
+  const lewatBatas = computePayroll(
+    bulanan(),
+    [...banyak(25), hari({ jamLembur: 9, lemburDisetujui: true })],
+    S
+  );
+  cek('dibatasi 4 jam sehari', lewatBatas.lembur, 60_000);
+  cek('sisanya tercatat tidak dibayar', lewatBatas.lemburBelumDisetujui, 5);
+
+  const tanpaBatas = computePayroll(
+    bulanan(),
+    [...banyak(25), hari({ jamLembur: 9, lemburDisetujui: true })],
+    { ...S, lembur_maks_jam_harian: 0 }
+  );
+  cek('batas 0 berarti tanpa batas', tanpaBatas.lembur, 135_000);
+
+  const hariLibur = computePayroll(
+    bulanan(),
+    [...banyak(25), hari({ status: 'Cuti', dibayar: true, jamLembur: 5, lemburDisetujui: true })],
+    S
+  );
+  cek('lembur di hari tidak kerja tidak dibayar', hariLibur.lembur, 0);
+}
+
+// =====================================================================
+console.log('\nS. Rincian per hari');
+{
+  const days = [
+    hari({ tanggal: '2026-12-01' }),
+    hari({ tanggal: '2026-12-02', status: 'Telat', menitTelat: 20 }),
+    hari({ tanggal: '2026-12-03', status: 'Sakit', dibayar: true, sopMiss: 6, approved: false }),
+    hari({ tanggal: '2026-12-04', status: 'Izin', dibayar: false, sopMiss: 6, approved: false }),
+    hari({ tanggal: '2026-12-05', code: 'OFF', status: '' }),
+    hari({ tanggal: '2026-12-06', sopMiss: 2 }),
+  ];
+  const r = computePayroll(bulanan(), days, S);
+  cek('hari OFF tidak masuk rincian', r.rincian.length, 5);
+  cek('tanggal terbawa', r.rincian[0].tanggal, '2026-12-01');
+  cek('telat setelah toleransi', r.rincian[1].menitTelatDihitung, 15);
+  cek('sakit bersurat ditandai dibayar', r.rincian[2].dibayar, true);
+  cek('sakit tidak dinilai SOP', r.rincian[2].sopMiss, 0);
+  cek('izin ditandai tidak dibayar', r.rincian[3].dibayar, false);
+  cek('catatan izin jelas', r.rincian[3].catatan, 'Izin — tidak dibayar');
+  cek('SOP terlewat di hari kerja tercatat', r.rincian[4].sopMiss, 2);
 }
 
 console.log(`\n================  ${lulus} lulus, ${gagal} gagal  ================\n`);

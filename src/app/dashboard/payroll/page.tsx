@@ -1,5 +1,6 @@
 import { AksesDitolak, jagaDashboard } from '@/lib/admin-gate';
 import { computePayrollForPeriod } from '@/lib/hrPayroll';
+import { getSlipTerkunci, getStatusPeriode, type StatusPeriode } from '@/lib/payroll-kunci';
 import type { PayrollResult } from '@/lib/payroll';
 import PayrollClient from './PayrollClient';
 
@@ -32,11 +33,29 @@ export default async function Halaman({
 
   let rows: PayrollResult[] = [];
   let error: string | null = null;
+  let status: StatusPeriode | null = null;
   try {
-    rows = await computePayrollForPeriod(period, searchParams.cabang);
+    status = await getStatusPeriode(period);
+    if (status.status === 'terkunci') {
+      // Periode terkunci dibaca dari POTRET, bukan dihitung ulang. Inilah
+      // inti perbaikannya: setelah dibayar, angkanya tidak boleh berubah
+      // karena data mentahnya disentuh belakangan.
+      const peta = await getSlipTerkunci(period);
+      rows = Object.values(peta);
+    } else {
+      rows = await computePayrollForPeriod(period, searchParams.cabang);
+    }
   } catch (e) {
     error = (e as Error).message;
   }
 
-  return <PayrollClient rows={rows} period={period} error={error} />;
+  return (
+    <PayrollClient
+      rows={rows}
+      period={period}
+      error={error}
+      status={status}
+      bolehKunci={user.role === 'owner'}
+    />
+  );
 }
