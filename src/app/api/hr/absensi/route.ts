@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAdminConfigured } from '@/lib/supabaseAdmin';
 import { roleAllowed } from '@/lib/hr-auth';
 import { getAdminUserAman } from '@/lib/admin-guard';
-import { getAbsensiBulan, koreksiAbsensi, STATUS_ABSEN } from '@/lib/absensi';
+import { getAbsensiBulan, koreksiAbsensi, putuskanLembur, STATUS_ABSEN } from '@/lib/absensi';
 import type { StatusAbsen } from '@/lib/hr';
 
 /**
@@ -57,6 +57,7 @@ export async function POST(request: Request) {
   }
 
   let body: {
+    aksi?: string; setuju?: boolean;
     employeeId?: string; tanggal?: string; status?: StatusAbsen;
     dibayar?: boolean; jamIn?: string; jamOut?: string;
     menitTelat?: number; jamLembur?: number; catatan?: string;
@@ -66,6 +67,21 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ success: false, error: 'Body JSON tidak valid.' }, { status: 400 });
   }
+  // Menyetujui lembur tidak mengubah status harinya, jadi tidak lewat
+  // koreksiAbsensi yang mewajibkan alasan.
+  if (body.aksi === 'lembur') {
+    if (!body.employeeId || !body.tanggal) {
+      return NextResponse.json(
+        { success: false, error: 'employeeId dan tanggal wajib.' }, { status: 400 }
+      );
+    }
+    const h = await putuskanLembur(
+      body.employeeId, body.tanggal, Boolean(body.setuju), user.email || user.userId
+    );
+    if (!h.ok) return NextResponse.json({ success: false, error: h.error }, { status: 400 });
+    return NextResponse.json({ success: true });
+  }
+
   if (!body.employeeId || !body.tanggal || !body.status) {
     return NextResponse.json(
       { success: false, error: 'employeeId, tanggal, dan status wajib.' },

@@ -23,6 +23,8 @@ export interface PayrollSettings {
   pembagi_upah_harian: number;
   lembur_per_jam: number;        // tarif lembur per jam (flat)
   bpjs_persen_bulanan: number;
+  /** Batas jam lembur yang dibayar per hari. 0 = tanpa batas. */
+  lembur_maks_jam_harian?: number;
   /**
    * Cara memperlakukan karyawan bulanan yang masuk/berhenti tengah bulan.
    *   'tidak'         — gaji pokok sebulan penuh (perilaku sejak awal)
@@ -71,6 +73,27 @@ export interface DayInput {
    * Hari Alpha tidak pernah dibayar, jadi nilainya diabaikan.
    */
   dibayar?: boolean | null;
+  /** Tanggal hari ini, untuk rincian di slip. */
+  tanggal?: string;
+  /**
+   * Lembur hanya dibayar bila disetujui. jamLembur tetap angka mentah dari
+   * jam pulang; tanpa persetujuan, pulang telat karena mengobrol akan
+   * terbayar sama dengan lembur yang memang diminta.
+   */
+  lemburDisetujui?: boolean;
+}
+
+/** Satu baris di rincian slip gaji — menjawab "kenapa gaji saya segini". */
+export interface BarisHari {
+  tanggal: string;
+  kode: string;
+  status: string;
+  dibayar: boolean;
+  menitTelatDihitung: number;
+  sopMiss: number;
+  jamLembur: number;
+  lemburDibayar: boolean;
+  catatan: string;
 }
 
 export interface PayrollResult {
@@ -83,6 +106,10 @@ export interface PayrollResult {
   hariTidakDibayar: number;
   /** Hari terjadwal yang tidak dikerjakan tapi tetap dibayar (cuti, sakit bersurat, libur). */
   hariDibayarTanpaKerja: number;
+  /** Jam lembur yang tercatat tapi belum disetujui, jadi tidak dibayar. */
+  lemburBelumDisetujui: number;
+  /** Rincian per hari, untuk ditampilkan di slip. */
+  rincian: BarisHari[];
   totalTelatMenit: number; totalLembur: number; totalJamKerja: number;
   sopMissTotal: number; sopFullDays: number; approvedDays: number;
   // Upah dasar (dilindungi)
@@ -114,6 +141,9 @@ export function computePayroll(
   let totalTelatMenit = 0, totalLembur = 0, totalJamKerja = 0;
   let sopMissTotal = 0, sopFullDays = 0, approvedDays = 0;
   let hariTidakDibayar = 0, hariDibayarTanpaKerja = 0, jamDibayarTanpaKerja = 0;
+  let lemburBelumDisetujui = 0;
+  const batasLembur = s.lembur_maks_jam_harian ?? 0;
+  const rincian: BarisHari[] = [];
 
   for (const d of days) {
     if (d.code === 'OFF') continue;
@@ -129,10 +159,28 @@ export function computePayroll(
     else if (st === 'Libur') libur++;
     else alpha++;
 
+    let menitTelatDihitung = 0;
+    let lemburDibayarHariIni = 0;
+
     if (bekerja) {
       const jk = (d.jamIn && d.jamOut) ? hoursBetween(d.jamIn, d.jamOut) : hoursBetween(d.shiftIn, d.shiftOut);
       totalJamKerja += jk;
-      totalLembur += d.jamLembur || 0;
+      menitTelatDihitung = st === 'Telat'
+        ? Math.max((d.menitTelat || 0) - s.toleransi_telat, 0)
+        : 0;
+
+      // Lembur dibayar hanya bila disetujui, dan tidak melebihi batas harian.
+      // Baris absensi lama tidak punya penanda ini; supaya gaji yang sudah
+      // dibayar tidak berubah, `undefined` diperlakukan sebagai disetujui.
+      const mentah = d.jamLembur || 0;
+      const disetujui = d.lemburDisetujui === undefined ? true : d.lemburDisetujui;
+      if (disetujui) {
+        lemburDibayarHariIni = batasLembur > 0 ? Math.min(mentah, batasLembur) : mentah;
+        totalLembur += lemburDibayarHariIni;
+        lemburBelumDisetujui += Math.max(mentah - lemburDibayarHariIni, 0);
+      } else {
+        lemburBelumDisetujui += mentah;
+      }
       // SOP hanya dinilai pada hari yang BENAR-BENAR dikerjakan. Sebelumnya
       // erosi SOP berjalan di semua hari terjadwal, jadi satu hari sakit
       // dihitung melewatkan seluruh item SOP — dihukum karena tidak
@@ -148,6 +196,23 @@ export function computePayroll(
       // Izin, sakit tanpa surat, dan alpha: tidak dibayar.
       hariTidakDibayar++;
     }
+
+    const dibayarHariIni = bekerja || st === 'Libur' || d.dibayar === true;
+    rincian.push({
+      tanggal: d.tanggal || '',
+      kode: d.code,
+      status: st,
+      dibayar: dibayarHariIni,
+      menitTelatDihitung,
+      sopMiss: bekerja ? (d.sopMiss || 0) : 0,
+      jamLembur: lemburDibayarHariIni,
+      lemburDibayar: lemburDibayarHariIni > 0,
+      catatan: bekerja
+        ? ''
+        : dibayarHariIni
+          ? `${st} — dibayar`
+          : `${st} — tidak dibayar`,
+    });
   }
 
   const hariMasuk = hadir; // termasuk telat
@@ -205,6 +270,7 @@ export function computePayroll(
     employeeId: emp.id, nama: emp.nama, basis,
     hariJadwal, hadir, telat, alpha, izin, sakit, cuti, libur,
     hariTidakDibayar, hariDibayarTanpaKerja,
+    lemburBelumDisetujui, rincian,
     totalTelatMenit, totalLembur, totalJamKerja,
     sopMissTotal, sopFullDays, approvedDays,
     gajiPokok, tunjJabatan, tunjMakan, tunjTransport, upahHarianTotal, upahJamTotal, lembur,
@@ -228,4 +294,5 @@ export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
   lembur_per_jam: 15000,
   bpjs_persen_bulanan: 4,
   proration_mode: 'tidak',
+  lembur_maks_jam_harian: 4,
 };

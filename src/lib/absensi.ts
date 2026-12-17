@@ -41,6 +41,7 @@ export interface BarisAbsensi {
   jamOut: string | null;
   menitTelat: number;
   jamLembur: number;
+  lemburDisetujui: boolean;
   catatan: string;
   dikoreksiOleh: string;
 }
@@ -86,6 +87,7 @@ export async function getAbsensiBulan(
       jamOut: (a?.jam_out as string) ?? null,
       menitTelat: Number(a?.menit_telat ?? 0),
       jamLembur: Number(a?.jam_lembur ?? 0),
+      lemburDisetujui: Boolean(a?.lembur_disetujui),
       catatan: (a?.catatan as string) || '',
       dikoreksiOleh: (a?.dikoreksi_oleh as string) || '',
     };
@@ -103,6 +105,32 @@ export interface InputKoreksi {
   jamLembur?: number;
   catatan?: string;
   oleh: string;
+}
+
+/**
+ * Menyetujui (atau mencabut) lembur satu hari.
+ *
+ * Jam lemburnya sendiri tetap angka mentah hasil hitungan jam pulang —
+ * yang berubah hanya apakah jam itu dibayar. Pulang telat karena mengobrol
+ * tidak lagi otomatis terbayar sama dengan lembur yang memang diminta.
+ */
+export async function putuskanLembur(
+  employeeId: string, tanggal: string, setuju: boolean, oleh: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    return { ok: false, error: 'Tanggal tidak sah.' };
+  }
+  const { error } = await getSupabaseAdmin()
+    .from('attendance')
+    .update({
+      lembur_disetujui: setuju,
+      lembur_disetujui_oleh: setuju ? oleh : null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('employee_id', employeeId)
+    .eq('tanggal', tanggal);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
 }
 
 export async function koreksiAbsensi(

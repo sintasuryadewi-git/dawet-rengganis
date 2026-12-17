@@ -84,6 +84,33 @@ export default function AbsensiClient() {
     });
   }
 
+  async function putuskanLembur(b: BarisAbsensi, setuju: boolean) {
+    setSibuk(true);
+    setPesan(null);
+    try {
+      const res = await fetch('/api/hr/absensi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aksi: 'lembur', employeeId: pilih, tanggal: b.tanggal, setuju }),
+      });
+      const json = await res.json();
+      if (!json.success) setPesan({ tipe: 'err', teks: json.error || 'Gagal.' });
+      else {
+        setPesan({
+          tipe: 'ok',
+          teks: setuju
+            ? `Lembur ${b.jamLembur} jam pada ${b.tanggal} disetujui.`
+            : `Persetujuan lembur ${b.tanggal} dicabut.`,
+        });
+        await ambil();
+      }
+    } catch {
+      setPesan({ tipe: 'err', teks: 'Gagal menghubungi server.' });
+    } finally {
+      setSibuk(false);
+    }
+  }
+
   async function simpan(tanggal: string) {
     // Server menolak koreksi tanpa alasan, dan memang harus. Ditahan di sini
     // juga supaya yang mengoreksi tahu sebelum menekan, bukan sesudah.
@@ -139,6 +166,13 @@ export default function AbsensiClient() {
               Muat ulang
             </button>
           </div>
+          {baris.some((b) => b.jamLembur > 0 && !b.lemburDisetujui) && (
+            <p className="mt-2 text-xs text-[#A85716]">
+              Ada lembur yang belum disetujui. Jam lembur dihitung otomatis dari jam pulang,
+              jadi pulang telat karena mengobrol juga tercatat di sini — yang dibayar hanya
+              yang kamu setujui.
+            </p>
+          )}
           {kosongTerjadwal > 0 && (
             <p className="mt-2 text-xs text-[#9A3B28]">
               {kosongTerjadwal} hari terjadwal belum punya catatan absensi sama sekali.
@@ -182,6 +216,30 @@ export default function AbsensiClient() {
                     {b.jamIn && <span className="text-xs text-[#6F6354]">masuk {b.jamIn}</span>}
                     {b.menitTelat > 0 && (
                       <span className="text-xs text-[#A85716]">telat {b.menitTelat} mnt</span>
+                    )}
+                    {b.jamLembur > 0 && (
+                      <span className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                        b.lemburDisetujui
+                          ? 'bg-[#e6f0e6] text-[#2f5d3a]'
+                          : 'bg-[#fdeede] text-[#A85716]'
+                      }`}>
+                        lembur {b.jamLembur} jam
+                        {b.lemburDisetujui ? ' · dibayar' : ' · belum disetujui'}
+                      </span>
+                    )}
+                    {b.jamLembur > 0 && (
+                      <button
+                        type="button"
+                        disabled={sibuk}
+                        className={`${tombol} ${
+                          b.lemburDisetujui
+                            ? 'bg-[#f7e2dd] text-[#9A3B28]'
+                            : 'bg-[#173F32] text-white'
+                        }`}
+                        onClick={() => putuskanLembur(b, !b.lemburDisetujui)}
+                      >
+                        {b.lemburDisetujui ? 'Cabut lembur' : 'Setujui lembur'}
+                      </button>
                     )}
                     {b.sumber && <span className="text-[11px] text-gray-400">({b.sumber})</span>}
                     <span className="grow" />
