@@ -10,6 +10,7 @@ type Emp = {
   nama: string;
   posisi: string | null;
   cabang: string;
+  branch_id: string | null;
   pola_jadwal: string;
   basis_bayar: string;
   status_kontrak: string | null;
@@ -24,7 +25,7 @@ type Emp = {
 type EmpForm = Partial<Emp>;
 
 const EMPTY: EmpForm = {
-  nama: '', posisi: '', cabang: 'Kedai Utama', pola_jadwal: 'Shift',
+  nama: '', posisi: '', cabang: '', branch_id: null, pola_jadwal: 'Shift',
   basis_bayar: 'Bulanan', status_kontrak: 'Tetap',
   gaji_pokok: 0, tunj_jabatan: 0, upah_harian: 0, upah_per_jam: 0, tgl_masuk: '',
 };
@@ -32,7 +33,10 @@ const EMPTY: EmpForm = {
 const inp = 'w-full rounded-lg border border-[#e6d6ba] bg-[#fffdf8] px-3 py-2 text-sm outline-none focus:border-[#0b5b3b]';
 const lbl = 'block text-[11px] font-medium text-[#8a8068] mb-1';
 
+type CabangRingkas = { id: string; nama: string; lat: number | null };
+
 export default function KaryawanClient() {
+  const [cabangList, setCabangList] = useState<CabangRingkas[]>([]);
   const [emps, setEmps] = useState<Emp[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
@@ -63,9 +67,28 @@ export default function KaryawanClient() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Daftar cabang untuk pilihan di form. Diambil dari master yang sama dengan
+  // yang dipakai geofence, jadi tidak mungkin memilih cabang yang tidak ada.
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/hr/master');
+        const json = await res.json();
+        if (json.success) {
+          setCabangList(
+            (json.cabang as CabangRingkas[])
+              .filter((c) => (c as unknown as { aktif?: boolean }).aktif !== false)
+              .map((c) => ({ id: c.id, nama: c.nama, lat: c.lat }))
+          );
+        }
+      } catch { /* form tetap bisa dipakai; pilihan cabang saja yang kosong */ }
+    })();
+  }, []);
+
   async function saveEmp() {
     if (!form) return;
     if (!form.nama?.trim()) { setMsg('Nama wajib diisi.'); return; }
+    if (!form.branch_id) { setMsg('Pilih cabang dulu — tanpa itu karyawan tidak bisa absen.'); return; }
     setSaving(true);
     setMsg('');
     try {
@@ -201,7 +224,34 @@ export default function KaryawanClient() {
               </div>
               <div>
                 <label className={lbl}>Cabang</label>
-                <input className={inp} value={form.cabang ?? ''} onChange={(e) => setForm({ ...form, cabang: e.target.value })} />
+                {/*
+                  Dulu ini kolom teks bebas, dan geofence mencocokkannya ke
+                  nama lokasi dengan persamaan teks persis — satu salah ketik
+                  dan absensinya gagal tanpa petunjuk sebabnya. Sekarang
+                  memilih dari daftar cabang yang benar-benar ada.
+                */}
+                <select
+                  aria-label="Cabang"
+                  className={inp}
+                  value={form.branch_id ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const c = cabangList.find((x) => x.id === id);
+                    setForm({ ...form, branch_id: id || null, cabang: c?.nama ?? '' });
+                  }}
+                >
+                  <option value="">— pilih cabang —</option>
+                  {cabangList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nama}{c.lat === null ? ' (titik absen belum diatur)' : ''}
+                    </option>
+                  ))}
+                </select>
+                {cabangList.length === 0 && (
+                  <p className="mt-1 text-[11px] text-[#A85716]">
+                    Belum ada cabang. Tambahkan dulu di Pengaturan HR → Cabang &amp; geofence.
+                  </p>
+                )}
               </div>
               <div>
                 <label className={lbl}>Pola jadwal</label>

@@ -61,6 +61,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title }) => 
     { name: 'Validasi SOP', path: '/dashboard/validasi', icon: '✅', izin: ['owner', 'admin', 'manager'] },
     { name: 'Pengajuan Izin & Cuti', path: '/dashboard/izin', icon: '📝', izin: ['owner', 'admin', 'manager'] },
     { name: 'Koreksi Absensi', path: '/dashboard/absensi', icon: '🕗', izin: ['owner', 'admin'] },
+    { name: 'Pengaturan HR', path: '/dashboard/pengaturan-hr', icon: '⚙️', izin: ['owner', 'admin'] },
   ];
 
   // Sebelum perannya terbaca, seluruh menu ditampilkan: menyembunyikan

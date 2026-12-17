@@ -14,6 +14,7 @@ import {
   computePayroll, DEFAULT_PAYROLL_SETTINGS,
   type DayInput, type PayrollEmployee,
 } from '../src/lib/payroll';
+import { hitungProporsi } from '../src/lib/hrPayroll';
 
 const S = DEFAULT_PAYROLL_SETTINGS;
 
@@ -249,6 +250,47 @@ console.log('\nO. Sebulan penuh tanpa masuk sama sekali');
   cek('upahDasar', r.upahDasar, 0);
   cek('bonusDisiplin', r.bonusDisiplin, 0);
   cek('tunjKinerja (tidak ada hari kerja untuk dinilai)', r.tunjKinerja, 300_000);
+}
+
+// =====================================================================
+console.log('\nP. Proporsi karyawan bulanan yang masuk tengah bulan');
+{
+  // Bawaan: tidak diprorata — gaji pokok sebulan penuh walau baru masuk.
+  const penuh = computePayroll(bulanan(), banyak(13), S);
+  cek('tanpa proporsi: gaji pokok utuh', penuh.gajiPokok, 3_000_000);
+
+  // Sebanding hari kerja: 13 dari pembagi 26.
+  const separuh = computePayroll({ ...bulanan(), proporsi: 13 / 26 }, banyak(13), S);
+  cek('proporsi 0,5: gaji pokok separuh', separuh.gajiPokok, 1_500_000);
+  cek('BPJS ikut mengecil', separuh.bpjs, 60_000);
+  cek('uang makan tetap per hari masuk', separuh.tunjMakan, 260_000);
+  cek('tunjangan kinerja tidak ikut diprorata', separuh.tunjKinerja, 300_000);
+
+  // Potongan hari tidak dibayar memakai nilai sehari PENUH, bukan yang
+  // sudah diprorata: itu nilai sehari menurut kontraknya.
+  const adaAlpha = computePayroll(
+    { ...bulanan(), proporsi: 13 / 26 },
+    [...banyak(12), hari({ status: '', sopMiss: 6, approved: false })],
+    S
+  );
+  cek('potongan sehari tetap penuh', adaAlpha.penyesuaianAlpha, 115_385);
+
+  cek('proporsi 0 membayar nol', computePayroll({ ...bulanan(), proporsi: 0 }, banyak(5), S).gajiPokok, 0);
+  cek('proporsi di atas 1 dibatasi', computePayroll({ ...bulanan(), proporsi: 9 }, banyak(26), S).gajiPokok, 3_000_000);
+  cek('proporsi negatif dibatasi', computePayroll({ ...bulanan(), proporsi: -5 }, banyak(26), S).gajiPokok, 0);
+}
+
+// =====================================================================
+console.log('\nQ. hitungProporsi — kalendernya sendiri');
+{
+  cek("mode 'tidak' selalu 1", hitungProporsi('tidak', '2026-12-20', '2026-12', 8, 26), 1);
+  cek('tanpa tgl_masuk selalu 1', hitungProporsi('hari_kerja', null, '2026-12', 8, 26), 1);
+  cek('masuk sebelum bulan ini', hitungProporsi('hari_kerja', '2026-01-05', '2026-12', 26, 26), 1);
+  cek('belum masuk di bulan ini', hitungProporsi('hari_kerja', '2027-02-01', '2026-12', 0, 26), 0);
+  cek('hari kerja: 13 dari 26', hitungProporsi('hari_kerja', '2026-12-15', '2026-12', 13, 26), 0.5);
+  cek('hari kerja dibatasi 1', hitungProporsi('hari_kerja', '2026-12-02', '2026-12', 30, 26), 1);
+  // Desember 31 hari; masuk tanggal 17 berarti 15 hari tersisa (17..31).
+  cek('hari kalender: 15 dari 31', hitungProporsi('hari_kalender', '2026-12-17', '2026-12', 13, 26), 15 / 31);
 }
 
 console.log(`\n================  ${lulus} lulus, ${gagal} gagal  ================\n`);

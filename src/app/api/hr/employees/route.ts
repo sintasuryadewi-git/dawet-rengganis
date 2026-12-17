@@ -32,6 +32,13 @@ function cleanEmployee(b: Record<string, unknown>) {
   const str = (k: string) => { if (typeof b[k] === 'string') out[k] = b[k]; };
   const num = (k: string) => { if (b[k] !== undefined && b[k] !== null && b[k] !== '') out[k] = Math.max(0, Math.round(Number(b[k]) || 0)); };
   str('nama'); str('posisi'); str('cabang'); str('status_kontrak');
+  // branch_id yang menentukan geofence; kolom teks `cabang` ikut disimpan
+  // supaya laporan lama yang masih membacanya tetap jalan.
+  if (typeof b.branch_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.branch_id)) {
+    out.branch_id = b.branch_id;
+  } else if (b.branch_id === null) {
+    out.branch_id = null;
+  }
   if (typeof b.pola_jadwal === 'string' && POLA.includes(b.pola_jadwal)) out.pola_jadwal = b.pola_jadwal;
   if (typeof b.basis_bayar === 'string' && BASIS.includes(b.basis_bayar)) out.basis_bayar = b.basis_bayar;
   num('gaji_pokok'); num('tunj_jabatan'); num('upah_harian'); num('upah_per_jam');
@@ -88,7 +95,13 @@ export async function POST(request: Request) {
   }
   const payload = cleanEmployee(body);
   if (!payload.nama) return NextResponse.json({ success: false, error: 'Nama wajib diisi.' }, { status: 400 });
-  if (!payload.cabang) payload.cabang = 'Kedai Utama';
+  if (!payload.branch_id) {
+    return NextResponse.json(
+      { success: false, error: 'Pilih cabang dulu — tanpa itu karyawan tidak bisa absen.' },
+      { status: 400 }
+    );
+  }
+  if (!payload.cabang) payload.cabang = '';
 
   const { data, error } = await supabaseAdmin.from('employees').insert(payload).select('id').single();
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
