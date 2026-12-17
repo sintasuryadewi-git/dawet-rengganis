@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   // 1. Karyawan
   const { data: emp, error: empErr } = await supabaseAdmin
     .from('employees')
-    .select('id, nama, cabang, aktif')
+    .select('id, nama, cabang, branch_id, aktif')
     .eq('id', employeeId)
     .single();
   if (empErr || !emp) {
@@ -82,15 +82,34 @@ export async function POST(request: Request) {
   }
 
   // 2. Lokasi kedai (geofence)
+  //
+  // Dulu dicocokkan dengan `eq('nama', emp.cabang)` — persamaan teks PERSIS
+  // atas kolom teks bebas. "Gresik" dan "gresik" jadi dua cabang berbeda,
+  // dan yang satu tidak punya titik: absensinya gagal tanpa petunjuk
+  // sebabnya. Sekarang lewat branch_id.
   const { data: loc } = await supabaseAdmin
     .from('store_locations')
-    .select('nama, lat, lng, radius_m')
-    .eq('nama', emp.cabang)
-    .eq('aktif', true)
+    .select('nama, lat, lng, radius_m, aktif')
+    .eq('id', emp.branch_id || '')
     .single();
-  if (!loc) {
+  if (!loc || !loc.aktif) {
     return NextResponse.json(
-      { success: false, error: `Lokasi kedai "${emp.cabang}" belum diatur.` },
+      {
+        success: false,
+        error: emp.branch_id
+          ? `Cabang "${loc?.nama || emp.cabang}" sedang nonaktif. Hubungi owner.`
+          : 'Kamu belum ditempatkan di cabang mana pun. Minta owner mengaturnya di Data Karyawan.',
+      },
+      { status: 400 }
+    );
+  }
+  if (loc.lat === null || loc.lng === null) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Titik lokasi cabang "${loc.nama}" belum diatur, jadi absensi belum bisa diperiksa. ` +
+          'Minta owner mengisinya di Pengaturan HR → Cabang & geofence.',
+      },
       { status: 400 }
     );
   }
@@ -103,7 +122,7 @@ export async function POST(request: Request) {
       rejected: true,
       distanceM: distM,
       radiusM: loc.radius_m,
-      error: `Clock ${type} ditolak — Anda ±${distM} m dari ${emp.cabang} (radius ${loc.radius_m} m).`,
+      error: `Clock ${type} ditolak — Anda ±${distM} m dari ${loc.nama} (radius ${loc.radius_m} m).`,
     });
   }
 

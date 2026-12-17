@@ -22,7 +22,14 @@ export interface PayrollSettings {
   tunj_transport_harian: number;
   pembagi_upah_harian: number;
   lembur_per_jam: number;        // tarif lembur per jam (flat)
-  bpjs_persen_bulanan: number;   // % porsi karyawan (hanya basis Bulanan)
+  bpjs_persen_bulanan: number;
+  /**
+   * Cara memperlakukan karyawan bulanan yang masuk/berhenti tengah bulan.
+   *   'tidak'         — gaji pokok sebulan penuh (perilaku sejak awal)
+   *   'hari_kerja'    — sebanding hari kerja terjadwal
+   *   'hari_kalender' — sebanding hari kalender sejak tanggal masuk
+   */
+  proration_mode?: 'tidak' | 'hari_kerja' | 'hari_kalender';   // % porsi karyawan (hanya basis Bulanan)
 }
 
 export interface PayrollEmployee {
@@ -31,6 +38,14 @@ export interface PayrollEmployee {
   basis_bayar: BasisBayar;
   gaji_pokok: number;
   tunj_jabatan: number;
+  /**
+   * Bagian bulan yang dibayar, 0..1. Default 1 (sebulan penuh).
+   *
+   * Dipakai untuk karyawan bulanan yang masuk atau berhenti di tengah bulan.
+   * Dihitung oleh pemanggil, bukan di sini, karena perlu tanggal masuk dan
+   * panjang bulan — mesin ini sengaja tidak tahu kalender.
+   */
+  proporsi?: number;
   upah_harian: number;
   upah_per_jam: number;
 }
@@ -136,7 +151,13 @@ export function computePayroll(
   }
 
   const hariMasuk = hadir; // termasuk telat
+  // Upah harian tetap dihitung dari gaji pokok PENUH, bukan yang sudah
+  // diprorata: itu nilai sehari menurut kontraknya. Proporsi mengecilkan
+  // basisnya, bukan harga satu harinya.
   const upahHarianUnit = (emp.gaji_pokok || 0) / s.pembagi_upah_harian;
+  const proporsi = emp.proporsi === undefined
+    ? 1
+    : Math.min(Math.max(emp.proporsi, 0), 1);
   const lembur = Math.round(totalLembur * s.lembur_per_jam);
 
   // ===== Upah Dasar (dilindungi) =====
@@ -144,8 +165,8 @@ export function computePayroll(
   const tunjMakan = hariMasuk * s.tunj_makan_harian;
   const tunjTransport = hariMasuk * s.tunj_transport_harian;
   if (basis === 'Bulanan') {
-    gajiPokok = emp.gaji_pokok || 0;
-    tunjJabatan = emp.tunj_jabatan || 0;
+    gajiPokok = Math.round((emp.gaji_pokok || 0) * proporsi);
+    tunjJabatan = Math.round((emp.tunj_jabatan || 0) * proporsi);
     // no-work-no-pay (bukan denda) — HANYA untuk hari yang tidak dibayar.
     // Cuti dan sakit bersurat tidak dipotong di sini.
     penyesuaianAlpha = Math.round(hariTidakDibayar * upahHarianUnit);
@@ -206,4 +227,5 @@ export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
   pembagi_upah_harian: 26,
   lembur_per_jam: 15000,
   bpjs_persen_bulanan: 4,
+  proration_mode: 'tidak',
 };

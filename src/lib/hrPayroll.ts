@@ -20,6 +20,38 @@ function periodDates(period: string): string[] {
   return out;
 }
 
+/**
+ * Bagian bulan yang dibayar untuk karyawan bulanan yang masuk tengah bulan.
+ *
+ * Sampai sekarang sistem tidak memprorata sama sekali: orang yang masuk
+ * tanggal 20 tetap menerima gaji pokok sebulan penuh. Itu merugikan usaha,
+ * bukan karyawan — dan cara memproratanya keputusan bisnis, jadi disimpan
+ * sebagai pengaturan dengan bawaan 'tidak' (persis perilaku lama).
+ */
+export function hitungProporsi(
+  mode: string | undefined,
+  tglMasuk: string | null | undefined,
+  period: string,
+  hariJadwal: number,
+  pembagi: number
+): number {
+  if (!mode || mode === 'tidak' || !tglMasuk) return 1;
+  const [y, m] = period.split('-').map(Number);
+  if (!y || !m) return 1;
+  const hariBulan = new Date(y, m, 0).getDate();
+  const awal = `${period}-01`;
+  const akhir = `${period}-${String(hariBulan).padStart(2, '0')}`;
+  if (tglMasuk <= awal) return 1;      // sudah bekerja sebelum bulan ini
+  if (tglMasuk > akhir) return 0;      // belum masuk sama sekali di bulan ini
+  if (mode === 'hari_kalender') {
+    const mulai = Number(tglMasuk.slice(8, 10));
+    return (hariBulan - mulai + 1) / hariBulan;
+  }
+  // 'hari_kerja' — dibatasi 1 supaya bulan berjadwal padat tidak membayar
+  // lebih dari sebulan penuh.
+  return pembagi > 0 ? Math.min(hariJadwal / pembagi, 1) : 1;
+}
+
 export async function computePayrollForPeriod(
   period: string,
   cabang?: string
@@ -91,10 +123,14 @@ export async function computePayrollForPeriod(
         dibayar: (att?.dibayar ?? null) as boolean | null,
       });
     }
+    const hariJadwal = days.filter((d) => d.code !== 'OFF').length;
     const pe: PayrollEmployee = {
       id: emp.id, nama: emp.nama, basis_bayar: emp.basis_bayar,
       gaji_pokok: emp.gaji_pokok, tunj_jabatan: emp.tunj_jabatan,
       upah_harian: emp.upah_harian, upah_per_jam: emp.upah_per_jam,
+      proporsi: hitungProporsi(
+        s.proration_mode, emp.tgl_masuk, period, hariJadwal, s.pembagi_upah_harian
+      ),
     };
     return computePayroll(pe, days, s);
   });
