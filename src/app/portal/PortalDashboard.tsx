@@ -167,7 +167,90 @@ export default function PortalDashboard({ data }: { data: StaffDashboard }) {
               <span className="text-sm font-bold text-[#243528]">🎯 Bonus disiplin</span>
               <span className="text-lg font-extrabold text-[#0b5b3b]">{rp(bonus.amount)}</span>
             </div>
-            {bonus.onTrack ? (
+
+            {bonus.mode === 'pilar' ? (
+              <>
+                {/* Dua sisi dinilai terpisah: kalau salah satu sudah
+                    hangus, yang lain masih punya alasan untuk dijaga
+                    sampai akhir bulan. */}
+                <div className="mt-2 space-y-2">
+                  {bonus.pilar.map((x) => (
+                    <div
+                      key={x.nama}
+                      className={`rounded-xl p-3 border ${
+                        x.aman
+                          ? 'bg-[rgba(94,143,52,0.10)] border-[rgba(94,143,52,0.35)]'
+                          : 'bg-[#fffbf3] border-[#e6d6ba]'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xs font-bold text-[#243528]">
+                          {x.aman ? '✓' : '✗'} {x.nama}
+                        </span>
+                        <span className={`text-sm font-extrabold ${x.aman ? 'text-[#4a7329]' : 'text-[#8a8068]'}`}>
+                          {x.aman ? rp(x.bonus) : `0 dari ${rp(x.jatah)}`}
+                        </span>
+                      </div>
+                      {x.aman ? (
+                        <p className="mt-0.5 text-[11px] text-[#4a7329]">Masih aman. Jaga sampai akhir bulan.</p>
+                      ) : (
+                        <ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px] text-[#a85716]">
+                          {x.sebab.map((r, i) => <li key={i}>{r}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {bonus.pilar.some((x) => !x.aman) && bonus.pilar.some((x) => x.aman) && (
+                  <p className="mt-2 text-[11px] text-[#8a8068]">
+                    Satu bagian memang sudah lewat bulan ini, tapi bagian satunya masih utuh —
+                    itu yang masih bisa kamu jaga sampai tanggal tutup.
+                  </p>
+                )}
+              </>
+            ) : bonus.mode === 'mingguan' ? (
+              <>
+                {/* Yang dikejar adalah minggu ini, bukan sebulan. Minggu yang
+                    sudah lewat tidak bisa diperbaiki, jadi menampilkannya
+                    sebagai "sudah aman" — bukan sebagai daftar kesalahan. */}
+                <div className="mt-2 flex items-baseline justify-between">
+                  <span className="text-xs text-[#6F6354]">Sudah aman dari minggu lalu</span>
+                  <span className="text-sm font-bold text-[#0b5b3b]">{rp(bonus.terkumpul)}</span>
+                </div>
+                {bonus.mingguIni ? (
+                  <div className="mt-2 rounded-xl bg-[rgba(255,255,255,0.6)] p-3">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xs font-bold text-[#243528]">Minggu ini</span>
+                      <span className={`text-sm font-extrabold ${bonus.mingguIni.persen === 100 ? 'text-[#4a7329]' : 'text-[#a85716]'}`}>
+                        {bonus.mingguIni.persen}%
+                      </span>
+                    </div>
+                    {bonus.onTrack ? (
+                      <p className="mt-1 text-sm font-semibold text-[#4a7329]">
+                        Minggu ini masih bersih. Jaga sampai Sabtu untuk bagian penuhnya. 🔥
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-xs text-[#a85716]">
+                          {bonus.mingguIni.hariTidakTertib} hari tidak tertib minggu ini:
+                        </p>
+                        <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-[#243528]">
+                          {bonus.reasons.map((r, i) => (
+                            <li key={i}>{r}</li>
+                          ))}
+                        </ul>
+                        <p className="mt-2 text-[11px] text-[#8a8068]">
+                          Bagian minggu-minggu lain tidak ikut hilang, dan Senin depan hitungannya
+                          mulai bersih lagi.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-[#6F6354]">Belum ada hari kerja terjadwal minggu ini.</p>
+                )}
+              </>
+            ) : bonus.onTrack ? (
               <p className="text-sm text-[#4a7329] font-semibold mt-1">
                 Kamu on-track! Pertahankan sampai akhir bulan untuk dapat bonus penuh. 🔥
               </p>
@@ -180,7 +263,8 @@ export default function PortalDashboard({ data }: { data: StaffDashboard }) {
                   ))}
                 </ul>
                 <p className="text-[11px] text-[#8a8068] mt-2">
-                  Bonus penuh butuh: tanpa telat, tanpa alpha, semua SOP lengkap & tervalidasi manager.
+                  Bonus penuh butuh: tanpa telat, tanpa hari tidak dibayar, dan semua SOP lengkap
+                  di tiap hari kerja.
                 </p>
               </>
             )}

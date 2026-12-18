@@ -14,7 +14,8 @@ import {
   computePayroll, DEFAULT_PAYROLL_SETTINGS,
   type DayInput, type PayrollEmployee,
 } from '../src/lib/payroll';
-import { hitungProporsi } from '../src/lib/hrPayroll';
+import { seninMinggu, persenTingkat } from '../src/lib/payroll';
+import { hitungProporsi, jamWIB, laporanTelat } from '../src/lib/hrPayroll';
 
 const S = DEFAULT_PAYROLL_SETTINGS;
 
@@ -354,6 +355,294 @@ console.log('\nS. Rincian per hari');
   cek('izin ditandai tidak dibayar', r.rincian[3].dibayar, false);
   cek('catatan izin jelas', r.rincian[3].catatan, 'Izin — tidak dibayar');
   cek('SOP terlewat di hari kerja tercatat', r.rincian[4].sopMiss, 2);
+}
+
+// =====================================================================
+console.log('\nT. Pengelompokan minggu');
+{
+  // Desember 2026: 1 = Selasa, 7 = Senin, 14 = Senin.
+  cek('Selasa 1 Des ikut Senin 30 Nov', seninMinggu('2026-12-01'), '2026-11-30');
+  cek('Senin 7 Des jadi awal minggunya sendiri', seninMinggu('2026-12-07'), '2026-12-07');
+  cek('Sabtu 12 Des ikut Senin 7 Des', seninMinggu('2026-12-12'), '2026-12-07');
+  // Hari Minggu harus ikut enam hari kerja SEBELUMNYA, bukan jadi awal
+  // minggu sendiri — kalau tidak, karyawan 6 hari kerja punya minggu
+  // berisi satu hari di setiap pergantian pekan.
+  cek('Minggu 13 Des ikut Senin 7 Des', seninMinggu('2026-12-13'), '2026-12-07');
+  cek('tanggal tak terbaca dikembalikan apa adanya', seninMinggu('bukan-tanggal'), 'bukan-tanggal');
+}
+
+// =====================================================================
+console.log('\nU. Jenjang persen bonus');
+{
+  const t = [100, 60, 30, 0];
+  cek('nol hari buruk = penuh', persenTingkat(t, 0), 100);
+  cek('satu hari buruk', persenTingkat(t, 1), 60);
+  cek('dua hari buruk', persenTingkat(t, 2), 30);
+  cek('tiga hari buruk', persenTingkat(t, 3), 0);
+  cek('di atas panjang jenjang memakai nilai terakhir', persenTingkat(t, 9), 0);
+  cek('jenjang kosong jatuh ke semua-atau-tidak', persenTingkat(undefined, 1), 0);
+  cek('jenjang kosong, nol hari tetap penuh', persenTingkat(undefined, 0), 100);
+  cek('hari negatif diperlakukan nol', persenTingkat(t, -3), 100);
+}
+
+// =====================================================================
+console.log('\nV. Bonus mingguan — pembagian & penilaian');
+{
+  const SM = {
+    ...S, bonus_mode: 'mingguan' as const, bonus_tingkat: [100, 60, 30, 0],
+    bonus_disiplin: 200_000, tunj_kinerja_maks: 110_000,
+    tunj_makan_harian: 10_000, tunj_transport_harian: 5_000,
+    bpjs_persen_bulanan: 0,
+  };
+  // Dua minggu penuh, 6 hari kerja tiap minggu (Senin 7 – Sabtu 12,
+  // Senin 14 – Sabtu 19 Desember 2026).
+  const duaMinggu = (ubah: (d: DayInput[]) => void = () => {}): DayInput[] => {
+    const out: DayInput[] = [];
+    for (const d of [7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19]) {
+      out.push(hari({ tanggal: `2026-12-${String(d).padStart(2, '0')}` }));
+    }
+    ubah(out);
+    return out;
+  };
+
+  const bersih = computePayroll(bulanan(1_000_000), duaMinggu(), SM);
+  cek('dua minggu terdeteksi', bersih.bonusRincian.length, 2);
+  cek('bonus penuh terbagi habis', bersih.bonusDisiplin, 200_000);
+  cek('tiap minggu 100%', bersih.bonusRincian[0].persen, 100);
+  cek('bonusMaks dilaporkan', bersih.bonusMaks, 200_000);
+  cek('tidak ada hari tidak tertib', bersih.rincian.filter((h) => h.tidakTertib).length, 0);
+
+  // Satu hari telat di minggu pertama.
+  const telat1 = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[2].status = 'Telat'; d[2].menitTelat = 20;
+  }), SM);
+  cek('minggu kena jadi 60%', telat1.bonusRincian[0].persen, 60);
+  cek('minggu lain tetap 100%', telat1.bonusRincian[1].persen, 100);
+  cek('bonus = 60.000 + 100.000', telat1.bonusDisiplin, 160_000);
+  cek('hari telat ditandai tidak tertib', telat1.rincian[2].tidakTertib, true);
+  cek('sebabnya tercatat', telat1.rincian[2].sebabTidakTertib.join(','), 'telat');
+
+  // Telat DAN SOP bolong di HARI YANG SAMA = satu hari tidak tertib,
+  // bukan dua. Derajatnya sudah dihukum erosi tunjangan kinerja.
+  const ganda = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[2].status = 'Telat'; d[2].menitTelat = 20; d[2].sopMiss = 3;
+  }), SM);
+  cek('satu hari buruk tetap satu hari', ganda.bonusRincian[0].hariTidakTertib, 1);
+  cek('dua sebab tercatat di hari itu', ganda.rincian[2].sebabTidakTertib.length, 2);
+
+  // Tiga hari buruk di minggu yang sama menghabiskan minggu itu saja.
+  const tiga = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[0].status = 'Telat'; d[0].menitTelat = 10;
+    d[1].status = 'Telat'; d[1].menitTelat = 10;
+    d[2].status = 'Telat'; d[2].menitTelat = 10;
+  }), SM);
+  cek('minggu habis', tiga.bonusRincian[0].bonus, 0);
+  cek('minggu berikutnya utuh', tiga.bonusRincian[1].bonus, 100_000);
+
+  // Cuti adalah hak: tidak pernah menghitung tidak tertib, dan bobot
+  // bonusnya pindah ke hari lain, bukan hangus.
+  const cuti = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[3].status = 'Cuti'; d[3].dibayar = true; d[3].jamIn = null; d[3].jamOut = null;
+  }), SM);
+  cek('cuti tidak dihitung tidak tertib', cuti.rincian[3].tidakTertib, false);
+  cek('cuti tidak mengurangi bonus', cuti.bonusDisiplin, 200_000);
+  cek('hari cuti keluar dari penyebut', cuti.bonusRincian[0].hariKerja, 5);
+
+  // Izin tidak dibayar: ikut menghitung tidak tertib.
+  const izin = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[3].status = 'Izin'; d[3].dibayar = false; d[3].jamIn = null; d[3].jamOut = null;
+  }), SM);
+  cek('izin dihitung tidak tertib', izin.rincian[3].tidakTertib, true);
+  cek('izin menurunkan minggunya', izin.bonusRincian[0].persen, 60);
+
+  // Laporan telat submit.
+  const lap = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[4].laporanTelat = true;
+  }), SM);
+  cek('laporan telat dihitung tidak tertib', lap.rincian[4].tidakTertib, true);
+  cek('sebab laporan telat', lap.rincian[4].sebabTidakTertib[0], 'laporan telat submit');
+
+  // Mode bulanan tidak berubah perilakunya.
+  const bulananMode = computePayroll(bulanan(1_000_000), duaMinggu((d) => {
+    d[2].status = 'Telat'; d[2].menitTelat = 20;
+  }), { ...SM, bonus_mode: 'bulanan' });
+  cek('mode bulanan: satu telat menghanguskan semua', bulananMode.bonusDisiplin, 0);
+  cek('mode bulanan tidak mengisi rincian minggu', bulananMode.bonusRincian.length, 0);
+
+  // Bonus dimatikan.
+  const mati = computePayroll(bulanan(1_000_000), duaMinggu(), { ...SM, bonus_disiplin_aktif: false });
+  cek('bonus nonaktif = 0', mati.bonusDisiplin, 0);
+  cek('bonusMaks ikut 0 saat nonaktif', mati.bonusMaks, 0);
+}
+
+// =====================================================================
+console.log('\nW. Komponen tunjangan per karyawan');
+{
+  const SK = { ...S, tunj_kinerja_maks: 300_000, tunj_makan_harian: 20_000,
+    tunj_transport_harian: 15_000, bonus_disiplin: 150_000, bpjs_persen_bulanan: 0 };
+  const hari26 = banyak(26);
+
+  const ikutGlobal = computePayroll(bulanan(1_000_000), hari26, SK);
+  cek('tanpa isian, ikut global', ikutGlobal.tkMaks, 300_000);
+  cek('uang makan global', ikutGlobal.tunjMakan, 520_000);
+
+  const sendiri = computePayroll(
+    { ...bulanan(1_000_000), tunj_kinerja_maks: 110_000, tunj_makan_harian: 10_000,
+      tunj_transport_harian: 5_000, bonus_disiplin: 200_000 },
+    hari26, SK
+  );
+  cek('tunj kinerja per karyawan dipakai', sendiri.tkMaks, 110_000);
+  cek('uang makan per karyawan dipakai', sendiri.tunjMakan, 260_000);
+  cek('uang transport per karyawan dipakai', sendiri.tunjTransport, 130_000);
+  cek('bonus per karyawan dipakai', sendiri.bonusDisiplin, 200_000);
+
+  // Nol harus berbeda artinya dari kosong — `|| global` akan menelan nol
+  // dan diam-diam membayar angka global.
+  const nol = computePayroll(
+    { ...bulanan(1_000_000), tunj_transport_harian: 0 }, hari26, SK
+  );
+  cek('nol berarti nol, bukan ikut global', nol.tunjTransport, 0);
+  cek('yang lain tetap ikut global', nol.tunjMakan, 520_000);
+}
+
+// =====================================================================
+console.log('\nX. Jam WIB & laporan telat');
+{
+  cek('UTC 09:00 jadi 16:00 WIB', jamWIB('2026-12-18T09:00:00Z') ?? '-', '16:00');
+  cek('lewat tengah malam UTC', jamWIB('2026-12-18T18:30:00Z') ?? '-', '01:30');
+  cek('null aman', jamWIB(null) === null, true);
+  cek('teks sampah aman', jamWIB('bukan waktu') === null, true);
+  cek('tanpa batas jam, tidak pernah telat', laporanTelat('2026-12-18T15:00:00Z', null), false);
+  cek('baris lama tanpa jam submit dianggap tepat waktu', laporanTelat(null, '16:00'), false);
+  cek('submit 16:30 WIB lewat batas 16:00', laporanTelat('2026-12-18T09:30:00Z', '16:00'), true);
+  cek('submit 15:00 WIB masih aman', laporanTelat('2026-12-18T08:00:00Z', '16:00'), false);
+}
+
+// =====================================================================
+console.log('\nY. Mode dua pilar — jatah telat MINGGUAN');
+{
+  const SP = {
+    ...S, bonus_mode: 'pilar' as const, bonus_disiplin: 200_000,
+    bonus_disiplin_aktif: true, telat_jatah_mingguan: 1, telat_maks_menit: 15,
+    telat_hanguskan_semua: true, sop_jatah_bulanan: 0,
+    tunj_kinerja_maks: 110_000, tunj_makan_harian: 10_000,
+    tunj_transport_harian: 5_000, bpjs_persen_bulanan: 0, toleransi_telat: 5,
+  };
+  const b = () => bulanan(1_000_000);
+  // Senin–Sabtu, empat minggu penuh Desember 2026:
+  //   M1 7–12, M2 14–19, M3 21–26, M4 28–31
+  const HARI = [7,8,9,10,11,12, 14,15,16,17,18,19, 21,22,23,24,25,26, 28,29,30,31];
+  const bulan = (ubah: (d: DayInput[]) => void = () => {}): DayInput[] => {
+    const out = HARI.map((n) => hari({ tanggal: `2026-12-${String(n).padStart(2, '0')}` }));
+    ubah(out);
+    return out;
+  };
+  const idx = (n: number) => HARI.indexOf(n);
+  const telatkan = (d: DayInput[], n: number, menit: number) => {
+    const i = idx(n); d[i].status = 'Telat'; d[i].menitTelat = menit;
+  };
+
+  const bersih = computePayroll(b(), bulan(), SP);
+  cek('22 hari kerja terjadwal', bersih.hariJadwal, 22);
+  cek('bulan bersih = bonus penuh', bersih.bonusDisiplin, 200_000);
+  cek('dua pilar terbentuk', bersih.bonusPilar.length, 2);
+
+  // --- Jatah mingguan: 1x per minggu ---
+  const satuPerMinggu = computePayroll(b(), bulan((d) => {
+    telatkan(d, 8, 10); telatkan(d, 15, 12); telatkan(d, 22, 9); telatkan(d, 29, 11);
+  }), SP);
+  cek('1x telat tiap minggu masih aman', satuPerMinggu.bonusPilar[0].aman, true);
+  cek('empat telat sebulan tetap bonus penuh', satuPerMinggu.bonusDisiplin, 200_000);
+
+  const duaSeminggu = computePayroll(b(), bulan((d) => {
+    telatkan(d, 8, 10); telatkan(d, 10, 12);
+  }), SP);
+  cek('2x telat dalam satu minggu melewati jatah', duaSeminggu.bonusPilar[0].aman, false);
+  cek('sebab menyebut minggunya',
+    duaSeminggu.bonusPilar[0].sebab[0], 'telat melewati jatah 1x/minggu — minggu 12-07 2x');
+
+  // --- Efek: seluruh bonus hangus ---
+  cek('telat lewat jatah menghanguskan SELURUH bonus', duaSeminggu.bonusDisiplin, 0);
+  cek('pilar laporan ikut hangus', duaSeminggu.bonusPilar[1].aman, false);
+  cek('alasan pilar laporan jelas',
+    duaSeminggu.bonusPilar[1].sebab[0], 'ikut hangus karena telat melewati jatah');
+
+  // Dengan efek dimatikan, bagian laporan tetap hidup.
+  const separuh = computePayroll(b(), bulan((d) => {
+    telatkan(d, 8, 10); telatkan(d, 10, 12);
+  }), { ...SP, telat_hanguskan_semua: false });
+  cek('tanpa hangus-semua, laporan selamat', separuh.bonusDisiplin, 100_000);
+  cek('absensi tetap gugur', separuh.bonusPilar[0].aman, false);
+
+  // --- Batas menit berlaku walau jatah mingguan belum habis ---
+  const lewat16 = computePayroll(b(), bulan((d) => telatkan(d, 8, 16)), SP);
+  cek('telat 16 menit melewati batas', lewat16.bonusPilar[0].aman, false);
+  cek('sekali saja sudah menghanguskan semua', lewat16.bonusDisiplin, 0);
+  const tepat15 = computePayroll(b(), bulan((d) => telatkan(d, 8, 15)), SP);
+  cek('telat tepat 15 menit masih dimaafkan', tepat15.bonusDisiplin, 200_000);
+
+  // Telat di bawah toleransi harian tidak berstatus Telat.
+  const kecil = computePayroll(b(), bulan((d) => {
+    for (const n of [8, 9, 10]) d[idx(n)].menitTelat = 4;
+  }), SP);
+  cek('telat di bawah toleransi tidak memakan jatah', kecil.bonusDisiplin, 200_000);
+
+  // --- Hari tidak dibayar: absensi saja, tidak menghanguskan laporan ---
+  const izin = computePayroll(b(), bulan((d) => {
+    const i = idx(9); d[i].status = 'Izin'; d[i].dibayar = false; d[i].jamIn = null; d[i].jamOut = null;
+  }), SP);
+  cek('izin menggugurkan pilar absensi', izin.bonusPilar[0].aman, false);
+  cek('izin TIDAK menghanguskan pilar laporan', izin.bonusPilar[1].aman, true);
+  cek('izin menyisakan separuh bonus', izin.bonusDisiplin, 100_000);
+
+  const cuti = computePayroll(b(), bulan((d) => {
+    const i = idx(9); d[i].status = 'Cuti'; d[i].dibayar = true; d[i].jamIn = null; d[i].jamOut = null;
+  }), SP);
+  cek('cuti tidak menggugurkan apa pun', cuti.bonusDisiplin, 200_000);
+
+  // --- Pilar laporan ---
+  const sop = computePayroll(b(), bulan((d) => { d[idx(10)].sopMiss = 2; }), SP);
+  cek('SOP bolong menggugurkan pilar laporan', sop.bonusPilar[1].aman, false);
+  cek('absensi tidak ikut gugur', sop.bonusPilar[0].aman, true);
+  cek('menyisakan separuh bonus', sop.bonusDisiplin, 100_000);
+
+  const lapor = computePayroll(b(), bulan((d) => { d[idx(10)].laporanTelat = true; }), SP);
+  cek('laporan telat menggugurkan pilar laporan', lapor.bonusPilar[1].aman, false);
+  cek('absensi tetap utuh', lapor.bonusPilar[0].bonus, 100_000);
+
+  const sopJatah = computePayroll(b(), bulan((d) => { d[idx(10)].sopMiss = 2; }),
+    { ...SP, sop_jatah_bulanan: 1 });
+  cek('1 hari SOP meleset dalam jatah 1', sopJatah.bonusPilar[1].aman, true);
+  const sopLewat = computePayroll(b(), bulan((d) => { d[idx(10)].sopMiss = 2; d[idx(17)].sopMiss = 1; }),
+    { ...SP, sop_jatah_bulanan: 1 });
+  cek('2 hari SOP meleset melewati jatah 1', sopLewat.bonusPilar[1].aman, false);
+  const campur = computePayroll(b(), bulan((d) => { d[idx(10)].sopMiss = 1; d[idx(17)].laporanTelat = true; }),
+    { ...SP, sop_jatah_bulanan: 2 });
+  cek('SOP + laporan telat dijumlahkan ke jatah yang sama', campur.bonusPilar[1].aman, true);
+
+  // --- Pembagian ganjil ---
+  const ganjil = computePayroll({ ...b(), bonus_disiplin: 200_001 }, bulan(), SP);
+  cek('bonus ganjil terbagi habis', ganjil.bonusDisiplin, 200_001);
+  cek('jumlah jatah = bonus penuh',
+    ganjil.bonusPilar[0].jatah + ganjil.bonusPilar[1].jatah, 200_001);
+
+  // --- Mode lain tidak mengisi pilar ---
+  cek('mode mingguan tidak mengisi pilar',
+    computePayroll(b(), bulan(), { ...SP, bonus_mode: 'mingguan' }).bonusPilar.length, 0);
+  cek('mode bulanan tidak mengisi pilar',
+    computePayroll(b(), bulan(), { ...SP, bonus_mode: 'bulanan' }).bonusPilar.length, 0);
+  cek('bonus nonaktif = 0',
+    computePayroll(b(), bulan(), { ...SP, bonus_disiplin_aktif: false }).bonusDisiplin, 0);
+
+  // --- Jatah 2x/minggu (tafsir lebih longgar) ---
+  const jatah2 = computePayroll(b(), bulan((d) => {
+    telatkan(d, 8, 10); telatkan(d, 10, 12);
+  }), { ...SP, telat_jatah_mingguan: 2 });
+  cek('jatah 2x/minggu: dua telat seminggu masih aman', jatah2.bonusDisiplin, 200_000);
+  const jatah2Lewat = computePayroll(b(), bulan((d) => {
+    telatkan(d, 8, 10); telatkan(d, 10, 12); telatkan(d, 11, 9);
+  }), { ...SP, telat_jatah_mingguan: 2 });
+  cek('jatah 2x/minggu: tiga telat seminggu gugur', jatah2Lewat.bonusDisiplin, 0);
 }
 
 console.log(`\n================  ${lulus} lulus, ${gagal} gagal  ================\n`);

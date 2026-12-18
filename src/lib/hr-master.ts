@@ -37,7 +37,7 @@ export const PENJELASAN_PARAMETER: Record<string, { label: string; satuan: strin
   },
   bonus_disiplin: {
     label: 'Bonus disiplin', satuan: 'Rp',
-    jelas: 'Cair utuh bila sebulan tanpa telat, tanpa hari tidak dibayar, dan SOP lengkap di semua hari kerja. Tidak lagi bergantung validasi manager.',
+    jelas: 'Nilai penuh sebulan. Pada mode bulanan cair utuh hanya bila sebulan bersih. Pada mode mingguan dipecah ke tiap minggu sebanding hari kerjanya, lalu tiap minggu dinilai sendiri.',
   },
   tunj_makan_harian: {
     label: 'Uang makan', satuan: 'Rp/hari',
@@ -57,7 +57,39 @@ export const PENJELASAN_PARAMETER: Record<string, { label: string; satuan: strin
   },
   bpjs_persen_bulanan: {
     label: 'Potongan BPJS', satuan: '% dari gaji pokok + tunjangan jabatan',
-    jelas: 'Hanya untuk basis Bulanan. Sistem tidak menghitung PPh 21 sama sekali.',
+    jelas: 'Hanya untuk basis Bulanan. Isi 0 bila tidak memotong. Sistem tidak menghitung PPh 21 sama sekali.',
+  },
+  telat_jatah_mingguan: {
+    label: 'Jatah telat per minggu', satuan: 'kali',
+    jelas: 'Mode pilar: berapa kali telat yang masih dimaafkan dalam SATU MINGGU. Dinilai per minggu, bukan per bulan — telat yang tersebar beda dari yang menumpuk di satu pekan. Telat di bawah toleransi harian tidak berstatus telat, jadi tidak memakan jatah ini.',
+  },
+  telat_maks_menit: {
+    label: 'Batas menit per keterlambatan', satuan: 'menit',
+    jelas: 'Mode pilar: sekali telat melewati angka ini, bagian absensi hangus walau jatahnya belum habis. Datang sejam terlambat bukan hal yang sama dengan telat tujuh menit.',
+  },
+  sop_jatah_bulanan: {
+    label: 'Jatah hari laporan meleset', satuan: 'hari',
+    jelas: 'Mode pilar: berapa hari SOP tidak lengkap atau telat submit yang masih dimaafkan sebulan. Isi 0 untuk tanpa toleransi. Samakan dengan jatah telat bila ingin dua sisi sama ketatnya.',
+  },
+  lembur_maks_jam_harian: {
+    label: 'Batas lembur dibayar', satuan: 'jam/hari',
+    jelas: 'Jam lembur di atas angka ini tidak dibayar. Isi 0 untuk tanpa batas.',
+  },
+};
+
+/** Mode penilaian bonus — dijelaskan sekali, dipakai layar. */
+export const PENJELASAN_BONUS_MODE: Record<string, { label: string; jelas: string }> = {
+  bulanan: {
+    label: 'Bulanan — semua atau tidak',
+    jelas: 'Satu pelanggaran kapan pun dalam sebulan menghanguskan seluruh bonus. Setelah itu tidak ada lagi dorongan finansial untuk tertib sampai bulan berikutnya.',
+  },
+  mingguan: {
+    label: 'Mingguan — dinilai & reset tiap Senin',
+    jelas: 'Bonus dipecah ke tiap minggu sebanding hari kerjanya, lalu dinilai per minggu menurut jumlah HARI tidak tertib. Satu hari buruk hanya mengurangi minggu itu; Senin berikutnya papan bersih lagi.',
+  },
+  pilar: {
+    label: 'Dua pilar — absensi & laporan SOP',
+    jelas: 'Bonus dibagi dua sama rata. Bagian absensi aman selama telat masih dalam jatah MINGGUAN, tidak ada yang melewati batas menit, dan tidak ada hari tidak dibayar. Bagian laporan aman bila SOP lengkap tiap hari kerja dan tidak ada laporan telat submit.',
   },
 };
 
@@ -99,7 +131,54 @@ export async function simpanParameter(
   if (baris.bpjs_persen_bulanan !== undefined && Number(baris.bpjs_persen_bulanan) > 100) {
     return { ok: false, error: 'Potongan BPJS tidak masuk akal di atas 100%.' };
   }
+  if (baris.telat_jatah_mingguan !== undefined && Number(baris.telat_jatah_mingguan) > 7) {
+    return { ok: false, error: 'Jatah telat per minggu tidak masuk akal di atas 7 kali.' };
+  }
+  if (baris.telat_maks_menit !== undefined && Number(baris.telat_maks_menit) > 480) {
+    return { ok: false, error: 'Batas menit per keterlambatan tidak masuk akal di atas 480 menit.' };
+  }
+  if (baris.sop_jatah_bulanan !== undefined && Number(baris.sop_jatah_bulanan) > 31) {
+    return { ok: false, error: 'Jatah hari laporan meleset tidak masuk akal di atas 31 hari.' };
+  }
   if ('bonus_disiplin_aktif' in masuk) baris.bonus_disiplin_aktif = Boolean(masuk.bonus_disiplin_aktif);
+  if ('telat_hanguskan_semua' in masuk) {
+    baris.telat_hanguskan_semua = Boolean(masuk.telat_hanguskan_semua);
+  }
+  if ('bonus_mode' in masuk) {
+    const m = String(masuk.bonus_mode);
+    if (!['bulanan', 'mingguan', 'pilar'].includes(m)) {
+      return { ok: false, error: 'Mode bonus tidak dikenal.' };
+    }
+    baris.bonus_mode = m;
+  }
+  if ('bonus_tingkat' in masuk) {
+    const raw = masuk.bonus_tingkat;
+    const arr = Array.isArray(raw)
+      ? raw.map(Number)
+      : String(raw ?? '').split(',').map((x) => Number(x.trim()));
+    if (arr.length < 2 || arr.some((n) => !Number.isFinite(n) || n < 0 || n > 100)) {
+      return { ok: false, error: 'Jenjang bonus harus minimal dua angka antara 0 dan 100.' };
+    }
+    // Jenjang yang naik akan membayar bonus LEBIH BESAR justru ketika
+    // karyawan makin tidak tertib. Ditahan di sini, bukan dibiarkan sampai
+    // slip gaji keluar.
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i] > arr[i - 1]) {
+        return { ok: false, error: 'Jenjang bonus harus menurun — makin banyak hari tidak tertib, persennya tidak boleh naik.' };
+      }
+    }
+    baris.bonus_tingkat = arr.map((n) => Math.round(n));
+  }
+  if ('sop_batas_jam' in masuk) {
+    const v = String(masuk.sop_batas_jam ?? '').trim();
+    if (v === '') {
+      baris.sop_batas_jam = null;
+    } else if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v)) {
+      return { ok: false, error: 'Batas jam submit laporan harus format HH:MM, atau dikosongkan.' };
+    } else {
+      baris.sop_batas_jam = v;
+    }
+  }
   if ('proration_mode' in masuk) {
     const m = String(masuk.proration_mode);
     if (!['tidak', 'hari_kerja', 'hari_kalender'].includes(m)) {
