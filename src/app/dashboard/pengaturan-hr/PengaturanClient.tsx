@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '@/components/AdminLayout';
-import { PENJELASAN_PARAMETER, type Cabang, type ItemSop, type ParameterPayroll } from '@/lib/hr-master';
+import { PENJELASAN_PARAMETER, PENJELASAN_BONUS_MODE, type Cabang, type ItemSop, type ParameterPayroll } from '@/lib/hr-master';
 
 const kartu = 'rounded-2xl bg-white border border-gray-200 p-4';
 const tombol = 'rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-50';
@@ -108,11 +108,14 @@ export default function PengaturanClient() {
               for (const k of Object.keys(PENJELASAN_PARAMETER)) data[k] = fd.get(k);
               data.bonus_disiplin_aktif = fd.get('bonus_disiplin_aktif') === 'on';
               data.proration_mode = fd.get('proration_mode');
+              data.bonus_mode = fd.get('bonus_mode');
+              data.bonus_tingkat = fd.get('bonus_tingkat');
+              data.sop_batas_jam = fd.get('sop_batas_jam');
               simpan('parameter', data);
             }}
           >
             <p className="mb-3 text-sm text-[#6F6354]">
-              Sebelas angka yang menentukan isi slip gaji. Sebelumnya hanya bisa diubah lewat database.
+              Angka-angka yang menentukan isi slip gaji. Nilai di sini berlaku untuk semua karyawan; yang diisi di kartu karyawan menimpanya untuk orang itu saja.
             </p>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -135,6 +138,59 @@ export default function PengaturanClient() {
               <input type="checkbox" name="bonus_disiplin_aktif" defaultChecked={parameter.bonus_disiplin_aktif} />
               Bonus disiplin aktif
             </label>
+
+            <div className="mt-4 rounded-xl bg-[#faf7f0] p-3">
+              <p className="text-xs font-bold text-[#382E25]">Cara bonus disiplin dinilai</p>
+              <div className="mt-2 space-y-1.5">
+                {Object.entries(PENJELASAN_BONUS_MODE).map(([nilai, o]) => (
+                  <label key={nilai} className="flex items-start gap-2 text-sm text-[#382E25]">
+                    <input
+                      type="radio" name="bonus_mode" value={nilai}
+                      defaultChecked={(parameter.bonus_mode ?? 'bulanan') === nilai}
+                      className="mt-1"
+                    />
+                    <span>
+                      <span className="font-bold">{o.label}</span>
+                      <span className="block text-[11px] text-[#6F6354]">{o.jelas}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-[#382E25]" htmlFor="bonus_tingkat">
+                    Jenjang bonus mingguan <span className="font-normal text-[#6F6354]">(persen)</span>
+                  </label>
+                  <input
+                    id="bonus_tingkat" name="bonus_tingkat" type="text" inputMode="numeric"
+                    className={`${kendali} mt-1 w-full`}
+                    defaultValue={(parameter.bonus_tingkat ?? [100, 60, 30, 0]).join(', ')}
+                  />
+                  <p className="mt-1 text-[11px] leading-snug text-[#6F6354]">
+                    Persen bonus minggu itu menurut jumlah <b>hari</b> tidak tertib: angka pertama untuk nol hari,
+                    berikutnya satu hari, dan seterusnya. Harus menurun. <b>100, 60, 30, 0</b> berarti satu hari
+                    buruk menyisakan 60%, bukan nol — tanpa jenjang tengah, telat enam menit dan telat sejam
+                    sama-sama menghanguskan semuanya.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#382E25]" htmlFor="sop_batas_jam">
+                    Batas submit laporan SOP <span className="font-normal text-[#6F6354]">(HH:MM, WIB)</span>
+                  </label>
+                  <input
+                    id="sop_batas_jam" name="sop_batas_jam" type="text" placeholder="kosong = tidak dinilai"
+                    className={`${kendali} mt-1 w-full`}
+                    defaultValue={parameter.sop_batas_jam ?? ''}
+                  />
+                  <p className="mt-1 text-[11px] leading-snug text-[#6F6354]">
+                    Laporan yang disubmit lewat jam ini dihitung satu hari tidak tertib. Kosongkan bila belum
+                    mau dinilai. Yang dicatat adalah submit <b>pertama</b> hari itu — mengoreksi centang
+                    setelah melapor bukan keterlambatan melapor.
+                  </p>
+                </div>
+              </div>
+            </div>
 
             <div className="mt-4 rounded-xl bg-[#faf7f0] p-3">
               <p className="text-xs font-bold text-[#382E25]">

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { generatePayslipPDF } from '@/lib/generatePayslipPDF';
 import type { StatusPeriode } from '@/lib/payroll-kunci';
-import type { BarisHari, PayrollResult } from '@/lib/payroll';
+import type { BarisHari, BarisMinggu, PayrollResult } from '@/lib/payroll';
 
 const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
 
@@ -20,7 +20,10 @@ const WARNA_HARI: Record<string, string> = {
  * Tanpa ini, pertanyaan "kenapa gaji saya segini" hanya bisa dijawab oleh
  * orang yang bisa membuka database. Dengan ini, jawabannya ada di layar.
  */
-function RincianHari({ rincian, nama }: { rincian: BarisHari[]; nama: string }) {
+function RincianHari({ rincian, nama, bonusRincian, bonusMaks }: {
+  rincian: BarisHari[]; nama: string;
+  bonusRincian?: BarisMinggu[]; bonusMaks?: number;
+}) {
   if (!rincian || rincian.length === 0) {
     return (
       <p className="text-xs text-[#8a8068]">
@@ -42,6 +45,7 @@ function RincianHari({ rincian, nama }: { rincian: BarisHari[]; nama: string }) 
               <th className="p-1.5 text-right">Telat dihitung</th>
               <th className="p-1.5 text-right">SOP terlewat</th>
               <th className="p-1.5 text-right">Lembur dibayar</th>
+              <th className="p-1.5">Tertib</th>
               <th className="p-1.5">Catatan</th>
             </tr>
           </thead>
@@ -58,12 +62,51 @@ function RincianHari({ rincian, nama }: { rincian: BarisHari[]; nama: string }) 
                 <td className="p-1.5 text-right tabular-nums">
                   {h.jamLembur > 0 ? `${h.jamLembur} jam` : '—'}
                 </td>
+                <td className="p-1.5">
+                  {h.tidakTertib
+                    ? <span className="text-[#a85716]" title={h.sebabTidakTertib.join(', ')}>
+                        ✗ {h.sebabTidakTertib.join(', ')}
+                      </span>
+                    : <span className="text-[#4a7329]">✓</span>}
+                </td>
                 <td className="p-1.5 text-[#8a8068]">{h.catatan}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {bonusRincian && bonusRincian.length > 0 && (
+        <div className="mt-3 rounded-xl bg-[#faf7f0] p-3">
+          <p className="mb-2 text-xs font-bold text-[#0b5b3b]">
+            Bonus disiplin per minggu{bonusMaks ? ` — dari ${rp(bonusMaks)}` : ''}
+          </p>
+          <table className="w-full text-[11px]">
+            <thead className="text-left text-[#8a8068]">
+              <tr>
+                <th className="p-1.5">Minggu mulai</th>
+                <th className="p-1.5 text-right">Hari dinilai</th>
+                <th className="p-1.5 text-right">Tidak tertib</th>
+                <th className="p-1.5 text-right">Persen</th>
+                <th className="p-1.5 text-right">Bonus</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bonusRincian.map((w) => (
+                <tr key={w.mulai} className="border-t border-[#f0e7d6]">
+                  <td className="p-1.5 tabular-nums">{w.mulai}</td>
+                  <td className="p-1.5 text-right tabular-nums">{w.hariKerja}</td>
+                  <td className={`p-1.5 text-right tabular-nums ${w.hariTidakTertib > 0 ? 'text-[#a85716]' : ''}`}>
+                    {w.hariTidakTertib || '—'}
+                  </td>
+                  <td className="p-1.5 text-right tabular-nums">{w.persen}%</td>
+                  <td className="p-1.5 text-right tabular-nums font-semibold">{rp(w.bonus)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -265,7 +308,10 @@ export default function PayrollClient({
                   rinci === p.employeeId ? (
                     <tr key={`${p.employeeId}-rinci`}>
                       <td colSpan={12} className="bg-[#fffdf8] p-3">
-                        <RincianHari rincian={p.rincian} nama={p.nama} />
+                        <RincianHari
+                          rincian={p.rincian} nama={p.nama}
+                          bonusRincian={p.bonusRincian} bonusMaks={p.bonusMaks}
+                        />
                       </td>
                     </tr>
                   ) : null

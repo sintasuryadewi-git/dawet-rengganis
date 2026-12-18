@@ -8,8 +8,9 @@
  */
 import { getSupabaseAdmin } from './supabaseAdmin';
 import { shiftTime, type KodeShift, type StatusAbsen } from './hr';
+import { laporanTelat } from './hrPayroll';
 import {
-  computePayroll, DEFAULT_PAYROLL_SETTINGS,
+  computePayroll, DEFAULT_PAYROLL_SETTINGS, seninMinggu,
   type DayInput, type PayrollResult, type PayrollSettings, type PayrollEmployee,
 } from './payroll';
 
@@ -42,6 +43,16 @@ export interface BonusStatus {
   amount: number;
   onTrack: boolean;
   reasons: string[]; // alasan bonus BELUM aman (kosong = masih on-track)
+  mode: 'bulanan' | 'mingguan';
+  /** Mode mingguan: posisi minggu berjalan, yang masih bisa diperbaiki. */
+  mingguIni: {
+    mulai: string;
+    hariKerja: number;
+    hariTidakTertib: number;
+    persen: number;
+  } | null;
+  /** Mode mingguan: bonus yang sudah aman dari minggu-minggu sebelumnya. */
+  terkumpul: number;
 }
 
 export interface StaffDashboard {
@@ -74,7 +85,7 @@ export async function getStaffDashboard(
 
   const { data: emp } = await supabaseAdmin
     .from('employees')
-    .select('id, nama, basis_bayar, cabang, gaji_pokok, tunj_jabatan, upah_harian, upah_per_jam, aktif')
+    .select('id, nama, basis_bayar, cabang, gaji_pokok, tunj_jabatan, upah_harian, upah_per_jam, tunj_kinerja_maks, tunj_makan_harian, tunj_transport_harian, bonus_disiplin, aktif')
     .eq('id', employeeId)
     .single();
   if (!emp) return null;
@@ -123,13 +134,22 @@ export async function getStaffDashboard(
       jamLembur: Number(att?.jam_lembur ?? 0),
       sopMiss: Math.max(sopCount - doneCount, 0),
       approved: Boolean(sop?.approved),
+      laporanTelat: laporanTelat(sop?.submitted_at, s.sop_batas_jam),
+      tanggal: tgl,
     });
   }
 
+  // Komponen per karyawan HARUS ikut ke sini. Tanpa ini layar karyawan
+  // menghitung dengan angka global sementara slip gajinya memakai angka
+  // orang itu — dua angka berbeda untuk gaji yang sama.
   const pe: PayrollEmployee = {
     id: emp.id, nama: emp.nama, basis_bayar: emp.basis_bayar,
     gaji_pokok: emp.gaji_pokok, tunj_jabatan: emp.tunj_jabatan,
     upah_harian: emp.upah_harian, upah_per_jam: emp.upah_per_jam,
+    tunj_kinerja_maks: emp.tunj_kinerja_maks ?? null,
+    tunj_makan_harian: emp.tunj_makan_harian ?? null,
+    tunj_transport_harian: emp.tunj_transport_harian ?? null,
+    bonus_disiplin: emp.bonus_disiplin ?? null,
   };
   const payroll = computePayroll(pe, days, s);
 
@@ -174,11 +194,33 @@ export async function getStaffDashboard(
   const sopMissDays = payroll.hadir - payroll.sopFullDays;
   if (sopMissDays > 0) reasons.push(`${sopMissDays} hari SOP belum lengkap`);
   const onTrack = s.bonus_disiplin_aktif && reasons.length === 0 && payroll.hadir > 0;
+
+  // Mode mingguan: yang penting bagi karyawan bukan "sudah hangus atau
+  // belum sebulan", tapi posisi MINGGU INI — satu-satunya yang masih bisa
+  // dia perbaiki hari ini.
+  const mode: 'bulanan' | 'mingguan' = s.bonus_mode === 'mingguan' ? 'mingguan' : 'bulanan';
+  const mingguSekarang = seninMinggu(today);
+  const wIni = payroll.bonusRincian.find((w) => w.mulai === mingguSekarang) ?? null;
+  const terkumpul = payroll.bonusRincian
+    .filter((w) => w.mulai < mingguSekarang)
+    .reduce((a, w) => a + w.bonus, 0);
+
   const bonus: BonusStatus = {
     aktif: s.bonus_disiplin_aktif,
-    amount: s.bonus_disiplin,
-    onTrack,
-    reasons,
+    amount: payroll.bonusMaks,
+    onTrack: mode === 'mingguan'
+      ? s.bonus_disiplin_aktif && (wIni?.hariTidakTertib ?? 0) === 0
+      : onTrack,
+    reasons: mode === 'mingguan'
+      ? payroll.rincian
+          .filter((d) => d.tidakTertib && seninMinggu(d.tanggal) === mingguSekarang)
+          .map((d) => `${d.tanggal.slice(8)} — ${d.sebabTidakTertib.join(', ')}`)
+      : reasons,
+    mode,
+    mingguIni: wIni
+      ? { mulai: wIni.mulai, hariKerja: wIni.hariKerja, hariTidakTertib: wIni.hariTidakTertib, persen: wIni.persen }
+      : null,
+    terkumpul,
   };
 
   return {

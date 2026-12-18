@@ -42,6 +42,20 @@ function cleanEmployee(b: Record<string, unknown>) {
   if (typeof b.pola_jadwal === 'string' && POLA.includes(b.pola_jadwal)) out.pola_jadwal = b.pola_jadwal;
   if (typeof b.basis_bayar === 'string' && BASIS.includes(b.basis_bayar)) out.basis_bayar = b.basis_bayar;
   num('gaji_pokok'); num('tunj_jabatan'); num('upah_harian'); num('upah_per_jam');
+  // Komponen per karyawan: kosong berarti "ikut pengaturan global", dan itu
+  // harus bisa DIKEMBALIKAN ke kosong. `num` di atas melewatkan nilai kosong
+  // begitu saja, jadi nilainya akan tersangkut di angka lama selamanya.
+  const numKosongJadiNull = (k: string) => {
+    if (!(k in b)) return;
+    const v = b[k];
+    if (v === null || v === '' || v === undefined) { out[k] = null; return; }
+    const n = Number(v);
+    if (Number.isFinite(n)) out[k] = Math.max(0, Math.round(n));
+  };
+  numKosongJadiNull('tunj_kinerja_maks');
+  numKosongJadiNull('tunj_makan_harian');
+  numKosongJadiNull('tunj_transport_harian');
+  numKosongJadiNull('bonus_disiplin');
   if (typeof b.tgl_masuk === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.tgl_masuk)) out.tgl_masuk = b.tgl_masuk;
   if (typeof b.aktif === 'boolean') out.aktif = b.aktif;
   return out;

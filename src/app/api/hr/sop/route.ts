@@ -85,12 +85,26 @@ export async function POST(request: Request) {
     );
   }
 
+  // Jam submit dicatat sekali, pada submit PERTAMA hari itu. Mengoreksi
+  // centang setelah melapor bukan keterlambatan melapor, jadi waktunya tidak
+  // ditimpa. Membatalkan submit menghapusnya: laporannya ditarik.
+  const { data: lama } = await supabaseAdmin
+    .from('sop_daily')
+    .select('submitted_at')
+    .eq('employee_id', employeeId)
+    .eq('tanggal', tanggal)
+    .maybeSingle();
+  const submittedAt = submit
+    ? (lama?.submitted_at ?? new Date().toISOString())
+    : null;
+
   const { error } = await supabaseAdmin.from('sop_daily').upsert(
     {
       employee_id: employeeId,
       tanggal,
       done_item_ids: doneItemIds,
       submitted: submit,
+      submitted_at: submittedAt,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'employee_id,tanggal' }

@@ -18,6 +18,11 @@ type Emp = {
   tunj_jabatan: number;
   upah_harian: number;
   upah_per_jam: number;
+  /** null = ikut pengaturan global di Pengaturan HR. */
+  tunj_kinerja_maks: number | null;
+  tunj_makan_harian: number | null;
+  tunj_transport_harian: number | null;
+  bonus_disiplin: number | null;
   aktif: boolean;
   tgl_masuk: string | null;
   account: Account | null;
@@ -28,7 +33,17 @@ const EMPTY: EmpForm = {
   nama: '', posisi: '', cabang: '', branch_id: null, pola_jadwal: 'Shift',
   basis_bayar: 'Bulanan', status_kontrak: 'Tetap',
   gaji_pokok: 0, tunj_jabatan: 0, upah_harian: 0, upah_per_jam: 0, tgl_masuk: '',
+  tunj_kinerja_maks: null, tunj_makan_harian: null,
+  tunj_transport_harian: null, bonus_disiplin: null,
 };
+
+/** Komponen yang bisa diisi per karyawan, kosong = ikut global. */
+const KOMPONEN: { k: keyof Emp; label: string; satuan: string }[] = [
+  { k: 'tunj_kinerja_maks',     label: 'Tunj. kinerja maks',  satuan: '/bln' },
+  { k: 'bonus_disiplin',        label: 'Bonus disiplin',      satuan: '/bln' },
+  { k: 'tunj_makan_harian',     label: 'Uang makan',          satuan: '/hari' },
+  { k: 'tunj_transport_harian', label: 'Uang transport',      satuan: '/hari' },
+];
 
 const inp = 'w-full rounded-lg border border-[#e6d6ba] bg-[#fffdf8] px-3 py-2 text-sm outline-none focus:border-[#0b5b3b]';
 const lbl = 'block text-[11px] font-medium text-[#8a8068] mb-1';
@@ -37,6 +52,10 @@ type CabangRingkas = { id: string; nama: string; lat: number | null };
 
 export default function KaryawanClient() {
   const [cabangList, setCabangList] = useState<CabangRingkas[]>([]);
+  // Nilai global, dipakai sebagai placeholder: mengosongkan kolom komponen
+  // berarti ikut angka ini, dan angkanya harus kelihatan supaya tidak perlu
+  // membuka halaman Pengaturan HR untuk tahu apa yang diwarisi.
+  const [global, setGlobal] = useState<Record<string, number> | null>(null);
   const [emps, setEmps] = useState<Emp[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
@@ -75,6 +94,7 @@ export default function KaryawanClient() {
         const res = await fetch('/api/hr/master');
         const json = await res.json();
         if (json.success) {
+          setGlobal(json.parameter as Record<string, number>);
           setCabangList(
             (json.cabang as CabangRingkas[])
               .filter((c) => (c as unknown as { aktif?: boolean }).aktif !== false)
@@ -288,6 +308,36 @@ export default function KaryawanClient() {
                   </div>
                 </>
               )}
+              <div className="sm:col-span-2 mt-1 rounded-xl bg-[#faf7f0] p-3">
+                <p className="text-[11px] font-bold text-[#382E25]">
+                  Tunjangan &amp; bonus khusus orang ini
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-[#6F6354]">
+                  Kosongkan untuk ikut Pengaturan HR. Isi <b>0</b> bila memang tidak diberi —
+                  kosong dan nol berbeda artinya.
+                </p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {KOMPONEN.map(({ k, label, satuan }) => {
+                    const g = global?.[k as string];
+                    const v = form[k as keyof EmpForm] as number | null | undefined;
+                    return (
+                      <div key={k as string}>
+                        <label className={lbl}>{label} <span className="font-normal">{satuan}</span></label>
+                        <input
+                          type="number" min={0} className={inp}
+                          placeholder={g === undefined ? 'ikut Pengaturan HR' : `ikut global: ${rp(g)}`}
+                          value={v === null || v === undefined ? '' : v}
+                          onChange={(e) => setForm({
+                            ...form,
+                            [k]: e.target.value === '' ? null : Number(e.target.value),
+                          })}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {basis === 'Harian' && (
                 <div>
                   <label className={lbl}>Upah harian</label>

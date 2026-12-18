@@ -12,6 +12,28 @@ import {
   type DayInput, type PayrollResult, type PayrollSettings, type PayrollEmployee,
 } from './payroll';
 
+/**
+ * Jam lokal WIB dari sebuah timestamp, 'HH:MM'. Mengikuti konvensi yang
+ * sudah dipakai di repo ini (izin.ts, hrStaff.ts): geser +7 jam lalu baca
+ * bagian jamnya, bukan toLocaleTimeString yang bergantung data ICU server.
+ */
+export function jamWIB(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  return new Date(t + 7 * 60 * 60 * 1000).toISOString().slice(11, 16);
+}
+
+/** Apakah laporan SOP disubmit melewati batas jam. */
+export function laporanTelat(
+  submittedAt: string | null | undefined,
+  batasJam: string | null | undefined
+): boolean {
+  if (!batasJam || !submittedAt) return false;   // baris lama & tanpa batas: tepat waktu
+  const jam = jamWIB(submittedAt);
+  return jam !== null && jam > batasJam;
+}
+
 function periodDates(period: string): string[] {
   const [y, m] = period.split('-').map(Number);
   const n = new Date(y, m, 0).getDate();
@@ -117,6 +139,7 @@ export async function computePayrollForPeriod(
         jamLembur: Number(att?.jam_lembur ?? 0),
         sopMiss: Math.max(sopCount - doneCount, 0),
         approved: Boolean(sop?.approved),
+        laporanTelat: laporanTelat(sop?.submitted_at, s.sop_batas_jam),
         // Hanya bermakna untuk hari yang tidak dikerjakan. Baris absensi
         // lama (sebelum kolom ini ada) bernilai null; mesin payroll
         // memperlakukannya sebagai tidak dibayar, sama seperti sebelumnya.
@@ -135,6 +158,12 @@ export async function computePayrollForPeriod(
       id: emp.id, nama: emp.nama, basis_bayar: emp.basis_bayar,
       gaji_pokok: emp.gaji_pokok, tunj_jabatan: emp.tunj_jabatan,
       upah_harian: emp.upah_harian, upah_per_jam: emp.upah_per_jam,
+      // Kolom baru; pada baris lama bernilai undefined, yang di mesin
+      // payroll berarti "ikut pengaturan global" — persis perilaku lama.
+      tunj_kinerja_maks: emp.tunj_kinerja_maks ?? null,
+      tunj_makan_harian: emp.tunj_makan_harian ?? null,
+      tunj_transport_harian: emp.tunj_transport_harian ?? null,
+      bonus_disiplin: emp.bonus_disiplin ?? null,
       proporsi: hitungProporsi(
         s.proration_mode, emp.tgl_masuk, period, hariJadwal, s.pembagi_upah_harian
       ),
