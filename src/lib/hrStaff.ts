@@ -10,7 +10,7 @@ import { getSupabaseAdmin } from './supabaseAdmin';
 import { shiftTime, type KodeShift, type StatusAbsen } from './hr';
 import { laporanTelat } from './hrPayroll';
 import {
-  computePayroll, DEFAULT_PAYROLL_SETTINGS, seninMinggu,
+  computePayroll, DEFAULT_PAYROLL_SETTINGS, seninMinggu, type BarisPilar,
   type DayInput, type PayrollResult, type PayrollSettings, type PayrollEmployee,
 } from './payroll';
 
@@ -43,7 +43,9 @@ export interface BonusStatus {
   amount: number;
   onTrack: boolean;
   reasons: string[]; // alasan bonus BELUM aman (kosong = masih on-track)
-  mode: 'bulanan' | 'mingguan';
+  mode: 'bulanan' | 'mingguan' | 'pilar';
+  /** Mode pilar: dua sisi disiplin yang dinilai terpisah. */
+  pilar: BarisPilar[];
   /** Mode mingguan: posisi minggu berjalan, yang masih bisa diperbaiki. */
   mingguIni: {
     mulai: string;
@@ -198,7 +200,10 @@ export async function getStaffDashboard(
   // Mode mingguan: yang penting bagi karyawan bukan "sudah hangus atau
   // belum sebulan", tapi posisi MINGGU INI — satu-satunya yang masih bisa
   // dia perbaiki hari ini.
-  const mode: 'bulanan' | 'mingguan' = s.bonus_mode === 'mingguan' ? 'mingguan' : 'bulanan';
+  const mode: 'bulanan' | 'mingguan' | 'pilar' =
+    s.bonus_mode === 'mingguan' ? 'mingguan'
+    : s.bonus_mode === 'pilar' ? 'pilar'
+    : 'bulanan';
   const mingguSekarang = seninMinggu(today);
   const wIni = payroll.bonusRincian.find((w) => w.mulai === mingguSekarang) ?? null;
   const terkumpul = payroll.bonusRincian
@@ -210,13 +215,18 @@ export async function getStaffDashboard(
     amount: payroll.bonusMaks,
     onTrack: mode === 'mingguan'
       ? s.bonus_disiplin_aktif && (wIni?.hariTidakTertib ?? 0) === 0
-      : onTrack,
+      : mode === 'pilar'
+        ? s.bonus_disiplin_aktif && payroll.bonusPilar.every((x) => x.aman)
+        : onTrack,
     reasons: mode === 'mingguan'
       ? payroll.rincian
           .filter((d) => d.tidakTertib && seninMinggu(d.tanggal) === mingguSekarang)
           .map((d) => `${d.tanggal.slice(8)} — ${d.sebabTidakTertib.join(', ')}`)
-      : reasons,
+      : mode === 'pilar'
+        ? payroll.bonusPilar.flatMap((x) => x.sebab)
+        : reasons,
     mode,
+    pilar: payroll.bonusPilar,
     mingguIni: wIni
       ? { mulai: wIni.mulai, hariKerja: wIni.hariKerja, hariTidakTertib: wIni.hariTidakTertib, persen: wIni.persen }
       : null,

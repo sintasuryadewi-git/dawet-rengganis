@@ -168,7 +168,47 @@ export default function PortalDashboard({ data }: { data: StaffDashboard }) {
               <span className="text-lg font-extrabold text-[#0b5b3b]">{rp(bonus.amount)}</span>
             </div>
 
-            {bonus.mode === 'mingguan' ? (
+            {bonus.mode === 'pilar' ? (
+              <>
+                {/* Dua sisi dinilai terpisah: kalau salah satu sudah
+                    hangus, yang lain masih punya alasan untuk dijaga
+                    sampai akhir bulan. */}
+                <div className="mt-2 space-y-2">
+                  {bonus.pilar.map((x) => (
+                    <div
+                      key={x.nama}
+                      className={`rounded-xl p-3 border ${
+                        x.aman
+                          ? 'bg-[rgba(94,143,52,0.10)] border-[rgba(94,143,52,0.35)]'
+                          : 'bg-[#fffbf3] border-[#e6d6ba]'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xs font-bold text-[#243528]">
+                          {x.aman ? '✓' : '✗'} {x.nama}
+                        </span>
+                        <span className={`text-sm font-extrabold ${x.aman ? 'text-[#4a7329]' : 'text-[#8a8068]'}`}>
+                          {x.aman ? rp(x.bonus) : `0 dari ${rp(x.jatah)}`}
+                        </span>
+                      </div>
+                      {x.aman ? (
+                        <p className="mt-0.5 text-[11px] text-[#4a7329]">Masih aman. Jaga sampai akhir bulan.</p>
+                      ) : (
+                        <ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px] text-[#a85716]">
+                          {x.sebab.map((r, i) => <li key={i}>{r}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {bonus.pilar.some((x) => !x.aman) && bonus.pilar.some((x) => x.aman) && (
+                  <p className="mt-2 text-[11px] text-[#8a8068]">
+                    Satu bagian memang sudah lewat bulan ini, tapi bagian satunya masih utuh —
+                    itu yang masih bisa kamu jaga sampai tanggal tutup.
+                  </p>
+                )}
+              </>
+            ) : bonus.mode === 'mingguan' ? (
               <>
                 {/* Yang dikejar adalah minggu ini, bukan sebulan. Minggu yang
                     sudah lewat tidak bisa diperbaiki, jadi menampilkannya

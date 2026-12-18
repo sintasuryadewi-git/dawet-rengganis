@@ -32,7 +32,31 @@ export interface PayrollSettings {
    *   'mingguan' — bonus dipecah per minggu kerja dan dinilai per minggu,
    *                sehingga papan kembali bersih setiap Senin
    */
-  bonus_mode?: 'bulanan' | 'mingguan';
+  bonus_mode?: 'bulanan' | 'mingguan' | 'pilar';
+  /**
+   * Mode pilar: berapa KALI telat yang masih dimaafkan dalam sebulan.
+   * Telat ke-(jatah+1) menghanguskan pilar absensi. Hari dengan telat di
+   * bawah toleransi harian tidak berstatus Telat sama sekali, jadi tidak
+   * memakan jatah ini.
+   */
+  telat_jatah_bulanan?: number;
+  /**
+   * Mode pilar: menit telat yang masih dimaafkan dalam satu hari. Sekali
+   * lewat angka ini, pilar absensi hangus walau jatah bulanannya belum
+   * habis — datang satu jam terlambat bukan hal yang sama dengan telat
+   * tujuh menit, meski dua-duanya "satu kali telat".
+   */
+  telat_maks_menit?: number;
+  /**
+   * Mode pilar: berapa HARI laporan yang masih dimaafkan sebulan — SOP
+   * tidak lengkap atau telat submit. Bawaan 0 (tanpa toleransi).
+   *
+   * Dipisahkan dari jatah telat supaya dua sisi disiplin bisa dibuat
+   * sama ketatnya, atau sengaja berbeda. Tanpa parameter ini, absensi
+   * punya jatah sementara satu item SOP terlewat langsung menghanguskan
+   * separuh bonus — asimetri yang sulit dijelaskan ke orangnya.
+   */
+  sop_jatah_bulanan?: number;
   /**
    * Hanya untuk mode mingguan: persen bonus minggu itu menurut JUMLAH HARI
    * tidak tertib di minggu tersebut. Indeks 0 = nol hari, indeks 1 = satu
@@ -134,6 +158,19 @@ export interface BarisHari {
   sebabTidakTertib: string[];
 }
 
+/**
+ * Satu pilar bonus — dipakai mode pilar. Bonus dibagi ke dua sisi disiplin
+ * yang dinilai TERPISAH, jadi gagal di satu sisi tidak menghapus yang lain.
+ */
+export interface BarisPilar {
+  nama: 'Absensi' | 'Laporan SOP';
+  aman: boolean;
+  jatah: number;
+  bonus: number;
+  /** Kenapa pilar ini tidak aman; kosong berarti aman. */
+  sebab: string[];
+}
+
 /** Satu minggu kerja dalam penilaian bonus — dipakai mode mingguan. */
 export interface BarisMinggu {
   /** Tanggal Senin minggu itu, 'YYYY-MM-DD'. */
@@ -169,8 +206,12 @@ export interface PayrollResult {
   tunjKinerja: number; bonusDisiplin: number; komponenVariabel: number;
   /** Bonus penuh sebelum penilaian — untuk menampilkan "dari sekian". */
   bonusMaks: number;
-  /** Rincian per minggu (kosong pada mode bulanan). */
+  /** Rincian per minggu (kosong di luar mode mingguan). */
   bonusRincian: BarisMinggu[];
+  /** Rincian per pilar (kosong di luar mode pilar). */
+  bonusPilar: BarisPilar[];
+  /** Hari yang berstatus telat melewati batas menit — mode pilar. */
+  telatLewatBatas: number;
   // Total
   bruto: number; bpjs: number; netto: number;
 }
@@ -219,6 +260,8 @@ export function computePayroll(
   let hariTidakDibayar = 0, hariDibayarTanpaKerja = 0, jamDibayarTanpaKerja = 0;
   let lemburBelumDisetujui = 0;
   let hariDinilai = 0;
+  let telatLewatBatas = 0;
+  let laporanTelatTotal = 0;
   const minggu = new Map<string, BarisMinggu>();
   const batasLembur = s.lembur_maks_jam_harian ?? 0;
   const rincian: BarisHari[] = [];
@@ -292,9 +335,13 @@ export function computePayroll(
     // satu hari buruk dua kali.
     const sebab: string[] = [];
     if (bekerja) {
-      if (st === 'Telat') sebab.push('telat');
+      if (st === 'Telat') {
+        sebab.push('telat');
+        const batas = s.telat_maks_menit ?? 0;
+        if (batas > 0 && (d.menitTelat || 0) > batas) telatLewatBatas++;
+      }
       if ((d.sopMiss || 0) > 0) sebab.push('SOP belum lengkap');
-      if (d.laporanTelat) sebab.push('laporan telat submit');
+      if (d.laporanTelat) { sebab.push('laporan telat submit'); laporanTelatTotal++; }
     } else if (!dibayarHariIni) {
       sebab.push(`${st.toLowerCase()} tidak dibayar`);
     }
@@ -382,6 +429,7 @@ export function computePayroll(
   // mengambil cuti memindahkan bobot bonus ke minggu lain, bukan
   // menghanguskannya.
   const bonusRincian: BarisMinggu[] = [];
+  const bonusPilar: BarisPilar[] = [];
   let bonusDisiplin = 0;
   if (!s.bonus_disiplin_aktif || hariMasuk === 0) {
     bonusDisiplin = 0;
@@ -399,6 +447,51 @@ export function computePayroll(
       bonusDisiplin += w.bonus;
       bonusRincian.push(w);
     });
+  } else if (s.bonus_mode === 'pilar') {
+    // Bonus dibagi dua sisi disiplin yang dinilai TERPISAH. Gagal di
+    // absensi tidak menghapus bagian laporan, jadi selalu ada separuh
+    // yang masih bisa dikejar sampai akhir bulan.
+    //
+    // Pembagian dibuat lewat sisa supaya dua bagian selalu berjumlah
+    // persis bonus penuh, juga ketika angkanya ganjil.
+    const bagianAbsensi = Math.round(bonusPenuhEff / 2);
+    const bagianSop = bonusPenuhEff - bagianAbsensi;
+
+    const jatahTelat = s.telat_jatah_bulanan ?? 0;
+    const batasMenit = s.telat_maks_menit ?? 0;
+    const sebabAbsensi: string[] = [];
+    if (telat > jatahTelat) {
+      sebabAbsensi.push(`${telat}x telat, jatah ${jatahTelat}x`);
+    }
+    if (telatLewatBatas > 0) {
+      sebabAbsensi.push(`${telatLewatBatas} hari telat lebih dari ${batasMenit} menit`);
+    }
+    // Keputusan lama yang tidak berubah: izin, alpha, dan sakit tanpa
+    // surat menghapus bonus. Cuti dan sakit bersurat tidak.
+    if (hariTidakDibayar > 0) {
+      sebabAbsensi.push(`${hariTidakDibayar} hari tidak dibayar`);
+    }
+
+    // Izin TIDAK menyentuh pilar laporan: tidak masuk kerja bukan
+    // kelalaian mengisi SOP, dan sudah dihitung di pilar absensi.
+    const jatahSop = s.sop_jatah_bulanan ?? 0;
+    const sebabSop: string[] = [];
+    const sopMissDays = hariMasuk - sopFullDays;
+    const pelanggaranLaporan = sopMissDays + laporanTelatTotal;
+    if (pelanggaranLaporan > jatahSop) {
+      if (sopMissDays > 0) sebabSop.push(`${sopMissDays} hari SOP belum lengkap`);
+      if (laporanTelatTotal > 0) sebabSop.push(`${laporanTelatTotal}x laporan telat submit`);
+      if (jatahSop > 0) sebabSop.push(`jatah ${jatahSop} hari terlampaui`);
+    }
+
+    const pilar: BarisPilar[] = [
+      { nama: 'Absensi', aman: sebabAbsensi.length === 0, jatah: bagianAbsensi,
+        bonus: sebabAbsensi.length === 0 ? bagianAbsensi : 0, sebab: sebabAbsensi },
+      { nama: 'Laporan SOP', aman: sebabSop.length === 0, jatah: bagianSop,
+        bonus: sebabSop.length === 0 ? bagianSop : 0, sebab: sebabSop },
+    ];
+    bonusPilar.push(...pilar);
+    bonusDisiplin = pilar.reduce((a, p) => a + p.bonus, 0);
   } else {
     bonusDisiplin = onTrack ? bonusPenuhEff : 0;
   }
@@ -419,7 +512,7 @@ export function computePayroll(
     penyesuaianAlpha, upahDasar,
     tkMaks, erosiTelat, erosiSOP, tunjKinerja, bonusDisiplin, komponenVariabel,
     bonusMaks: s.bonus_disiplin_aktif ? bonusPenuhEff : 0,
-    bonusRincian,
+    bonusRincian, bonusPilar, telatLewatBatas,
     bruto, bpjs, netto,
   };
 }
@@ -445,4 +538,7 @@ export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
   bonus_mode: 'bulanan',
   bonus_tingkat: [100, 60, 30, 0],
   sop_batas_jam: null,
+  telat_jatah_bulanan: 2,
+  telat_maks_menit: 15,
+  sop_jatah_bulanan: 0,
 };

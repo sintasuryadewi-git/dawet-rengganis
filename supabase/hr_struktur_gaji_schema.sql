@@ -63,15 +63,32 @@ COMMENT ON COLUMN sop_daily.submitted_at IS
 -- 3. Parameter bonus mingguan
 -- ----------------------------------------------------------------------------
 ALTER TABLE payroll_settings
-  ADD COLUMN IF NOT EXISTS bonus_mode    TEXT    NOT NULL DEFAULT 'bulanan',
-  ADD COLUMN IF NOT EXISTS bonus_tingkat INT[]   NOT NULL DEFAULT '{100,60,30,0}',
-  ADD COLUMN IF NOT EXISTS sop_batas_jam TEXT;
+  ADD COLUMN IF NOT EXISTS bonus_mode          TEXT  NOT NULL DEFAULT 'bulanan',
+  ADD COLUMN IF NOT EXISTS bonus_tingkat       INT[] NOT NULL DEFAULT '{100,60,30,0}',
+  ADD COLUMN IF NOT EXISTS sop_batas_jam       TEXT,
+  ADD COLUMN IF NOT EXISTS telat_jatah_bulanan INT   NOT NULL DEFAULT 2,
+  ADD COLUMN IF NOT EXISTS telat_maks_menit    INT   NOT NULL DEFAULT 15,
+  ADD COLUMN IF NOT EXISTS sop_jatah_bulanan   INT   NOT NULL DEFAULT 0;
 
 ALTER TABLE payroll_settings
   DROP CONSTRAINT IF EXISTS payroll_settings_bonus_mode_valid;
 ALTER TABLE payroll_settings
   ADD CONSTRAINT payroll_settings_bonus_mode_valid
-    CHECK (bonus_mode IN ('bulanan', 'mingguan'));
+    CHECK (bonus_mode IN ('bulanan', 'mingguan', 'pilar'));
+
+ALTER TABLE payroll_settings
+  DROP CONSTRAINT IF EXISTS payroll_settings_telat_masuk_akal;
+ALTER TABLE payroll_settings
+  ADD CONSTRAINT payroll_settings_telat_masuk_akal CHECK (
+    telat_jatah_bulanan >= 0 AND telat_jatah_bulanan <= 31 AND
+    telat_maks_menit    >= 0 AND telat_maks_menit    <= 480 AND
+    sop_jatah_bulanan   >= 0 AND sop_jatah_bulanan   <= 31
+  );
+
+COMMENT ON COLUMN payroll_settings.telat_jatah_bulanan IS
+  'Mode pilar: berapa kali telat yang masih dimaafkan sebulan. Telat ke-(jatah+1) menghanguskan pilar absensi.';
+COMMENT ON COLUMN payroll_settings.telat_maks_menit IS
+  'Mode pilar: sekali telat melewati menit ini, pilar absensi hangus walau jatah belum habis.';
 
 -- Jenjang harus menurun dan berada di 0..100. Tanpa ini, jenjang yang
 -- salah ketik (mis. {100,120}) akan membayar bonus lebih besar justru
@@ -104,7 +121,7 @@ ALTER TABLE payroll_settings
     CHECK (sop_batas_jam IS NULL OR sop_batas_jam ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
 COMMENT ON COLUMN payroll_settings.bonus_mode IS
-  'bulanan = semua-atau-tidak sebulan. mingguan = dipecah & dinilai per minggu.';
+  'bulanan = semua-atau-tidak sebulan. mingguan = dipecah & dinilai per minggu. pilar = dibagi dua (absensi, laporan SOP) dan dinilai terpisah sebulan.';
 COMMENT ON COLUMN payroll_settings.bonus_tingkat IS
   'Persen bonus menurut jumlah HARI tidak tertib dalam satu minggu. Indeks 0 = nol hari.';
 
@@ -118,7 +135,9 @@ SELECT
                            'tunj_transport_harian','bonus_disiplin')) AS kolom_karyawan,
   (SELECT count(*) FROM information_schema.columns
      WHERE table_name = 'payroll_settings'
-       AND column_name IN ('bonus_mode','bonus_tingkat','sop_batas_jam')) AS kolom_setting,
+       AND column_name IN ('bonus_mode','bonus_tingkat','sop_batas_jam',
+                           'telat_jatah_bulanan','telat_maks_menit',
+                           'sop_jatah_bulanan')) AS kolom_setting,
   (SELECT count(*) FROM information_schema.columns
      WHERE table_name = 'sop_daily' AND column_name = 'submitted_at') AS kolom_sop;
--- Harapan: kolom_karyawan = 4, kolom_setting = 3, kolom_sop = 1
+-- Harapan: kolom_karyawan = 4, kolom_setting = 6, kolom_sop = 1

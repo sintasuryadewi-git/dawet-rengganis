@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { generatePayslipPDF } from '@/lib/generatePayslipPDF';
 import type { StatusPeriode } from '@/lib/payroll-kunci';
-import type { BarisHari, BarisMinggu, PayrollResult } from '@/lib/payroll';
+import type { BarisHari, BarisMinggu, BarisPilar, PayrollResult } from '@/lib/payroll';
 
 const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
 
@@ -20,9 +20,9 @@ const WARNA_HARI: Record<string, string> = {
  * Tanpa ini, pertanyaan "kenapa gaji saya segini" hanya bisa dijawab oleh
  * orang yang bisa membuka database. Dengan ini, jawabannya ada di layar.
  */
-function RincianHari({ rincian, nama, bonusRincian, bonusMaks }: {
+function RincianHari({ rincian, nama, bonusRincian, bonusPilar, bonusMaks }: {
   rincian: BarisHari[]; nama: string;
-  bonusRincian?: BarisMinggu[]; bonusMaks?: number;
+  bonusRincian?: BarisMinggu[]; bonusPilar?: BarisPilar[]; bonusMaks?: number;
 }) {
   if (!rincian || rincian.length === 0) {
     return (
@@ -75,6 +75,38 @@ function RincianHari({ rincian, nama, bonusRincian, bonusMaks }: {
           </tbody>
         </table>
       </div>
+
+      {bonusPilar && bonusPilar.length > 0 && (
+        <div className="mt-3 rounded-xl bg-[#faf7f0] p-3">
+          <p className="mb-2 text-xs font-bold text-[#0b5b3b]">
+            Bonus disiplin per pilar{bonusMaks ? ` — dari ${rp(bonusMaks)}` : ''}
+          </p>
+          <table className="w-full text-[11px]">
+            <thead className="text-left text-[#8a8068]">
+              <tr>
+                <th className="p-1.5">Pilar</th>
+                <th className="p-1.5 text-right">Jatah</th>
+                <th className="p-1.5 text-right">Cair</th>
+                <th className="p-1.5">Catatan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bonusPilar.map((x) => (
+                <tr key={x.nama} className="border-t border-[#f0e7d6]">
+                  <td className="p-1.5 font-semibold">
+                    <span className={x.aman ? 'text-[#4a7329]' : 'text-[#a85716]'}>
+                      {x.aman ? '✓' : '✗'}
+                    </span>{' '}{x.nama}
+                  </td>
+                  <td className="p-1.5 text-right tabular-nums">{rp(x.jatah)}</td>
+                  <td className="p-1.5 text-right tabular-nums font-semibold">{rp(x.bonus)}</td>
+                  <td className="p-1.5 text-[#8a8068]">{x.aman ? '—' : x.sebab.join('; ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {bonusRincian && bonusRincian.length > 0 && (
         <div className="mt-3 rounded-xl bg-[#faf7f0] p-3">
@@ -310,7 +342,8 @@ export default function PayrollClient({
                       <td colSpan={12} className="bg-[#fffdf8] p-3">
                         <RincianHari
                           rincian={p.rincian} nama={p.nama}
-                          bonusRincian={p.bonusRincian} bonusMaks={p.bonusMaks}
+                          bonusRincian={p.bonusRincian} bonusPilar={p.bonusPilar}
+                          bonusMaks={p.bonusMaks}
                         />
                       </td>
                     </tr>
