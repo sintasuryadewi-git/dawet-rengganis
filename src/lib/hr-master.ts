@@ -59,9 +59,9 @@ export const PENJELASAN_PARAMETER: Record<string, { label: string; satuan: strin
     label: 'Potongan BPJS', satuan: '% dari gaji pokok + tunjangan jabatan',
     jelas: 'Hanya untuk basis Bulanan. Isi 0 bila tidak memotong. Sistem tidak menghitung PPh 21 sama sekali.',
   },
-  telat_jatah_bulanan: {
-    label: 'Jatah telat sebulan', satuan: 'kali',
-    jelas: 'Mode pilar: berapa kali telat yang masih dimaafkan. Telat berikutnya menghanguskan bagian absensi. Telat di bawah toleransi harian tidak berstatus telat, jadi tidak memakan jatah ini.',
+  telat_jatah_mingguan: {
+    label: 'Jatah telat per minggu', satuan: 'kali',
+    jelas: 'Mode pilar: berapa kali telat yang masih dimaafkan dalam SATU MINGGU. Dinilai per minggu, bukan per bulan — telat yang tersebar beda dari yang menumpuk di satu pekan. Telat di bawah toleransi harian tidak berstatus telat, jadi tidak memakan jatah ini.',
   },
   telat_maks_menit: {
     label: 'Batas menit per keterlambatan', satuan: 'menit',
@@ -88,8 +88,8 @@ export const PENJELASAN_BONUS_MODE: Record<string, { label: string; jelas: strin
     jelas: 'Bonus dipecah ke tiap minggu sebanding hari kerjanya, lalu dinilai per minggu menurut jumlah HARI tidak tertib. Satu hari buruk hanya mengurangi minggu itu; Senin berikutnya papan bersih lagi.',
   },
   pilar: {
-    label: 'Dua pilar — absensi & laporan SOP, dinilai terpisah',
-    jelas: 'Bonus dibagi dua sama rata. Bagian absensi aman selama telat masih dalam jatah, tidak ada yang melewati batas menit, dan tidak ada hari tidak dibayar. Bagian laporan aman bila SOP lengkap tiap hari kerja dan tidak ada laporan telat submit. Gagal di satu sisi tidak menghapus sisi lainnya.',
+    label: 'Dua pilar — absensi & laporan SOP',
+    jelas: 'Bonus dibagi dua sama rata. Bagian absensi aman selama telat masih dalam jatah MINGGUAN, tidak ada yang melewati batas menit, dan tidak ada hari tidak dibayar. Bagian laporan aman bila SOP lengkap tiap hari kerja dan tidak ada laporan telat submit.',
   },
 };
 
@@ -131,8 +131,8 @@ export async function simpanParameter(
   if (baris.bpjs_persen_bulanan !== undefined && Number(baris.bpjs_persen_bulanan) > 100) {
     return { ok: false, error: 'Potongan BPJS tidak masuk akal di atas 100%.' };
   }
-  if (baris.telat_jatah_bulanan !== undefined && Number(baris.telat_jatah_bulanan) > 31) {
-    return { ok: false, error: 'Jatah telat sebulan tidak masuk akal di atas 31 kali.' };
+  if (baris.telat_jatah_mingguan !== undefined && Number(baris.telat_jatah_mingguan) > 7) {
+    return { ok: false, error: 'Jatah telat per minggu tidak masuk akal di atas 7 kali.' };
   }
   if (baris.telat_maks_menit !== undefined && Number(baris.telat_maks_menit) > 480) {
     return { ok: false, error: 'Batas menit per keterlambatan tidak masuk akal di atas 480 menit.' };
@@ -141,6 +141,9 @@ export async function simpanParameter(
     return { ok: false, error: 'Jatah hari laporan meleset tidak masuk akal di atas 31 hari.' };
   }
   if ('bonus_disiplin_aktif' in masuk) baris.bonus_disiplin_aktif = Boolean(masuk.bonus_disiplin_aktif);
+  if ('telat_hanguskan_semua' in masuk) {
+    baris.telat_hanguskan_semua = Boolean(masuk.telat_hanguskan_semua);
+  }
   if ('bonus_mode' in masuk) {
     const m = String(masuk.bonus_mode);
     if (!['bulanan', 'mingguan', 'pilar'].includes(m)) {

@@ -111,6 +111,7 @@ export default function PengaturanClient() {
               data.bonus_mode = fd.get('bonus_mode');
               data.bonus_tingkat = fd.get('bonus_tingkat');
               data.sop_batas_jam = fd.get('sop_batas_jam');
+              data.telat_hanguskan_semua = fd.get('telat_hanguskan_semua') === 'on';
               simpan('parameter', data);
             }}
           >
@@ -156,6 +157,22 @@ export default function PengaturanClient() {
                   </label>
                 ))}
               </div>
+
+              <label className="mt-3 flex items-start gap-2 text-sm text-[#382E25]">
+                <input
+                  type="checkbox" name="telat_hanguskan_semua" className="mt-1"
+                  defaultChecked={parameter.telat_hanguskan_semua ?? true}
+                />
+                <span>
+                  <span className="font-bold">Telat melewati jatah menghanguskan seluruh bonus</span>
+                  <span className="block text-[11px] text-[#6F6354]">
+                    Mode dua pilar. Dicentang: bonus penuh hanya untuk yang tertib datangnya — sekali
+                    melewati jatah mingguan atau batas menit, bagian laporan ikut hangus. Tidak
+                    dicentang: bagian laporan tetap bisa dikejar sampai akhir bulan meski absensinya
+                    sudah lewat.
+                  </span>
+                </span>
+              </label>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>

@@ -66,9 +66,16 @@ ALTER TABLE payroll_settings
   ADD COLUMN IF NOT EXISTS bonus_mode          TEXT  NOT NULL DEFAULT 'bulanan',
   ADD COLUMN IF NOT EXISTS bonus_tingkat       INT[] NOT NULL DEFAULT '{100,60,30,0}',
   ADD COLUMN IF NOT EXISTS sop_batas_jam       TEXT,
-  ADD COLUMN IF NOT EXISTS telat_jatah_bulanan INT   NOT NULL DEFAULT 2,
   ADD COLUMN IF NOT EXISTS telat_maks_menit    INT   NOT NULL DEFAULT 15,
   ADD COLUMN IF NOT EXISTS sop_jatah_bulanan   INT   NOT NULL DEFAULT 0;
+
+-- Jatah telat dinilai per MINGGU, bukan per bulan. Versi sebelumnya dari
+-- berkas ini sempat membuat kolom bulanan; dibuang karena fiturnya belum
+-- pernah aktif, jadi tidak ada data yang hilang.
+ALTER TABLE payroll_settings DROP COLUMN IF EXISTS telat_jatah_bulanan;
+ALTER TABLE payroll_settings
+  ADD COLUMN IF NOT EXISTS telat_jatah_mingguan  INT     NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS telat_hanguskan_semua BOOLEAN NOT NULL DEFAULT TRUE;
 
 ALTER TABLE payroll_settings
   DROP CONSTRAINT IF EXISTS payroll_settings_bonus_mode_valid;
@@ -80,13 +87,15 @@ ALTER TABLE payroll_settings
   DROP CONSTRAINT IF EXISTS payroll_settings_telat_masuk_akal;
 ALTER TABLE payroll_settings
   ADD CONSTRAINT payroll_settings_telat_masuk_akal CHECK (
-    telat_jatah_bulanan >= 0 AND telat_jatah_bulanan <= 31 AND
-    telat_maks_menit    >= 0 AND telat_maks_menit    <= 480 AND
-    sop_jatah_bulanan   >= 0 AND sop_jatah_bulanan   <= 31
+    telat_jatah_mingguan >= 0 AND telat_jatah_mingguan <= 7 AND
+    telat_maks_menit     >= 0 AND telat_maks_menit     <= 480 AND
+    sop_jatah_bulanan    >= 0 AND sop_jatah_bulanan    <= 31
   );
 
-COMMENT ON COLUMN payroll_settings.telat_jatah_bulanan IS
-  'Mode pilar: berapa kali telat yang masih dimaafkan sebulan. Telat ke-(jatah+1) menghanguskan pilar absensi.';
+COMMENT ON COLUMN payroll_settings.telat_jatah_mingguan IS
+  'Mode pilar: berapa kali telat yang masih dimaafkan dalam SATU MINGGU.';
+COMMENT ON COLUMN payroll_settings.telat_hanguskan_semua IS
+  'Mode pilar: telat melewati jatah/batas menghanguskan seluruh bonus, bukan hanya bagian absensi.';
 COMMENT ON COLUMN payroll_settings.telat_maks_menit IS
   'Mode pilar: sekali telat melewati menit ini, pilar absensi hangus walau jatah belum habis.';
 
@@ -136,8 +145,8 @@ SELECT
   (SELECT count(*) FROM information_schema.columns
      WHERE table_name = 'payroll_settings'
        AND column_name IN ('bonus_mode','bonus_tingkat','sop_batas_jam',
-                           'telat_jatah_bulanan','telat_maks_menit',
-                           'sop_jatah_bulanan')) AS kolom_setting,
+                           'telat_jatah_mingguan','telat_maks_menit',
+                           'sop_jatah_bulanan','telat_hanguskan_semua')) AS kolom_setting,
   (SELECT count(*) FROM information_schema.columns
      WHERE table_name = 'sop_daily' AND column_name = 'submitted_at') AS kolom_sop;
--- Harapan: kolom_karyawan = 4, kolom_setting = 6, kolom_sop = 1
+-- Harapan: kolom_karyawan = 4, kolom_setting = 7, kolom_sop = 1

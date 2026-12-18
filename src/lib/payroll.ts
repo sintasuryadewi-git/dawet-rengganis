@@ -34,12 +34,26 @@ export interface PayrollSettings {
    */
   bonus_mode?: 'bulanan' | 'mingguan' | 'pilar';
   /**
-   * Mode pilar: berapa KALI telat yang masih dimaafkan dalam sebulan.
-   * Telat ke-(jatah+1) menghanguskan pilar absensi. Hari dengan telat di
-   * bawah toleransi harian tidak berstatus Telat sama sekali, jadi tidak
-   * memakan jatah ini.
+   * Mode pilar: berapa KALI telat yang masih dimaafkan dalam satu MINGGU.
+   * Jatahnya mingguan, bukan bulanan: tiga kali telat dalam sebulan yang
+   * tersebar di tiga minggu berbeda adalah pola yang berbeda dari tiga
+   * kali telat di minggu yang sama, dan jatah bulanan tidak bisa
+   * membedakan keduanya.
+   *
+   * Hari dengan telat di bawah toleransi harian tidak berstatus Telat
+   * sama sekali, jadi tidak memakan jatah ini.
    */
-  telat_jatah_bulanan?: number;
+  telat_jatah_mingguan?: number;
+  /**
+   * Mode pilar: telat yang melewati jatah mingguan atau batas menit
+   * menghanguskan SELURUH bonus, bukan hanya bagian absensi.
+   *
+   * Keduanya masuk akal dan ini keputusan bisnis, bukan keputusan kode:
+   * true berarti bonus penuh hanya untuk yang benar-benar tertib
+   * datangnya; false berarti bagian laporan tetap bisa dikejar sampai
+   * akhir bulan meski absensinya sudah lewat.
+   */
+  telat_hanguskan_semua?: boolean;
   /**
    * Mode pilar: menit telat yang masih dimaafkan dalam satu hari. Sekali
    * lewat angka ini, pilar absensi hangus walau jatah bulanannya belum
@@ -177,6 +191,8 @@ export interface BarisMinggu {
   mulai: string;
   hariKerja: number;
   hariTidakTertib: number;
+  /** Hari berstatus telat di minggu ini — dipakai jatah telat mingguan. */
+  telat: number;
   persen: number;
   bonus: number;
 }
@@ -351,9 +367,11 @@ export function computePayroll(
     if (bekerja || !dibayarHariIni) {
       hariDinilai++;
       const mg = seninMinggu(d.tanggal || '');
-      const w = minggu.get(mg) || { mulai: mg, hariKerja: 0, hariTidakTertib: 0, persen: 0, bonus: 0 };
+      const w = minggu.get(mg)
+        || { mulai: mg, hariKerja: 0, hariTidakTertib: 0, telat: 0, persen: 0, bonus: 0 };
       w.hariKerja++;
       if (tidakTertib) w.hariTidakTertib++;
+      if (st === 'Telat') w.telat++;
       minggu.set(mg, w);
     }
     rincian.push({
@@ -457,15 +475,30 @@ export function computePayroll(
     const bagianAbsensi = Math.round(bonusPenuhEff / 2);
     const bagianSop = bonusPenuhEff - bagianAbsensi;
 
-    const jatahTelat = s.telat_jatah_bulanan ?? 0;
+    const jatahTelat = s.telat_jatah_mingguan ?? 0;
     const batasMenit = s.telat_maks_menit ?? 0;
     const sebabAbsensi: string[] = [];
-    if (telat > jatahTelat) {
-      sebabAbsensi.push(`${telat}x telat, jatah ${jatahTelat}x`);
+
+    // Jatah telat dinilai PER MINGGU. Tiga telat yang tersebar di tiga
+    // minggu adalah pola yang berbeda dari tiga telat di minggu yang
+    // sama, dan jatah bulanan tidak bisa membedakan keduanya.
+    const mingguLewat = Array.from(minggu.values())
+      .filter((w) => w.telat > jatahTelat)
+      .sort((a, b) => a.mulai.localeCompare(b.mulai));
+    if (mingguLewat.length > 0) {
+      const d = mingguLewat
+        .map((w) => `minggu ${w.mulai.slice(5)} ${w.telat}x`)
+        .join(', ');
+      sebabAbsensi.push(`telat melewati jatah ${jatahTelat}x/minggu — ${d}`);
     }
     if (telatLewatBatas > 0) {
       sebabAbsensi.push(`${telatLewatBatas} hari telat lebih dari ${batasMenit} menit`);
     }
+    // Pelanggaran yang menyangkut cara datang — bukan hari yang tidak
+    // dikerjakan. Dipisah karena efeknya bisa berbeda: lihat
+    // telat_hanguskan_semua di bawah.
+    const telatMelanggar = sebabAbsensi.length > 0;
+
     // Keputusan lama yang tidak berubah: izin, alpha, dan sakit tanpa
     // surat menghapus bonus. Cuti dan sakit bersurat tidak.
     if (hariTidakDibayar > 0) {
@@ -484,11 +517,21 @@ export function computePayroll(
       if (jatahSop > 0) sebabSop.push(`jatah ${jatahSop} hari terlampaui`);
     }
 
+    // Telat yang melewati jatah mingguan atau batas menit bisa
+    // menghanguskan seluruh bonus, bukan hanya bagian absensi — bonus
+    // penuh hanya untuk yang benar-benar tertib datangnya.
+    const hangusSemua = telatMelanggar && (s.telat_hanguskan_semua ?? false);
+    if (hangusSemua) {
+      sebabSop.push('ikut hangus karena telat melewati jatah');
+    }
+
+    const absensiAman = sebabAbsensi.length === 0;
+    const sopAman = sebabSop.length === 0;
     const pilar: BarisPilar[] = [
-      { nama: 'Absensi', aman: sebabAbsensi.length === 0, jatah: bagianAbsensi,
-        bonus: sebabAbsensi.length === 0 ? bagianAbsensi : 0, sebab: sebabAbsensi },
-      { nama: 'Laporan SOP', aman: sebabSop.length === 0, jatah: bagianSop,
-        bonus: sebabSop.length === 0 ? bagianSop : 0, sebab: sebabSop },
+      { nama: 'Absensi', aman: absensiAman, jatah: bagianAbsensi,
+        bonus: absensiAman ? bagianAbsensi : 0, sebab: sebabAbsensi },
+      { nama: 'Laporan SOP', aman: sopAman, jatah: bagianSop,
+        bonus: sopAman ? bagianSop : 0, sebab: sebabSop },
     ];
     bonusPilar.push(...pilar);
     bonusDisiplin = pilar.reduce((a, p) => a + p.bonus, 0);
@@ -538,7 +581,8 @@ export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
   bonus_mode: 'bulanan',
   bonus_tingkat: [100, 60, 30, 0],
   sop_batas_jam: null,
-  telat_jatah_bulanan: 2,
+  telat_jatah_mingguan: 1,
   telat_maks_menit: 15,
+  telat_hanguskan_semua: true,
   sop_jatah_bulanan: 0,
 };
